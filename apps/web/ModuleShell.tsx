@@ -408,15 +408,15 @@ export default function ModuleShell({
       )}
       {dialog === 'help' && (
         <Drawer title="Workspace help" onClose={() => setDialog(null)}>
-          <p>
-            Open a resolution in the register to see its actions, evidence and
-            closure decision. Search with Ctrl K or Command K.
-          </p>
-          <p>
-            In this fictional demonstration, choose Board Secretariat to capture
-            a resolution, a departmental owner to submit evidence, M&E Officer
-            to verify it and Board Chair to record the decision.
-          </p>
+          <h3>Try a resolution from start to finish</h3>
+          <p>Use the Board starter pack and a new resolution called “Review archive access”. Switch people using <strong>View as</strong>. You can return to Help between steps.</p>
+          <ol className="guide-steps">
+            <li><strong>{roster.secretary.name} · Board Secretariat.</strong> Choose <b>Record resolution</b>. Use “Broadcast oversight” for the meeting, “DEMO-07” for the minute and “Board only” for visibility. Record the decision to check the archive access list. Add an action called “Verify sample access records”, assign it to {roster.hr.name}, set a deadline and enter “Signed access list” as the means of verification. Save the resolution.</li>
+            <li><strong>{roster.hr.name} · HR owner.</strong> Open <b>My work</b>, choose the assignment, then its action. Add a management comment, enter “SAMPLE-A” as the evidence reference, and choose <b>Submit proof</b>.</li>
+            <li><strong>{roster.reviewer.name} · M&amp;E Officer.</strong> Find the resolution and select its action. Enter “Please supply the signed copy” and choose <b>Return action</b>. Switch back to {roster.hr.name} and resubmit with “SAMPLE-B”. As {roster.reviewer.name}, review the correction, add a comment and choose <b>Verify action</b>.</li>
+            <li><strong>{roster.chair.name} · Board Chair.</strong> Open the <b>Decision queue</b>, choose the resolution and its action. Enter your closure decision and choose <b>Close resolution</b>. Return to the register to see <b>Closed</b>.</li>
+            <li><strong>{roster.secretary.name} · Board Secretariat.</strong> Open <b>Meetings</b>, select “Broadcast oversight”, then <b>Capture snapshot</b>. Download the meeting record as PDF or Excel.</li>
+          </ol>
           {offline && (
             <p>
               This rehearsal saves changes in this browser. Use fictional

@@ -1,11 +1,13 @@
 /** Runs the current module from the same entry point that staff open. */
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import AxeBuilder from '@axe-core/playwright'
+import { PDFDocument } from 'pdf-lib'
+import { unzipSync,strFromU8 } from 'fflate'
 import { TOTP } from 'otpauth'
 
 const portable = process.env.REHEARSAL_PATH
@@ -102,6 +104,11 @@ try {
     .getByRole('heading', { level: 1, name: 'Matters Arising', exact: true })
     .waitFor()
   await checkView('register')
+  await btn('Help').click()
+  await dialog.getByText('Try a resolution from start to finish').waitFor()
+  await dialog.getByText(/Nyasha Muchena/).first().waitFor()
+  await page.keyboard.press('Escape')
+  for(const tab of ['Board','Decision queue','Carry forward','Register'])await btn(tab).click()
   const mark = randomUUID().slice(0, 8)
   const title = 'Review archive access ' + mark
   const action = 'Verify sample access records ' + mark
@@ -133,7 +140,7 @@ try {
   await dialog.getByLabel('Action title', { exact: true }).fill(action)
   await dialog
     .getByLabel('Accountable owner', { exact: true })
-    .selectOption('hr')
+    .selectOption({label:'Tariro Chikonde · HR'})
   await dialog.getByLabel('Deadline', { exact: true }).fill('2026-07-24')
   await dialog
     .getByLabel('Means of verification', { exact: true })
@@ -153,6 +160,12 @@ try {
     await dialog.getByRole('button', { name: label, exact: true }).click()
     await dialog.waitFor({ state: 'hidden' })
   }
+  await switchTo('hr')
+  await btn('My work').click()
+  await btn(action).click()
+  await dialog.getByRole('heading',{name:title}).waitFor()
+  await page.keyboard.press('Escape')
+  await switchTo('secretary')
   await openRecord()
   await checkView('matter')
   await page.keyboard.press('Escape')
@@ -202,6 +215,23 @@ try {
   await search.fill(title)
   const row = page.getByRole('row').filter({ has: btn(title) })
   await row.getByText('Closed', { exact: true }).waitFor()
+  await switchTo('secretary')
+  await btn('Meetings').click()
+  await page.getByLabel('Meeting',{exact:true}).selectOption({label:'2026-07-07 · Broadcast oversight'})
+  await btn('Capture snapshot').click()
+  for(const format of ['PDF','Excel']){
+    const downloaded=page.waitForEvent('download')
+    await btn('Download '+format).click()
+    const download=await downloaded
+    assert.equal(await download.failure(),null)
+    const data=await readFile((await download.path())!)
+    if(format==='PDF')assert((await PDFDocument.load(data)).getPageCount()>0)
+    else{
+      const sheet=strFromU8(unzipSync(data)['xl/worksheets/sheet1.xml'])
+      for(const value of [title,'Tariro Chikonde','Rumbidzai Mavhunga','Closed'])assert(sheet.includes(value),value)
+    }
+  }
+  console.log('My work, register views, guided help, meeting snapshot, PDF and Excel downloads passed.')
   await switchTo('admin')
   await page
     .getByRole('heading', { level: 1, name: 'Configuration Studio' })
