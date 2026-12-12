@@ -1,0 +1,22 @@
+{
+  "board": {
+    "name":"Matters Arising","singular":"Matter","plural":"Matters","prefix":"MA",
+    "columns":["reference","title","status","owner","due","risk"],
+    "columnLabels":{"reference":"Reference","title":"Resolution","status":"Status","owner":"Owner","due":"Due date","risk":"Risk","priority":"Priority","source":"Source"},
+    "statusLabels":{"Open":"Open","Awaiting closure":"Awaiting decision","Closed":"Closed"},
+    "actionLabels":{"Open":"Open","In progress":"In progress","Pending verification":"Pending verification","Closed":"Verified"},
+    "riskLabels":{"Low":"Low","Medium":"Medium","High":"High"},
+    "priorityLabels":{"Routine":"Routine","Important":"Important","Urgent":"Urgent"},
+    "customFields":[]
+  },
+  "review": {
+    "name":"Review findings","singular":"Finding","plural":"Findings","prefix":"RF",
+    "columns":["reference","title","source","status","priority","owner"],
+    "columnLabels":{"reference":"Finding ID","title":"Observation","status":"Review stage","owner":"Lead","due":"Review date","risk":"Exposure","priority":"Urgency","source":"Origin"},
+    "statusLabels":{"Open":"Under review","Awaiting closure":"Ready to sign off","Closed":"Signed off"},
+    "actionLabels":{"Open":"Assigned","In progress":"Investigating","Pending verification":"Checking evidence","Closed":"Confirmed"},
+    "riskLabels":{"Low":"Limited","Medium":"Moderate","High":"Material"},
+    "priorityLabels":{"Routine":"Normal","Important":"Prompt","Urgent":"Immediate"},
+    "customFields":[{"id":"review_area","kind":"choice","label":"Review area","required":true,"options":["Operations","Finance","Governance"]},{"id":"sample_size","kind":"number","label":"Sample size","required":false,"options":[]}]
+  }
+}

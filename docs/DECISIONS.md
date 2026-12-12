@@ -51,3 +51,9 @@ The new build starts from the frozen-drafts baseline. Its first business module 
 Reuse the transaction and tenant isolation layer. The starter pack will supply labels, workflow states and the closing authority. Historical matters will keep their governing configuration version. A business administrator can change policy through audited versions. Authentication, tenant boundaries and audit integrity remain platform responsibilities.
 
 The first visual review will use the register, one selected matter and its evidence checklist. The decisive interaction is whether a Chair can see what blocks closure without leaving the register.
+
+### First module integration
+
+The application opens on the permitted Matters Arising register. Administration opens the Configuration Studio. The shell reads its planned modules from the module catalogue. Ctrl K searches only the actor’s projected records. The Board’s meeting snapshot and export functions belong to this module.
+
+The sponsor requested each increment be pushed to dev-merit01/monitoring. Continue on the rebuild branch used by pull request 1, verify the remote commit and share that reference in handoffs. Keep personal configuration and real source documents out of the repository.

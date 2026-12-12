@@ -1,9 +1,11 @@
 import { z } from 'zod'
+import { additionalExamples } from '../../modules/matters/examples'
+import {activePack,configFor,parseCustomValues} from '../../modules/matters/config'
 import { check, ensure, identity, isHead, isOwner } from './identity'
 import type { State } from './index'
 
 export const origins=['Board','Committee','Ministry','EXCO','Audit','Other'] as const
-export const audiences=['Board only','Audit & Risk Committee'] as const
+export const audiences=['Board only','Audit & Risk Committee','Finance Committee','People Committee'] as const
 export const risks=['Low','Medium','High'] as const
 export const priorities=['Routine','Important','Urgent'] as const
 type History={
@@ -15,6 +17,7 @@ export type BoardAction={
  version:number; schedule:number; history:History[]
 }
 export type Matter={
+ configVersion?:number;customValues?:Record<string,string|number>
  id:string; title:string; origin:typeof origins[number]; audience:typeof audiences[number]
  meeting:string; minute:string; date:string; resolution:string; expectation:string
  risk:typeof risks[number];priority:typeof priorities[number];indicator:string;linked:string
@@ -69,7 +72,7 @@ const step={...key,action:short,version:z.number().int().positive(),note:detail}
 const schema=z.discriminatedUnion('op',[
  z.strictObject({...base,op:z.literal('create'),title:short,origin:z.enum(origins),date:day,meeting:short,minute:short,
   audience:z.enum(audiences),resolution:detail,expectation:detail,risk:z.enum(risks),priority:z.enum(priorities),
-  indicator:optional,linked:optional,actions:z.array(assignment).min(1).max(8)}),
+  indicator:optional,linked:optional,customValues:z.record(z.string(),z.union([z.string().max(450),z.number().finite()])).optional(),actions:z.array(assignment).min(1).max(8)}),
  z.strictObject({...key,op:z.literal('close'),note:detail}),
  z.strictObject({...step,op:z.literal('progress')}),
  z.strictObject({...step,op:z.literal('submit'),evidence:detail}),
@@ -94,13 +97,17 @@ export function boardCommand(s:State,actor:string,raw:unknown){
   ensure(c.date<=s.date,'The meeting must have taken place.')
   ensure(!c.indicator || s.measures.some(m=>m.id===c.indicator),'Choose an available indicator.')
   ensure(!s.matters.some(m=>m.minute.toLowerCase()===c.minute.toLowerCase()&&m.date===c.date&&m.meeting.toLowerCase()===c.meeting.toLowerCase()),'This minute has already been recorded.')
-  const id='MA-'+String(s.matters.length+1).padStart(3,'0')
+  const pack=activePack(s)
+  const values=parseCustomValues(pack,c.customValues??{})
+  const prefix=pack.prefix+'-'+c.date.slice(0,4)+'-'
+  const sequence=Math.max(0,...s.matters.filter(m=>m.id.startsWith(prefix)).map(m=>Number(m.id.slice(prefix.length))||0))+1
+  const id=prefix+String(sequence).padStart(3,'0')
   const {type,op,actions,...record}=c
   const assignments=actions.map((a,i)=>{
    ensure(a.due>=c.date,'Deadlines cannot precede the meeting.')
    return makeAction(id,i+1,a)
   })
-  s.matters.unshift({...record,id,actions:assignments,status:'Open',history:[stamp('Recorded',c.minute)]})
+  s.matters.unshift({...record,id,customValues:values,configVersion:configFor(s).active,actions:assignments,status:'Open',history:[stamp('Recorded',c.minute)]})
   return
  }
  const m=s.matters.find(x=>x.id===c.id)
@@ -186,6 +193,7 @@ export function initialBoard():Matter[]{
   resolution:'Document the authority for the licensing income target before the next return.',
   expectation:'A dated target comparison with approval references.',
   indicator:'OP1.1',linked:'Licensing target discrepancy',status:'Open',history:history('2026-06-05','AF 04/06'),
-  actions:[makeAction('MA-001',1,{title:'Compare signed and registered targets',owner:'finance',due:'2026-07-15',means:'Signed schedule and benchmark note'})]}
+  actions:[makeAction('MA-001',1,{title:'Compare signed and registered targets',owner:'finance',due:'2026-07-15',means:'Signed schedule and benchmark note'})]},
+ ...additionalExamples()
  ]
 }

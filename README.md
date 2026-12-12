@@ -4,11 +4,11 @@ Monitoring and evaluation for a fictional public broadcaster. All records, peopl
 
 The fictional demonstration covers workbook reconciliation through internal draft reporting. See [phase reviews](docs/GATES.md), [decisions](docs/DECISIONS.md) and [workbook comparisons](docs/PARITY_REPORT.md).
 
-## Matters Arising rebuild
+## Open the first module
 
-The first rebuild step strengthens the repository and database foundation. For the proposed interface, open [the interactive register study](design/register-review.html) as a downloaded HTML file. Search by reference, filter overdue resolutions, then open a row to inspect the accountable owner, Board expectation and outstanding evidence. All six records are fictional. The study operates locally and supports read-only interaction.
+[Download Matters Arising for Windows](https://github.com/dev-merit01/monitoring/raw/refs/heads/rebuild/foundation/downloads/Matters-Arising.zip). Extract the ZIP and open **index.html**. It starts on the working register with fictional records. Choose **View as** to try each participant’s workflow.
 
-Follow the [step-by-step rebuild roadmap](docs/ROADMAP.md). The startup instructions below launch the existing demonstration.
+For GitHub Codespaces and the authenticated database-backed application, see [Open the app](docs/OPEN_THE_APP.md). Read the [module guide](modules/matters/MODULE.md) and [roadmap](docs/ROADMAP.md) for current scope.
 
 ## Local demonstration
 

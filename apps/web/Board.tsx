@@ -1,4 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Columns3,
+  Gavel,
+  List,
+  Plus,
+  RotateCw,
+  Search,
+  SlidersHorizontal,
+  Clock3,
+  UserRound,
+  Flag,
+} from "lucide-react";
+import {
+  activePack,
+  recordPack,
+  type MatterPack,
+} from "../../modules/matters/config";
+import "./board.css";
 import {
   Badge,
   Button,
@@ -6,7 +27,6 @@ import {
   Empty,
   Field,
   PageTitle,
-  Panel,
 } from "../../packages/ui";
 import { isOwner, roster } from "../../packages/shared/identity";
 import {
@@ -22,287 +42,515 @@ import type { Screen } from "./Workspace";
 
 const owners = Object.values(roster).filter((u) => isOwner(u.id));
 const ownerName = (id: string) => roster[id].name + " · " + roster[id].dept;
-const views = [
-  "Register",
-  "Overdue",
-  "High risk",
-  "Decision queue",
-  "Carry forward",
-];
-function decision(m: Matter, a: BoardAction) {
-  if (m.status === "Awaiting closure") return "Chair to decide closure";
-  if (a.status === "Closed") return "Verified";
-  return a.status === "Pending verification"
-    ? "M&E to review proof"
-    : "Owner to submit proof";
+const tabs = [
+  { id: "Register", icon: List },
+  { id: "Board", icon: Columns3 },
+  { id: "Decision queue", icon: Gavel },
+  { id: "Carry forward", icon: RotateCw },
+] as const;
+type Tab = (typeof tabs)[number]["id"];
+type Column = MatterPack["columns"][number];
+type Filter = "My items" | "Overdue" | "High risk" | "Awaiting verification";
+const shortDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+function dateLabel(date: string) {
+  return date ? shortDate.format(new Date(date + "T00:00:00Z")) : "—";
+}
+function earliestDue(m: Matter) {
+  return (
+    m.actions
+      .filter((a) => a.status !== "Closed")
+      .map((a) => a.due)
+      .sort()[0] ?? ""
+  );
+}
+function columnValue(m: Matter, col: Column, pack: MatterPack) {
+  switch (col) {
+    case "reference":
+      return m.id;
+    case "title":
+      return m.title;
+    case "status":
+      return pack.statusLabels[m.status];
+    case "owner":
+      return [...new Set(m.actions.map((a) => roster[a.owner].name))].join(
+        ", ",
+      );
+    case "due":
+      return earliestDue(m);
+    case "risk":
+      return pack.riskLabels[m.risk];
+    case "priority":
+      return pack.priorityLabels[m.priority];
+    case "source":
+      return m.meeting;
+  }
+}
+const verifiedCount = (m: Matter) =>
+  m.actions.filter((a) => a.status === "Closed").length;
+function Status({ m, pack }: { m: Matter; pack: MatterPack }) {
+  return (
+    <span
+      className={
+        "matter-status status-" +
+        (m.status === "Closed"
+          ? "closed"
+          : m.status === "Awaiting closure"
+            ? "decision"
+            : "open")
+      }
+    >
+      {pack.statusLabels[m.status]}
+    </span>
+  );
+}
+function matches(m: Matter, filter: Filter, actor: string, date: string) {
+  switch (filter) {
+    case "My items":
+      return m.actions.some((a) => a.owner === actor && a.status !== "Closed");
+    case "Overdue":
+      return m.actions.some((a) => overdue(a, date));
+    case "High risk":
+      return m.risk === "High" && m.status !== "Closed";
+    case "Awaiting verification":
+      return m.actions.some((a) => a.status === "Pending verification");
+  }
 }
 
 export default function Board(x: Screen) {
-  const { matters, date } = x.state;
-  const [query, search] = useState("");
-  const [view, filter] = useState(views[0]);
-  const [choice, choose] = useState("");
-  const [failed, setFailed] = useState(false);
-  function select(id: string) {
+  const { matters, date } = x.state,
+    pack = activePack(x.state);
+  const [query, search] = useState(""),
+    [tab, setTab] = useState<Tab>("Register"),
+    [filters, setFilters] = useState<Filter[]>([]);
+  const [sort, setSort] = useState<{ column: Column; asc: boolean }>({
+    column: "reference",
+    asc: false,
+  });
+  const [choice, choose] = useState(""),
+    [actionId, setAction] = useState(""),
+    [failed, setFailed] = useState(false);
+  const [comfortable, spaceRows] = useState(false);
+  useEffect(() => {
+    function followLink() {
+      const id = new URLSearchParams(window.location.hash.slice(1)).get(
+        "matter",
+      );
+      if (id) {
+        choose(matters.some((m) => m.id === id) ? id : "");
+        setAction("");
+        setFailed(false);
+      }
+    }
+    followLink();
+    window.addEventListener("hashchange", followLink);
+    return () => window.removeEventListener("hashchange", followLink);
+  }, [matters]);
+  function open(id: string) {
+    if (id !== "new") {
+      const url = new URL(window.location.href);
+      if (id) url.hash = "matter=" + encodeURIComponent(id);
+      else if (new URLSearchParams(url.hash.slice(1)).has("matter"))
+        url.hash = "";
+      try {
+        window.history.replaceState(window.history.state, "", url);
+      } catch {
+        /* File URLs can restrict same-document history. */
+      }
+    }
     choose(id);
+    setAction("");
     setFailed(false);
   }
-  const close = () => select("");
-  async function save(command: Record<string, unknown>) {
-    if (await x.run({ type: "board", ...command }, "Board record saved."))
-      close();
-    else setFailed(true);
+  async function save(command: Record<string, unknown>, keepOpen = false) {
+    const saved = await x.run(
+      { type: "board", ...command },
+      "Board record saved.",
+    );
+    if (saved) {
+      if (!keepOpen) open("");
+      else setFailed(false);
+    } else setFailed(true);
+    return saved;
   }
-  const active = matters.find((m) => m.actions.some((a) => a.id === choice));
-  const action = active?.actions.find((a) => a.id === choice);
+  const current = matters.find((m) => m.id === choice),
+    action = current?.actions.find((a) => a.id === actionId);
+  const historical = current ? recordPack(x.state, current) : pack;
+  const matchFilter = query.trim().toLowerCase();
   const visible = matters
-    .map((m) => ({
-      ...m,
-      actions: m.actions.filter((a) => {
-        const match = [
-          m.id,
-          m.minute,
-          m.meeting,
-          m.origin,
+    .filter((m) => {
+      if (tab === "Decision queue" && m.status !== "Awaiting closure")
+        return false;
+      if (tab === "Carry forward" && m.status === "Closed") return false;
+      if (!filters.every((f) => matches(m, f, x.actor, date))) return false;
+      return (
+        !matchFilter ||
+        [
           m.title,
-          m.date,
-          a.title,
-          ownerName(a.owner),
-          m.indicator,
+          m.resolution,
+          m.expectation,
+          m.origin,
+          m.meeting,
+          m.minute,
+          m.id,
+          ...m.actions.flatMap((a) => [
+            a.title,
+            ownerName(a.owner),
+            ...a.history.map((h) => h.note),
+          ]),
         ]
           .join(" ")
           .toLowerCase()
-          .includes(query.trim().toLowerCase());
-        if (!match) return false;
-        switch (view) {
-          case "Overdue":
-            return overdue(a, date);
-          case "High risk":
-            return m.status !== "Closed" && m.risk === "High";
-          case "Decision queue":
-            return (
-              m.status === "Awaiting closure" ||
-              a.status === "Pending verification"
-            );
-          case "Carry forward":
-            return m.status !== "Closed";
-          default:
-            return true;
-        }
-      }),
-    }))
-    .filter((m) => m.actions.length)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const failedNotice = failed && (
+          .includes(matchFilter)
+      );
+    })
+    .sort(
+      (a, b) =>
+        (columnValue(a, sort.column, pack) ?? "").localeCompare(
+          columnValue(b, sort.column, pack) ?? "",
+          undefined,
+          { numeric: true },
+        ) * (sort.asc ? 1 : -1),
+    );
+  const error = failed && (
     <div role="alert" className="error">
-      Unable to save. Review the dates, references and latest status before
-      trying again.
+      Could not save. Check the record details and retry.
     </div>
   );
+  function cell(m: Matter, c: Column) {
+    if (c === "title")
+      return (
+        <button className="matter-link" onClick={() => open(m.id)}>
+          {m.title}
+        </button>
+      );
+    if (c === "status") return <Status m={m} pack={pack} />;
+    if (c === "due") {
+      const day = earliestDue(m);
+      return (
+        <span className={day && day < date ? "late-due" : ""}>
+          {dateLabel(day)}
+          {day && day < date ? " · overdue" : ""}
+        </span>
+      );
+    }
+    return columnValue(m, c, pack);
+  }
   return (
-    <div className="stack" style={{ overflowWrap: "anywhere" }}>
+    <section className="matter-module">
       <PageTitle
-        title="Board business"
-        subtitle={"Matters arising · " + date}
+        title={pack.name}
+        subtitle="Board and committee resolutions"
         actions={
           x.actor === "secretary" && (
-            <Button variant="primary" onClick={() => select("new")}>
-              Record resolution
+            <Button variant="primary" onClick={() => open("new")}>
+              <Plus size={16} />
+              {"Record " + pack.columnLabels.title.toLowerCase()}
             </Button>
           )
         }
       />
-      <Panel
-        title={visible.length + " of " + matters.length + " resolutions"}
-        actions={
+      <div className="matter-views" role="group" aria-label="Register view">
+        {tabs.map(({ id, icon: Icon }) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            <Icon size={15} aria-hidden />
+            {id}
+          </button>
+        ))}
+      </div>
+      <div className="matter-tools">
+        <label className="matter-search">
+          <Search size={16} aria-hidden />
           <input
             type="search"
-            aria-label="Search meeting, minute or owner"
-            placeholder="Meeting, minute or owner"
+            aria-label={"Search " + pack.plural.toLowerCase()}
+            placeholder={"Search " + pack.plural.toLowerCase() + "…"}
             value={query}
             onChange={(e) => search(e.target.value)}
           />
-        }
-      >
-        <div className="row">
-          {views.map((v) => (
-            <Button
-              key={v}
-              aria-pressed={v === view}
-              variant={view === v ? "primary" : "secondary"}
-              onClick={() => filter(v)}
-            >
-              {v}
-            </Button>
-          ))}
+        </label>
+        <div className="matter-filters" role="group" aria-label="Quick filters">
+          {(
+            [
+              "My items",
+              "Overdue",
+              "High risk",
+              "Awaiting verification",
+            ] as const
+          ).map((f, i) => {
+            const selected = filters.includes(f),
+              Icon = [UserRound, Clock3, Flag, Check][i];
+            return (
+              <button
+                key={f}
+                aria-pressed={selected}
+                onClick={() =>
+                  setFilters(
+                    selected ? filters.filter((v) => v !== f) : [...filters, f],
+                  )
+                }
+              >
+                <Icon size={13} aria-hidden />
+                {f === "High risk"
+                  ? pack.riskLabels.High +
+                    " " +
+                    pack.columnLabels.risk.toLowerCase()
+                  : f}
+              </button>
+            );
+          })}
         </div>
-      </Panel>
-      {!visible.length && (
+        {tab !== "Board" && (
+          <button
+            className="matter-density"
+            aria-pressed={comfortable}
+            title="Toggle comfortable rows"
+            onClick={() => spaceRows(!comfortable)}
+          >
+            <SlidersHorizontal size={14} aria-hidden />
+            Comfortable rows
+          </button>
+        )}
+      </div>
+      {visible.length === 0 ? (
         <Empty
-          title="No matching resolutions"
-          detail="Try a different view or search term."
-        />
-      )}
-      {visible.map((m) => (
-        <Panel
-          key={m.id}
-          title={m.title}
-          subtitle={[m.id, m.meeting, m.minute, m.date, m.audience].join(" · ")}
-          actions={
-            <>
-              <Badge tone={m.risk === "High" ? "danger" : "neutral"}>
-                {m.risk} risk
-              </Badge>
-              <Badge tone={m.status === "Closed" ? "good" : "info"}>
-                {m.status}
-              </Badge>
-            </>
+          title="No matching records"
+          detail={
+            tab === "Decision queue"
+              ? "Resolutions appear here once all their actions have been independently verified."
+              : "Try a different view or search term."
           }
         >
-          {view === "Carry forward" && <p>{m.resolution}</p>}
-          {m.actions.map((a) => {
-            const response = a.history
-              .filter(
-                (h) =>
-                  h.event === "Management update" ||
-                  h.event === "Proof submitted",
-              )
-              .at(-1);
-            return (
-              <div className="record" key={a.id}>
-                <div className="spread">
-                  <div>
-                    <button className="clickable" onClick={() => select(a.id)}>
-                      {a.title}
-                    </button>
-                    <div className="small muted">
-                      {ownerName(a.owner)} · Due {a.due}
-                      {a.originalDue !== a.due &&
-                        " · Originally " + a.originalDue}
-                    </div>
-                  </div>
-                  <div className="row">
-                    {overdue(a, date) && <Badge tone="danger">Overdue</Badge>}
-                    <Badge
-                      tone={
-                        a.status === "Closed"
-                          ? "good"
-                          : a.status === "Pending verification"
-                            ? "warning"
-                            : "neutral"
+          {(query || filters.length > 0) && (
+            <Button
+              onClick={() => {
+                search("");
+                setFilters([]);
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
+        </Empty>
+      ) : tab === "Board" ? (
+        <div className="matter-columns">
+          {(Object.keys(pack.statusLabels) as Matter["status"][]).map(
+            (status) => {
+              const group = visible.filter((m) => m.status === status);
+              return (
+                <section key={status}>
+                  <h2>
+                    {pack.statusLabels[status]} <span>{group.length}</span>
+                  </h2>
+                  {group.length ? (
+                    group.map((m) => (
+                      <button
+                        key={m.id}
+                        className="matter-ticket"
+                        onClick={() => open(m.id)}
+                      >
+                        <small>
+                          {m.id} · {pack.riskLabels[m.risk]} risk
+                        </small>
+                        <b>{m.title}</b>
+                        <span>{columnValue(m, "owner", pack)}</span>
+                        <span>
+                          {verifiedCount(m)}/{m.actions.length} visible actions
+                          verified
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <p>No records</p>
+                  )}
+                </section>
+              );
+            },
+          )}
+        </div>
+      ) : (
+        <div
+          className={
+            "table-wrap matter-table" + (comfortable ? " comfortable" : "")
+          }
+          tabIndex={0}
+          role="region"
+          aria-label="Resolutions register"
+        >
+          <table>
+            <thead>
+              <tr>
+                {pack.columns.map((c) => (
+                  <th
+                    key={c}
+                    scope="col"
+                    aria-sort={
+                      sort.column === c
+                        ? sort.asc
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      onClick={() =>
+                        setSort({
+                          column: c,
+                          asc: sort.column === c ? !sort.asc : true,
+                        })
                       }
                     >
-                      {a.status}
-                    </Badge>
-                  </div>
+                      {pack.columnLabels[c]}
+                      {sort.column === c &&
+                        (sort.asc ? (
+                          <ArrowUp size={12} aria-hidden />
+                        ) : (
+                          <ArrowDown size={12} aria-hidden />
+                        ))}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((m) => (
+                <tr key={m.id} onClick={() => open(m.id)}>
+                  {pack.columns.map((c) => (
+                    <td key={c} className={"matter-col-" + c}>
+                      {cell(m, c)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <footer className="matter-footer" role="status">
+        {visible.length} of {matters.length} {pack.plural.toLowerCase()} ·{" "}
+        {dateLabel(date)}
+      </footer>
+      {choice === "new" && (
+        <Drawer
+          title={"Record " + pack.columnLabels.title.toLowerCase()}
+          onClose={() => open("")}
+        >
+          <NewMatter save={save} x={x} />
+          {error}
+        </Drawer>
+      )}
+      {current && (
+        <Drawer title={current.title} onClose={() => open("")}>
+          <div className="matter-detail">
+            <div className="matter-ref">
+              {current.id} <Status m={current} pack={historical} />
+            </div>
+            <p>{current.resolution}</p>
+            <dl>
+              <dt>From</dt>
+              <dd>
+                {current.origin} · {current.meeting}
+              </dd>
+              <dt>Meeting</dt>
+              <dd>
+                {dateLabel(current.date)} · {current.minute}
+              </dd>
+              <dt>Visibility</dt>
+              <dd>{current.audience}</dd>
+              <dt>{historical.columnLabels.risk}</dt>
+              <dd>{historical.riskLabels[current.risk]}</dd>
+              <dt>{historical.columnLabels.priority}</dt>
+              <dd>{historical.priorityLabels[current.priority]}</dd>
+              {historical.customFields.map((f) => (
+                <div className="matter-dl-pair" key={f.id}>
+                  <dt>{f.label}</dt>
+                  <dd>{current.customValues?.[f.id] ?? "—"}</dd>
                 </div>
-                {view === "Carry forward" && (
-                  <div className="small">
-                    <p>
-                      <strong>{decision(m, a)}</strong> ·{" "}
-                      {Math.floor(
-                        (Date.parse(date) - Date.parse(m.date)) / 86400000,
-                      )}{" "}
-                      days since meeting · {m.priority}
-                    </p>
-                    {a.dependency && a.status !== "Closed" && (
-                      <p>Dependency · {a.dependency}</p>
+              ))}
+            </dl>
+            <h3>Board expectation</h3>
+            <p>{current.expectation}</p>
+            <div className="matter-closure">
+              <b>
+                {current.status === "Closed"
+                  ? "Closure recorded"
+                  : current.status === "Awaiting closure"
+                    ? "Chair decision required"
+                    : "What blocks closure"}
+              </b>
+              <p>
+                {current.status === "Open"
+                  ? verifiedCount(current) < current.actions.length
+                    ? `${current.actions.length - verifiedCount(current)} of ${current.actions.length} visible actions require verified evidence.`
+                    : "Other actions or decisions are outstanding."
+                  : current.status === "Awaiting closure"
+                    ? "All required actions are verified. Record the Chair’s decision to close."
+                    : "The Chair recorded the decision."}
+              </p>
+            </div>
+            <h3>Actions and evidence</h3>
+            {current.actions.map((a) => (
+              <div className="matter-action" key={a.id}>
+                <button
+                  className="matter-link"
+                  aria-expanded={actionId === a.id}
+                  onClick={() => setAction(actionId === a.id ? "" : a.id)}
+                >
+                  {a.title}
+                </button>
+                <span className="matter-action-state">
+                  {historical.actionLabels[a.status]}
+                </span>
+                <p>
+                  {ownerName(a.owner)} · Due {dateLabel(a.due)}
+                </p>
+                <p>
+                  <b>Means of verification</b> · {a.means}
+                </p>
+                {action?.id === a.id && (
+                  <div className="matter-action-form">
+                    {a.originalDue !== a.due && (
+                      <p>Original deadline · {dateLabel(a.originalDue)}</p>
                     )}
-                    <p>Management · {response?.note || "No update recorded"}</p>
-                    <p>
-                      Proof ·{" "}
-                      {a.history.filter((h) => h.evidence).at(-1)?.evidence ||
-                        "None submitted"}{" "}
-                      · {a.history.at(-1)?.event || "No activity"}
-                    </p>
+                    {a.contributors && <p>Contributors · {a.contributors}</p>}
+                    {a.dependency && <p>Dependency · {a.dependency}</p>}
+                    <Decision
+                      key={a.id + a.version}
+                      x={x}
+                      m={current}
+                      a={a}
+                      save={save}
+                    />
+                    {a.history.length > 0 && (
+                      <History title="Action history" events={a.history} />
+                    )}
                   </div>
                 )}
               </div>
-            );
-          })}
-        </Panel>
-      ))}
-      {choice === "new" && (
-        <Drawer title="Record resolution" onClose={close}>
-          <NewMatter save={save} x={x} />
-          {failedNotice}
-        </Drawer>
-      )}
-      {active && action && (
-        <Drawer title={action.title} onClose={close}>
-          <div className="stack" style={{ overflowWrap: "anywhere" }}>
-            <div className="row">
-              <Badge>{action.status}</Badge>
-              <strong>{decision(active, action)}</strong>
-            </div>
-            <div>
-              <h3>{active.title}</h3>
-              <p className="small muted">
-                {[
-                  active.id,
-                  active.origin,
-                  active.meeting,
-                  active.date,
-                  active.minute,
-                  active.audience,
-                  active.risk + " risk",
-                  active.priority,
-                ].join(" · ")}
+            ))}
+            {current.indicator || current.linked ? (
+              <p className="muted small">
+                Linked records ·{" "}
+                {[current.indicator, current.linked]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
-            </div>
-            <div>
-              <p>{active.resolution}</p>
-              <p>
-                <strong>Expected outcome</strong> · {active.expectation}
-              </p>
-              {(active.indicator || active.linked) && (
-                <p>
-                  {[active.indicator, active.linked]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              )}
-            </div>
-            <div>
-              <h3>{ownerName(action.owner)}</h3>
-              <p>
-                Due {action.due} · Original deadline {action.originalDue}
-              </p>
-              <p>Means of verification · {action.means}</p>
-              {action.contributors && (
-                <p>Contributors · {action.contributors}</p>
-              )}
-              {action.dependency && <p>Dependency · {action.dependency}</p>}
-            </div>
-            {action.history.length > 0 && (
-              <History title="Action history" events={action.history} />
+            ) : null}
+            {current.history.length > 0 && (
+              <details>
+                <summary>Resolution history</summary>
+                <History title="Recorded decisions" events={current.history} />
+              </details>
             )}
-            {x.actor === "chair" && active.status === "Awaiting closure" && (
-              <div>
-                <h3>Actions for closure</h3>
-                {active.actions.map((a) => (
-                  <p key={a.id}>
-                    {a.title} · {a.status} ·{" "}
-                    {a.history.filter((h) => h.evidence).at(-1)?.evidence}
-                  </p>
-                ))}
-              </div>
-            )}
-            <Decision
-              key={action.version}
-              x={x}
-              m={active}
-              a={action}
-              save={save}
-            />
-            {failedNotice}
-            {active.history.length > 0 && (
-              <History title="Resolution history" events={active.history} />
-            )}
+            {error}
           </div>
         </Drawer>
       )}
-    </div>
+    </section>
   );
 }
 function History({
@@ -335,7 +583,10 @@ function History({
 }
 type FormProps = {
   x: Screen;
-  save: (command: Record<string, unknown>) => Promise<void>;
+  save: (
+    command: Record<string, unknown>,
+    keepOpen?: boolean,
+  ) => Promise<boolean>;
 };
 function Decision({
   x: { actor, busy, state },
@@ -498,6 +749,8 @@ function Reopen({
 }
 function NewMatter({ x, save }: FormProps) {
   const [count, set] = useState(1);
+  const [captureNext, setCaptureNext] = useState(false);
+  const pack = activePack(x.state);
   const field = (name: string, label: string, optional = false) => (
     <Field label={label}>
       <input
@@ -508,12 +761,19 @@ function NewMatter({ x, save }: FormProps) {
       />
     </Field>
   );
-  const choice = (name: string, label: string, values: readonly string[]) => (
+  const choice = (
+    name: string,
+    label: string,
+    values: readonly string[],
+    labels?: Record<string, string>,
+  ) => (
     <Field label={label}>
       <select name={name} required>
         <option value="">Choose…</option>
         {values.map((value) => (
-          <option key={value}>{value}</option>
+          <option key={value} value={value}>
+            {labels?.[value] ?? value}
+          </option>
         ))}
       </select>
     </Field>
@@ -521,9 +781,10 @@ function NewMatter({ x, save }: FormProps) {
   return (
     <form
       className="stack"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        const data = new FormData(e.currentTarget);
+        const form = e.currentTarget;
+        const data = new FormData(form);
         const values = (keys: string[], prefix = "") =>
           Object.fromEntries(keys.map((key) => [key, data.get(prefix + key)]));
         const actions = Array.from({ length: count }, (_, i) =>
@@ -532,27 +793,52 @@ function NewMatter({ x, save }: FormProps) {
             i + "-",
           ),
         );
-        void save({
-          op: "create",
-          ...values([
-            "title",
-            "origin",
-            "meeting",
-            "minute",
-            "date",
-            "audience",
-            "resolution",
-            "expectation",
-            "risk",
-            "priority",
-            "linked",
-            "indicator",
-          ]),
-          actions,
-        });
+        const saved = await save(
+          {
+            op: "create",
+            ...values([
+              "title",
+              "origin",
+              "meeting",
+              "minute",
+              "date",
+              "audience",
+              "resolution",
+              "expectation",
+              "risk",
+              "priority",
+              "linked",
+              "indicator",
+            ]),
+            actions,
+            customValues: Object.fromEntries(
+              pack.customFields.flatMap((f) => {
+                const raw = String(data.get("custom-" + f.id) ?? "").trim();
+                return raw
+                  ? [[f.id, f.kind === "number" ? Number(raw) : raw]]
+                  : [];
+              }),
+            ),
+          },
+          captureNext,
+        );
+        if (saved && captureNext) {
+          form.reset();
+          set(1);
+          for (const key of ["origin", "meeting", "date", "audience"]) {
+            const field = form.elements.namedItem(key);
+            if (
+              field instanceof HTMLInputElement ||
+              field instanceof HTMLSelectElement
+            )
+              field.value = String(data.get(key) ?? "");
+          }
+          const field = form.elements.namedItem("title");
+          if (field instanceof HTMLInputElement) field.focus();
+        }
       }}
     >
-      {field("title", "Resolution title")}
+      {field("title", pack.columnLabels.title + " title")}
       {choice("origin", "Originating body", origins)}
       {field("meeting", "Meeting")}
       {field("minute", "Minute or agenda reference")}
@@ -560,16 +846,49 @@ function NewMatter({ x, save }: FormProps) {
         <input type="date" name="date" max={x.state.date} required />
       </Field>
       {choice("audience", "Visible to", audiences)}
-      <Field label="Exact resolution">
+      <Field label={"Exact " + pack.columnLabels.title.toLowerCase()}>
         <textarea name="resolution" required minLength={2} maxLength={600} />
       </Field>
       <Field label="Expected outcome">
         <textarea name="expectation" required minLength={2} maxLength={600} />
       </Field>
-      {choice("risk", "Risk", risks)}
-      {choice("priority", "Priority", priorities)}
-      {field("indicator", "Indicator code from the minutes (optional)", true)}
-      {field("linked", "Related project or issue (optional)", true)}
+      {choice("risk", pack.columnLabels.risk, risks, pack.riskLabels)}
+      {choice(
+        "priority",
+        pack.columnLabels.priority,
+        priorities,
+        pack.priorityLabels,
+      )}
+      <details>
+        <summary>Related records (optional)</summary>
+        <div className="matter-action-form">
+          {field(
+            "indicator",
+            "Indicator code from the minutes (optional)",
+            true,
+          )}
+          {field("linked", "Related project or issue (optional)", true)}
+        </div>
+      </details>
+      {pack.customFields.map((f) => (
+        <Field key={f.id} label={f.label}>
+          {f.kind === "choice" ? (
+            <select name={"custom-" + f.id} required={f.required}>
+              <option value="">Choose…</option>
+              {f.options.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          ) : (
+            <input
+              name={"custom-" + f.id}
+              type={f.kind === "number" ? "number" : "text"}
+              step={f.kind === "number" ? "any" : undefined}
+              required={f.required}
+            />
+          )}
+        </Field>
+      ))}
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="stack record">
           <h3>Action {i + 1}</h3>
@@ -588,8 +907,13 @@ function NewMatter({ x, save }: FormProps) {
             <input type="date" name={i + "-due"} required />
           </Field>
           {field(i + "-means", "Means of verification")}
-          {field(i + "-contributors", "Contributors (optional)", true)}
-          {field(i + "-dependency", "Dependency (optional)", true)}
+          <details>
+            <summary>Contributors and dependencies (optional)</summary>
+            <div className="matter-action-form">
+              {field(i + "-contributors", "Contributors (optional)", true)}
+              {field(i + "-dependency", "Dependency (optional)", true)}
+            </div>
+          </details>
         </div>
       ))}
       <div className="row">
@@ -600,8 +924,16 @@ function NewMatter({ x, save }: FormProps) {
           <Button onClick={() => set(count - 1)}>Remove last action</Button>
         )}
       </div>
+      <label className="matter-check">
+        <input
+          type="checkbox"
+          checked={captureNext}
+          onChange={(e) => setCaptureNext(e.target.checked)}
+        />
+        Continue capturing this meeting
+      </label>
       <Button type="submit" variant="primary" disabled={x.busy}>
-        Save resolution
+        {"Save " + pack.columnLabels.title.toLowerCase()}
       </Button>
     </form>
   );

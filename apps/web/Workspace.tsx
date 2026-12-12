@@ -1,22 +1,17 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
-import {useForm} from 'react-hook-form'
-import {Badge,Button,PageTitle,Panel,Shell,Login,Field,Empty,type NavSection} from '../../packages/ui'
-import {canNote,canReadNotes,roster,type View} from '../../packages/shared'
-import Registry from './Registry'
-import Reconcile from './Reconcile'
-import {canImport} from '../../packages/shared'
-import Performance from './Performance'
-import Scorecards from './Scorecards'
-import Work from './Work'
-import Board from './Board'
-import Returns from './Returns'
-import Drafts from './Drafts'
-import {canReadDrafts} from '../../packages/shared/drafts'
-import Strategy from './Strategy'
+import {Login,PageTitle,Panel} from '../../packages/ui'
+import {type View} from '../../packages/shared'
 import {canBoard} from '../../packages/shared/board'
-import {NotebookPen,ShieldCheck,LibraryBig,Sheet,ChartNoAxesCombined,Landmark,ClipboardList,FileChartColumn,Layers3,LayoutDashboard} from 'lucide-react'
+import {activePack,canConfigure} from '../../modules/matters/config'
+import {canReadMeetingPacks} from '../../modules/matters/meetings'
+import ModuleShell,{menuEntries,modules} from './ModuleShell'
+import MyMatters from './MyMatters'
+import Meetings from './Meetings'
+import Configuration from './Configuration'
+import Board from './Board'
 import {ApiError,type Body,type Endpoint,type Transport} from './transport'
+import './module-shell.css'
 export type Run=(command:unknown,message?:string)=>Promise<boolean>
 export interface Screen extends View {busy:boolean;run:Run;go:(page:string)=>void;page:string;offline:boolean}
 export function Workspace({transport}:{transport:Transport}){
@@ -52,63 +47,24 @@ export function Workspace({transport}:{transport:Transport}){
  if(phase==='starting')return <main className="loading">Opening the workspace…</main>
  if(!view)return <Login onLogin={(password,otp)=>void request('login',{password,otp})} error={error} busy={busy}/>
  const {actor,revision,state}=view
- const sections=nav(view)
- const pages=sections.flatMap(x=>x.items)
+ const pages=menuEntries(activePack(state).name,canBoard(actor),canConfigure(actor),canReadMeetingPacks(actor))
  const active=pages.find(x=>x.id===page)?.id||pages[0].id
  const run:Run=(command,text='Changes saved.')=>request('command',{command,revision,actor},text)
  const screen:Screen={...view,page:active,go,run,busy,offline:transport.offline}
- return <Shell offline={transport.offline} onReset={()=>{transport.reset?.();void request('state')}} sections={sections} active={active} persona={actor} identities={Object.values(roster)} busy={busy} onNavigate={go} onPersona={actor=>void request('switch',{actor})} onLogout={()=>void request('logout')} context={<strong>Q2 2026 <span className="muted small"> · {state.date}</span></strong>} actions={<Badge tone="info">{transport.offline?'Rehearsal':'Demo'}</Badge>}>
-  {transport.ephemeral?.()&&<div className="notice">Browser storage is unavailable. Changes last only until you close this tab.</div>}
+ return <ModuleShell {...view} pages={pages} active={active} busy={busy} offline={transport.offline} go={go}
+ switchTo={actor=>void request('switch',{actor})} logout={()=>void request('logout')} reset={()=>{transport.reset?.();void request('state')}}>
+  {transport.ephemeral?.()&&<div className="notice">Browser storage is unavailable. Changes last until this tab closes.</div>}
   {error&&<div role="alert" className="notice error">{error}</div>}
   {message&&<div className="saved" role="status">{message}</div>}
   <Content key={actor+active} {...screen}/>
- </Shell>
-}
-function nav(v:View):NavSection[]{
- const {actor,state}=v
- type Items=NavSection['items'][number][]
- const primary:Items=[],performance:Items=[],data:Items=[]
- const decision=['manager','reviewer','auditor','executive'].includes(actor)
- if(decision)primary.push({id:'overview',label:actor==='executive'?'Performance':'Reporting cycle',icon:LayoutDashboard})
- if(!['admin','external'].includes(actor))primary.push({id:'work',label:'My work',icon:ClipboardList})
- if(state.measures.length)primary.push({id:'returns',label:'Department returns',icon:FileChartColumn})
- if(canBoard(actor))primary.push({id:'board',label:'Board business',icon:Landmark})
- if(state.lines.length)performance.push({id:'scores',label:'Performance contracts',icon:ChartNoAxesCombined})
- if(state.measures.some(m=>m.level.startsWith('SP')))performance.push({id:'strategy',label:'Strategic Plan',icon:Layers3})
- if(canReadDrafts(actor))performance.push({id:'drafts',label:'Draft reports',icon:FileChartColumn})
- if(state.measures.length)data.push({id:'registry',label:'Indicator register',icon:LibraryBig})
- if(canImport(actor))data.push({id:'imports',label:'Excel reconciliation',icon:Sheet})
- if(canReadNotes(actor))data.push({id:'notes',label:'Field notes',icon:NotebookPen})
- if(!primary.length)primary.push({id:'access',label:'My access',icon:ShieldCheck})
- if(['member','secretary','chair'].includes(actor))primary.sort((a,b)=>Number(b.id==='board')-Number(a.id==='board'))
- if(['ceo','moderator','consultant'].includes(actor)&&performance.length)primary.unshift(performance.shift()!)
- return [{label:'Workspace',items:primary},{label:'Performance',items:performance},{label:'Records',items:data}]
+ </ModuleShell>
 }
 function Content(x:Screen){
- if(x.page==='overview')return <Performance {...x}/>
- if(x.page==='work')return <Work {...x}/>
- if(x.page==='returns')return <Returns {...x}/>
  if(x.page==='board')return <Board {...x}/>
- if(x.page==='scores')return <Scorecards {...x}/>
- if(x.page==='drafts')return <Drafts {...x}/>
- if(x.page==='strategy')return <Strategy {...x}/>
- if(x.page==='registry')return <Registry {...x}/>
- if(x.page==='imports')return <Reconcile {...x}/>
- if(x.page==='notes')return <Notes {...x}/>
- const u=roster[x.actor]
- return <><PageTitle title="My access"/><Panel title={u.role}><div className="pad">Signed in as {u.name}. Department field notes are restricted.</div></Panel></>
-}
-function Notes({actor,state,busy,run}:Screen){
- const u=roster[actor]
- const {register,handleSubmit,reset}=useForm<{note:string}>()
- return <div className="stack">
-  <PageTitle title="Field notes" subtitle={actor==='auditor'?'Review department and M&E observations. Read only.':u.dept==='Corporate'?'Review all departments. Corporate notes are visible to M&E and Internal Audit.':'Visible to your department, M&E and Internal Audit.'}/>
-  {canNote(actor)&&<Panel title={u.dept+' observations'}><form className="pad stack" onSubmit={handleSubmit(async({note})=>{if(await run({type:'note',dept:u.dept,text:note},'Field note saved.'))reset()})}>
-   <Field label="Observation" hint="Fictional information only. Use up to 600 characters."><textarea rows={3} required maxLength={600} {...register('note')}/></Field>
-   <div><Button type="submit" variant="primary" disabled={busy}>Save note</Button></div>
-  </form></Panel>}
-  <Panel title="Recent notes" actions={<Badge>{state.notes.length}</Badge>}>
-   {state.notes.length?state.notes.map((entry,i)=><div className="record" key={i}><div className="small muted">{entry.dept} · {roster[entry.author]?.name}</div><p>{entry.text}</p></div>):<Empty title="No observations yet" detail="New notes will appear here."/>}
-  </Panel>
- </div>
+ if(x.page==='my-work')return <MyMatters {...x}/>
+ if(x.page==='meetings')return <Meetings {...x}/>
+ if(x.page==='configuration')return <Configuration {...x}/>
+ const planned=modules.find(m=>m.id===x.page&&!m.available)
+ if(planned)return <PageTitle title={planned.name} subtitle={planned.description+' Planned for a later module.'}/>
+ return <><PageTitle title="My access"/><Panel title="No module assignments"><p>Your current role has no active module assignments.</p></Panel></>
 }

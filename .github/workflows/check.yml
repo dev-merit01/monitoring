@@ -14,7 +14,6 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       STORYBOOK_DISABLE_TELEMETRY: "1"
-      PHASE3: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,5 +42,5 @@ jobs:
         run: docker compose down --volumes || true
       - run: pnpm exec playwright install --with-deps chromium
       - run: node tests/design-review.mjs
-      - run: node scripts/check-service.mjs
-      - run: REHEARSAL_PATH=dist/Meridian_Demo.html node --import tsx tests/browser.ts
+      - run: node scripts/check-service.mjs tests/matters-browser.ts
+      - run: REHEARSAL_PATH=dist/Meridian_Demo.html node --import tsx tests/matters-browser.ts

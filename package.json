@@ -61,6 +61,7 @@
     "storybook": "storybook dev -p 6006",
     "build:ui": "storybook build --disable-telemetry",
     "seed:demo": "node --env-file-if-exists=.env --import tsx apps/api/seed.ts",
-    "seed:reset": "node --env-file-if-exists=.env --import tsx apps/api/seed.ts --reset-demo"
+    "seed:reset": "node --env-file-if-exists=.env --import tsx apps/api/seed.ts --reset-demo",
+    "gen:module": "node scripts/gen-module.mjs"
   }
 }
