@@ -11,6 +11,8 @@ import Scorecards from './Scorecards'
 import Work from './Work'
 import Board from './Board'
 import Returns from './Returns'
+import Drafts from './Drafts'
+import {canReadDrafts} from '../../packages/shared/drafts'
 import Strategy from './Strategy'
 import {canBoard} from '../../packages/shared/board'
 import {NotebookPen,ShieldCheck,LibraryBig,Sheet,ChartNoAxesCombined,Landmark,ClipboardList,FileChartColumn,Layers3,LayoutDashboard} from 'lucide-react'
@@ -73,6 +75,7 @@ function nav(v:View):NavSection[]{
  if(canBoard(actor))primary.push({id:'board',label:'Board business',icon:Landmark})
  if(state.lines.length)performance.push({id:'scores',label:'Performance contracts',icon:ChartNoAxesCombined})
  if(state.measures.some(m=>m.level.startsWith('SP')))performance.push({id:'strategy',label:'Strategic Plan',icon:Layers3})
+ if(canReadDrafts(actor))performance.push({id:'drafts',label:'Draft reports',icon:FileChartColumn})
  if(state.measures.length)data.push({id:'registry',label:'Indicator register',icon:LibraryBig})
  if(canImport(actor))data.push({id:'imports',label:'Excel reconciliation',icon:Sheet})
  if(canReadNotes(actor))data.push({id:'notes',label:'Field notes',icon:NotebookPen})
@@ -87,6 +90,7 @@ function Content(x:Screen){
  if(x.page==='returns')return <Returns {...x}/>
  if(x.page==='board')return <Board {...x}/>
  if(x.page==='scores')return <Scorecards {...x}/>
+ if(x.page==='drafts')return <Drafts {...x}/>
  if(x.page==='strategy')return <Strategy {...x}/>
  if(x.page==='registry')return <Registry {...x}/>
  if(x.page==='imports')return <Reconcile {...x}/>

@@ -404,8 +404,9 @@ async function run() {
         "Offline storage unavailable. Refresh persistence remains untested.",
       );
     }
-    if (process.env.PHASE3 === "1") await reconciliation(page);
-    if (process.env.PHASE4 === "1")
+    if (process.env.PHASE3 === "1" || process.env.PHASE5 === "1")
+      await reconciliation(page);
+    if (process.env.PHASE4 === "1" || process.env.PHASE5 === "1")
       await cycle(page, {
         resize,
         inspect,
@@ -425,7 +426,7 @@ async function run() {
     }
     assert.equal(findingLog.size, 0, [...findingLog].join("\n"));
     console.info(
-      `${mode} phase ${process.env.PHASE4 === "1" ? 4 : process.env.PHASE3 === "1" ? 3 : 2} smoke passed. Manual accessibility review still required.`,
+      `${mode} phase ${process.env.PHASE5 === "1" ? 5 : process.env.PHASE4 === "1" ? 4 : process.env.PHASE3 === "1" ? 3 : 2} smoke passed. Manual accessibility review still required.`,
     );
   } finally {
     await browser.close();

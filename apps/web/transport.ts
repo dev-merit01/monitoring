@@ -17,6 +17,7 @@ export function portable():Transport{
  try{const previous=localStorage.getItem(key)
   if(previous){
     const check=JSON.parse(previous) as View
+    if(check.state){check.state.drafts??=[];check.state.draftLog??=[]}
     if(Number.isSafeInteger(check.revision)&&check.revision>=0&&check.state&&Array.isArray(check.state.notes)&&Object.keys(saved.state).every(k=>Object.hasOwn(check.state,k))){
      project(check.state,check.actor)
      saved=check

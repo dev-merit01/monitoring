@@ -93,6 +93,11 @@ export async function cycle(page: Page, checks: BrowserChecks) {
   }
   await visit("manager", "Reporting cycle");
   await sweep("cycle");
+  if (process.env.PHASE5 === "1") {
+    await visit("manager", "Draft reports");
+    await write("Freeze draft");
+    await visible("Version 1");
+  }
   await visit("hr", returns);
   await sweep("returns");
   await press(training);
@@ -142,8 +147,10 @@ export async function cycle(page: Page, checks: BrowserChecks) {
   await modal.getByText("19 / 20", { exact: true }).first().waitFor();
   await visit("manager", "Strategic Plan");
   await sweep("plan");
-  await page.getByRole("combobox",{name:"Department"}).selectOption("HR");
-  await page.getByRole("combobox",{name:"Results period"}).selectOption("YTD");
+  await page.getByRole("combobox", { name: "Department" }).selectOption("HR");
+  await page
+    .getByRole("combobox", { name: "Results period" })
+    .selectOption("YTD");
   await page.getByRole("button", { name: /Training programmes/ }).click();
   await modal.getByText("19", { exact: true }).first().waitFor();
   await modal.getByText("20", { exact: true }).first().waitFor();
@@ -235,6 +242,20 @@ export async function cycle(page: Page, checks: BrowserChecks) {
   );
   await visit("manager", "Reporting cycle");
   await sweep("cycle-complete", [1440]);
+  if (process.env.PHASE5 === "1") {
+    await visit("manager", "Draft reports");
+    await write("Freeze draft");
+    await visible("Changes since version 1");
+    await sweep("drafts");
+    const download = page.waitForEvent("download");
+    await press("Download draft PDF");
+    const file = await download;
+    assert.equal(file.suggestedFilename(), "Meridian-demo-draft-v2.pdf");
+    assert.equal(await file.failure(), null);
+    if (process.env.SHOTS) await file.saveAs(process.env.SHOTS + "/draft.pdf");
+    await field("Report version").selectOption("1");
+    await visible("Version 1");
+  }
   console.info(
     "Board resolution carried forward, independently verified and closed by the Chair.",
   );

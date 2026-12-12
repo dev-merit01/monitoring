@@ -1,3 +1,4 @@
+import {draftCommand,canReadDrafts,type Draft} from './drafts'
 import {z} from 'zod'
 import {identity,canNote,canReadNotes,check,ensure} from './identity'
 import {initialRegistry,registryScope,revise,type Registry} from './registry'
@@ -9,17 +10,18 @@ export * from './registry'
 export * from './identity'
 export type Note = {dept:string;text:string;author:string}
 export interface State extends Registry {
+ drafts:Draft[]; draftLog:{actor:string;version:number;at:string}[]
  date:string; notes:Note[];returns:ReturnRecord[];marks:Mark[];matters:Matter[];work:Automation
 }
 export type View = {state:State; revision:number; actor:string}
 export function seed(): State {
- const s:State={...initialRegistry(),date:'2026-07-08',notes:[],returns:[],marks:[],matters:initialBoard(),work:initialWork()}
+ const s:State={...initialRegistry(),date:'2026-07-08',drafts:[],draftLog:[],notes:[],returns:[],marks:[],matters:initialBoard(),work:initialWork()}
  dispatch(s)
  return s
 }
 export function project(state:State,actor:string): State {
  const me=identity(actor)
- return structuredClone({date:state.date,...registryScope(state,actor),
+ return structuredClone({date:state.date,drafts:canReadDrafts(actor)?state.drafts??[]:[],draftLog:canReadDrafts(actor)?state.draftLog??[]:[],...registryScope(state,actor),
  returns:returnScope(state,actor),marks:marksScope(state,actor),matters:boardScope(state,actor),work:workScope(state,actor),
  notes:state.notes.filter(n=>canReadNotes(actor)&&(me.dept==='Corporate'||me.dept===n.dept))})
 }
@@ -30,6 +32,7 @@ export function apply(prior:State,actor:string,raw:unknown):State {
  if(actor==='worker'){check(type==='dispatch');dispatch(s);return s}
  const me=identity(actor)
  switch(type){
+  case 'freeze':case 'draftAccess':draftCommand(s,actor,raw);break
   case 'board':boardCommand(s,actor,raw);break
   case 'work':workCommand(s,actor,raw);break
   case 'rate':moderate(s,actor,raw);break
