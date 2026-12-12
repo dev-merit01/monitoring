@@ -26,7 +26,7 @@ type Decision={actor:string;date:string;note:string;decision:string}
 export type ReturnRecord=Omit<FormDataEntry,'type'> & {
  revision:number;status:'Submitted'|'Returned'|'Endorsed'|'Conflict'|'Accepted'
  author:string;date:string;assessment:string;formal:'Pending'|'Yes'|'No';reported:string|null;previous:string|null
- history:Decision[];targetVersion:number;choice?:'Claim'|'Evidence';due?:string
+ history:Decision[];targetVersion:number;choice?:'Claim'|'Evidence';due?:string;invalidated?:string
 }
 export const canReview=(actor:string)=>['manager','reviewer','auditor'].includes(actor)
 export function returnScope(s:State,actor:string){
@@ -37,7 +37,7 @@ export const due=(m:Indicator)=>m.frequency==='Quarterly'
 export const definition=(m:Indicator)=>m.id==='OP1.6'?'Distinct programmes delivered':m.name
 export const latest=(s:State,id:string,quarter:number)=>s.returns.find(r=>r.id===id&&r.quarter===quarter)
 export function returnTasks(s:State){
- const tasks:{id:string;owner:string;title:string;quarter:2|3;version:number;verification:boolean}[]=[]
+ const tasks:{id:string;owner:string;title:string;quarter:2|3;version:number;verification:boolean;due?:string}[]=[]
  for(const quarter of [2,3] as const){
   if(quarter===3&&!s.work.open)continue
   for(const m of s.measures.filter(due)){
@@ -46,7 +46,10 @@ export function returnTasks(s:State){
    const head=m.dept==='HR'?'head':m.dept.toLowerCase()+'-head'
    const [owner,action]=current?.status==='Submitted'?[head,'Endorse']:current?.status==='Endorsed'?['reviewer','Verify']:current?.status==='Conflict'?['manager','Reconcile']:[m.dept.toLowerCase(),current?'Revise':'Report']
    const verification=['reviewer','manager'].includes(owner)
-   tasks.push({id:'return-'+m.id+'-'+quarter+'-'+action,owner,title:action+' '+m.name+' · Q'+quarter,quarter,version:current?.revision??1,verification})
+   // A resolved conflict needs a new assignment even though its return revision is unchanged.
+   const suffix=action==='Verify'&&current?.choice?'-resolved':''
+   tasks.push({id:'return-'+m.id+'-'+quarter+'-'+action+suffix,owner,title:action+' '+m.name+' · Q'+quarter,quarter,version:current?.revision??1,verification,
+    ...(current?.status==='Conflict'&&current.due?{due:current.due}:{})})
   }
  }
  return tasks
@@ -116,8 +119,14 @@ export function changeReturn(s:State,actor:string,raw:unknown) {
 export function reopen(s:State,id:string,q:number){
  invalidate(s,id,q)
  const r=latest(s,id,q)
+ // A target amendment retires every prior sign-off for this quarter,
+ // including an older acceptance underneath a pending or rejected revision.
+ for(const old of s.returns){
+  if(old.id===id&&old.quarter===q&&old.status==='Accepted'&&!old.invalidated)old.invalidated=s.date
+ }
  if(r&&r.status!=='Returned'){
   const revised=structuredClone(r)
+  delete revised.invalidated
   revised.revision++
   revised.formal='Pending';revised.assessment='Pending';revised.status='Returned';revised.date=s.date
   step(s,revised,'manager','Target changed','Resubmit against the amended milestone.')

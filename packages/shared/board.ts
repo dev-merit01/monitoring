@@ -108,6 +108,9 @@ export function boardCommand(s:State,actor:string,raw:unknown){
  if(c.op==='close'){
   check(actor==='chair')
   ensure(m.status==='Awaiting closure'&&m.actions.length>0&&m.actions.every(a=>a.status==='Closed'&&a.history.at(-1)?.event==='Verified'),'Verify all actions before recording closure.')
+  // A change of role cannot turn the submitter of the final proof into
+  // the authority approving their own action.
+  check(m.actions.every(a=>identity(a.owner).person!==identity(actor).person))
   m.history.push(stamp('Resolution closed',c.note));m.status='Closed'
   return
  }

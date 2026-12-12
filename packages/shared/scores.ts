@@ -42,12 +42,11 @@ export function invalidate(s:State,id:string,quarter:number):void {
         if(mark.key===line.key&&mark.period===p&&!mark.superseded)mark.superseded=s.date
       }
       const historical=line.ratings[p]
-      if(!historical)continue
+      if(!historical||s.marks.some(m=>m.key===line.key&&m.period===p&&m.by===null))continue
       for(const stage of stages){
         const rating=historical[stage]
         if(rating!=null)s.marks.push({key:line.key,period:p,stage,rating,reason:'Prior workbook rating',by:null,date:null,ref:'Ratings_Log · '+line.key+' · '+p,inputs:null,superseded:s.date})
       }
-      line.ratings[p]={}
     }
   }
 }
@@ -83,7 +82,10 @@ export function card(s:State,contract:Contract,p:Period){
     const result=period({...measure,period:p})
     const history=s.marks.filter(m=>m.key===line.key&&m.period===p)
     const active=history.filter(m=>!m.superseded)
-    const ratings:Ratings={...line.ratings[p],system:result.system}
+    // Workbook ratings remain immutable. A superseded source mark removes the
+    // whole historical assessment from current selection for this period only.
+    const historical=history.some(m=>m.by===null&&m.superseded)?{}:line.ratings[p]
+    const ratings:Ratings={...historical,system:result.system}
     for(const m of active)if(m.stage!=='challenge')ratings[m.stage]=m.rating
     const selected=select(ratings,line.weight)
     const agreed=active.some(m=>m.stage==='agreed')
@@ -142,6 +144,10 @@ export function moderate(s:State,actor:string,raw:unknown):void{
   const stage='challenge' in cmd?'challenge':nextMark(row)
   ensure(stage&&row.revision!==null&&row.eligible,'The current Q2 return must be verified and the rating stage must be open.')
   check(actor===assignee(row,stage))
+  if(stage==='consultant'||stage==='agreed'){
+    const submission=s.returns.find(r=>r.id===row.id&&r.quarter===2&&r.revision===row.revision)
+    check(submission&&identity(submission.author).person!==identity(actor).person)
+  }
   if(stage==='challenge')ensure(canChallenge(row),'A response may be recorded once before the agreement.')
   else check(!row.history.some(m=>!m.superseded&&m.by&&identity(m.by).person===identity(actor).person))
   s.marks.push({key:row.key,period:cmd.period,stage,by:actor,date:s.date,reason:cmd.reason,rating:'rating' in cmd?cmd.rating:null,ref:'M-'+String(s.marks.length+1).padStart(4,'0'),

@@ -142,6 +142,12 @@ export async function cycle(page: Page, checks: BrowserChecks) {
   await modal.getByText("19 / 20", { exact: true }).first().waitFor();
   await visit("manager", "Strategic Plan");
   await sweep("plan");
+  await page.getByRole("combobox",{name:"Department"}).selectOption("HR");
+  await page.getByRole("combobox",{name:"Results period"}).selectOption("YTD");
+  await page.getByRole("button", { name: /Training programmes/ }).click();
+  await modal.getByText("19", { exact: true }).first().waitFor();
+  await modal.getByText("20", { exact: true }).first().waitFor();
+  await close();
   console.info(
     "All three rating decisions and the Strategic Plan were visible.",
   );
@@ -149,10 +155,12 @@ export async function cycle(page: Page, checks: BrowserChecks) {
   const work = "My work";
   await visit("manager", work);
   await sweep("work");
-  await field("Simulate holiday on 5 October").check();
+  await field("Simulate holiday on 5 October").press("Space");
+  await visible("Q3 deadlines updated.");
+  assert(await field("Simulate holiday on 5 October").isChecked());
   await write("Open Q3");
   await visible("Q3 opened. Assignments are ready.");
-  await field("Advance to").fill("2026-10-07");
+  await field("Advance to").fill("2026-10-08");
   await write("Advance clock");
   await press("Test mailbox");
   await visible("Reminder");
