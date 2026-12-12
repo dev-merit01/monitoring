@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { NotebookPen } from 'lucide-react'
-import { Badge,Button,Drawer,Empty,Field,Login,PageTitle,Panel,Shell } from './index'
+import { Badge,Button,Drawer,Empty,Field,Login,PageTitle,Panel } from './index'
 
 const meta = { title: 'Meridian/Components', parameters:{layout:'fullscreen'} } satisfies Meta
 export default meta
@@ -10,14 +9,9 @@ type Story = StoryObj<typeof meta>
 
 function Examples() {
   const [dialog, setDialog] = useState(false)
-  const [persona, setPersona] = useState('reviewer')
-  return <Shell active="notes" onNavigate={()=>{}} 
-    sections={[{label:'Workspace',items:[{id:'notes',label:'Field notes',icon: NotebookPen}]}]}
-    persona={persona} onPersona={setPersona} onLogout={()=>{}}
-    identities={[{id:'reviewer',name:'Casey Nguni',role:'M&E Officer'},{id:'owner',name:'Tari Jude',role:'Department Data Owner'}]}
-    context={<strong>Q2 2026</strong>} actions={<Badge tone="info">Demo</Badge>}>
+  return <main style={{padding:24}}>
     <div className="stack">
-      <PageTitle title="Field notes" subtitle="Fictional observations and evidence." actions={<Button variant="primary" onClick={()=>setDialog(true)}>Add a note</Button>}/>
+      <PageTitle title="Matters Arising" subtitle="Board resolutions and supporting evidence." actions={<Button variant="primary" onClick={()=>setDialog(true)}>Add a note</Button>}/>
       <Panel title="Evidence assessment">
         <div className="row">
           <Badge tone="good">Verified</Badge>
@@ -39,7 +33,7 @@ function Examples() {
       <Field label="Observation" hint="Use fictional information only."><textarea rows={4}/></Field>
       <div className="row"><Button onClick={()=>setDialog(false)}>Cancel</Button></div>
     </Drawer>}
-  </Shell>
+  </main>
 }
 
 export const Workspace: Story = {render: ()=><Examples/>}

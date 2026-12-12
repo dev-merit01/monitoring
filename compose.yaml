@@ -7,7 +7,7 @@ x-base: &boot
 x-common: &common
   APP_ENV: demo
   DEMO_MODE: "1"
-  DEMO_DATABASE_URL: postgres://meridian:${POSTGRES_PASSWORD:?Run pnpm setup first}@db:5432/meridian
+  DEMO_DATABASE_URL: postgres://meridian:${POSTGRES_PASSWORD:?Run pnpm run setup first}@db:5432/meridian
 services:
   db:
     image: postgres:16-bookworm
@@ -26,8 +26,8 @@ services:
     <<: *boot
     environment:
       <<: *common
-      DEMO_PASSWORD: ${DEMO_PASSWORD:?Run pnpm setup first}
-      DEMO_TOTP_SECRET: ${DEMO_TOTP_SECRET:?Run pnpm setup first}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Run pnpm run setup first}
+      DEMO_TOTP_SECRET: ${DEMO_TOTP_SECRET:?Run pnpm run setup first}
       API_ORIGIN: http://localhost:3000
       API_BIND: 0.0.0.0
     depends_on:

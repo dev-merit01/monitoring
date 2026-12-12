@@ -1,0 +1,430 @@
+'use client'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
+import {
+  PanelLeft,
+  Menu,
+  Files,
+  Search,
+  ChevronsUpDown,
+  HelpCircle,
+  LogOut,
+  RotateCcw,
+  ChevronDown,
+  LayoutList,
+  ListChecks,
+  CalendarDays,
+  Settings2,
+  Target,
+  ChartNoAxesColumn,
+  SlidersHorizontal,
+  FileCheck2,
+  Bell,
+  ClipboardList,
+  UsersRound,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { roster, type View } from '../../packages/shared'
+import { Button, Drawer } from '../../packages/ui'
+import { registry, type ModuleManifest } from '../../packages/platform/manifest'
+import catalog from '../../modules/catalog/index.json'
+import { openMatter } from './module-links'
+export const modules = registry(catalog)
+const icons: Record<ModuleManifest['icon'], LucideIcon> = {
+  register: LayoutList,
+  target: Target,
+  chart: ChartNoAxesColumn,
+  indicators: SlidersHorizontal,
+  returns: FileCheck2,
+  reminders: Bell,
+  reports: ClipboardList,
+  people: UsersRound,
+}
+export interface PageEntry {
+  id: string
+  label: string
+  icon: LucideIcon
+  planned?: boolean
+}
+export function menuEntries(
+  name: string,
+  board: boolean,
+  admin: boolean,
+  meetings: boolean,
+): PageEntry[] {
+  return [
+    ...(board
+      ? [
+          { id: 'board', label: name, icon: LayoutList },
+          { id: 'my-work', label: 'My work', icon: ListChecks },
+        ]
+      : []),
+    ...(meetings
+      ? [{ id: 'meetings', label: 'Meetings', icon: CalendarDays }]
+      : []),
+    ...(admin
+      ? [
+          {
+            id: 'configuration',
+            label: 'Configuration Studio',
+            icon: Settings2,
+          },
+        ]
+      : []),
+    ...(!board && !admin
+      ? [{ id: 'access', label: 'My access', icon: UsersRound }]
+      : []),
+    ...modules
+      .filter((m) => !m.available)
+      .map((m) => ({
+        id: m.id,
+        label: m.name,
+        icon: icons[m.icon],
+        planned: true,
+      })),
+  ]
+}
+interface Props extends View {
+  pages: PageEntry[]
+  active: string
+  busy: boolean
+  offline: boolean
+  go: (id: string) => void
+  switchTo: (id: string) => void
+  reset?: () => void
+  logout: () => void
+  children: ReactNode
+}
+export default function ModuleShell({
+  pages,
+  active,
+  busy,
+  offline,
+  state,
+  actor,
+  go,
+  switchTo,
+  reset,
+  logout,
+  children,
+}: Props) {
+  const [collapsed, collapse] = useState(false),
+    [mobile, setMobile] = useState(false),
+    [planned, showPlanned] = useState(false)
+  const [dialog, setDialog] = useState<'search' | 'help' | null>(null),
+    [query, search] = useState('')
+  const main = useRef<HTMLElement>(null)
+  const page = pages.find((p) => p.id === active)!
+  useEffect(() => {
+    try {
+      collapse(localStorage.getItem('meridian.sidebar.' + actor) === 'compact')
+    } catch {}
+  }, [actor])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setMobile(false)
+        search('')
+        setDialog((v) => (v === 'search' ? null : 'search'))
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+  const toggle = () => {
+    const next = !collapsed
+    collapse(next)
+    try {
+      localStorage.setItem(
+        'meridian.sidebar.' + actor,
+        next ? 'compact' : 'expanded',
+      )
+    } catch {}
+  }
+  function navigate(id: string) {
+    if (location.hash.startsWith('#matter='))
+      history.replaceState(null, '', location.pathname + location.search)
+    setMobile(false)
+    setDialog(null)
+    go(id)
+    requestAnimationFrame(() => main.current?.focus())
+  }
+  const launchSearch = () => {
+    search('')
+    setDialog('search')
+  }
+  const launchHelp = () => {
+    setMobile(false)
+    setDialog('help')
+  }
+  const folded = collapsed && !mobile
+  function navButton(p: PageEntry) {
+    const Icon = p.icon
+    return (
+      <button
+        type="button"
+        key={p.id}
+        title={p.label}
+        aria-label={p.label}
+        aria-current={active === p.id ? 'page' : undefined}
+        onClick={() => navigate(p.id)}
+      >
+        <Icon size={17} aria-hidden="true" />
+        {!folded && (
+          <>
+            <span>{p.label}</span>
+            {p.planned && <small>Soon</small>}
+          </>
+        )}
+      </button>
+    )
+  }
+  const nav = (
+    <>
+      <div className="mod-org">
+        <span className="mod-org-icon">
+          <Files size={17} />
+        </span>
+        {!folded && (
+          <span>
+            Demo Broadcasting
+            <br />
+            <small>Corporation</small>
+          </span>
+        )}
+      </div>
+      <nav aria-label="Primary">
+        <div className="mod-group">{!folded && 'Workspace'}</div>
+        {pages
+          .filter((p) => !p.planned && p.id !== 'configuration')
+          .map(navButton)}
+        <button
+          type="button"
+          className="mod-planned-toggle"
+          aria-label="Planned modules"
+          title="Planned modules"
+          aria-expanded={planned}
+          onClick={() => {
+            if (folded) toggle()
+            showPlanned(!planned)
+          }}
+        >
+          <ChevronDown size={16} />
+          {!folded && 'Planned modules'}
+        </button>
+        {planned && pages.filter((p) => p.planned).map(navButton)}
+      </nav>
+      <div className="mod-footer">
+        {pages.filter((p) => p.id === 'configuration').map(navButton)}
+        <button onClick={launchHelp} title="Help" aria-label="Help">
+          <HelpCircle size={17} />
+          {!folded && 'Help'}
+        </button>
+        {offline ? (
+          <button
+            aria-label="Reset demo"
+            title="Reset demo"
+            disabled={busy}
+            onClick={() => {
+              if (confirm('Reset your fictional workspace and local changes?'))
+                reset?.()
+            }}
+          >
+            <RotateCcw size={16} />
+            {!folded && 'Reset demo'}
+          </button>
+        ) : (
+          <button
+            aria-label="Sign out"
+            title="Sign out"
+            disabled={busy}
+            onClick={logout}
+          >
+            <LogOut size={16} />
+            {!folded && 'Sign out'}
+          </button>
+        )}
+      </div>
+    </>
+  )
+  const q = query.trim().toLowerCase()
+  const hits = state.matters
+    .filter((m) =>
+      [
+        m.id,
+        m.title,
+        m.resolution,
+        m.meeting,
+        ...m.actions.map((a) => a.title),
+      ].some((t) => t.toLowerCase().includes(q)),
+    )
+    .slice(0, 25)
+  return (
+    <div className={'mod-app' + (collapsed ? ' mod-compact' : '')}>
+      <a className="skip-link" href="#workspace-main">
+        Skip to content
+      </a>
+      <header className="mod-header">
+        <button
+          className="mod-icon mod-desktop"
+          title="Toggle sidebar"
+          aria-label="Toggle sidebar"
+          aria-expanded={!collapsed}
+          onClick={toggle}
+        >
+          <PanelLeft size={18} />
+        </button>
+        <Dialog.Root open={mobile} onOpenChange={setMobile}>
+          <Dialog.Trigger asChild>
+            <button
+              type="button"
+              className="mod-icon mod-mobile"
+              aria-label="Open navigation"
+            >
+              <Menu size={19} />
+            </button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="overlay" />
+            <Dialog.Content
+              className="mod-mobile-nav"
+              aria-describedby={undefined}
+            >
+              <Dialog.Title className="sr-only">Navigation</Dialog.Title>
+              <Dialog.Close className="mod-icon" aria-label="Close navigation">
+                <X size={17} />
+              </Dialog.Close>
+              {nav}
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+        <strong className="mod-brand">
+          <span aria-hidden="true">m</span>Meridian
+        </strong>
+        <span className="mod-divider"></span>
+        <small className="mod-breadcrumb">
+          Workspace <b>/</b> {page.label}
+        </small>
+        <div className="mod-tools">
+          <button
+            className="mod-search"
+            onClick={launchSearch}
+            aria-label="Search workspace"
+            aria-keyshortcuts="Control+K Meta+K"
+          >
+            <Search size={15} />
+            <span>Search</span>
+          </button>
+          <label className="mod-persona">
+            <span className="mod-avatar">
+              {roster[actor].name
+                .split(' ')
+                .map((v) => v[0])
+                .slice(0, 2)
+                .join('')}
+            </span>
+            <span className="mod-role">
+              <small>Demo · view as</small>
+              <b>{roster[actor].role}</b>
+            </span>
+            <ChevronsUpDown size={13} />
+            <select
+              aria-label="View as"
+              value={actor}
+              disabled={busy}
+              onChange={(e) => {
+                if (location.hash)
+                  history.replaceState(
+                    null,
+                    '',
+                    location.pathname + location.search,
+                  )
+                switchTo(e.target.value)
+              }}
+            >
+              {Object.values(roster).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {p.role}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </header>
+      <div className="mod-body">
+        <aside className="mod-sidebar" aria-label="Workspace">
+          {nav}
+        </aside>
+        <main
+          id="workspace-main"
+          tabIndex={-1}
+          ref={main}
+          aria-busy={busy}
+          className="mod-main"
+        >
+          {children}
+        </main>
+      </div>
+      {dialog === 'search' && (
+        <Drawer title="Search workspace" onClose={() => setDialog(null)}>
+          <label className="field">
+            Search pages and resolutions
+            <input
+              autoFocus
+              type="search"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              placeholder="Reference, meeting or resolution"
+            />
+          </label>
+          <h3>Pages</h3>
+          {pages
+            .filter((p) => !p.planned && p.label.toLowerCase().includes(q))
+            .map((p) => (
+              <Button key={p.id} onClick={() => navigate(p.id)}>
+                {p.label}
+              </Button>
+            ))}
+          <h3>Resolutions</h3>
+          {hits.length ? (
+            hits.map((m) => (
+              <button
+                key={m.id}
+                className="mod-hit"
+                onClick={() => {
+                  setDialog(null)
+                  openMatter(m.id, go)
+                }}
+              >
+                <small>{m.id}</small> {m.title}
+              </button>
+            ))
+          ) : (
+            <p>No matching resolutions in your scope.</p>
+          )}
+        </Drawer>
+      )}
+      {dialog === 'help' && (
+        <Drawer title="Workspace help" onClose={() => setDialog(null)}>
+          <p>
+            Open a resolution in the register to see its actions, evidence and
+            closure decision. Search with Ctrl K or Command K.
+          </p>
+          <p>
+            In this fictional demonstration, choose Board Secretariat to capture
+            a resolution, a departmental owner to submit evidence, M&E Officer
+            to verify it and Board Chair to record the decision.
+          </p>
+          {offline && (
+            <p>
+              This rehearsal saves changes in this browser. Use fictional
+              information only.
+            </p>
+          )}
+        </Drawer>
+      )}
+    </div>
+  )
+}

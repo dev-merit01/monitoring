@@ -16,7 +16,7 @@ try{
   await new Promise(r=>setTimeout(r,500))
  }
  if(!ready)throw Error('Local health check timed out.')
- for(const file of process.argv.slice(2).length?process.argv.slice(2):['tests/browser.ts']){
+ for(const file of process.argv.slice(2).length?process.argv.slice(2):['tests/matters-browser.ts']){
   const checks=spawn(process.execPath,['--import','tsx',file],{stdio:'inherit',env})
   if((await once(checks,'exit'))[0]!==0)throw Error('Failed '+file)
  }

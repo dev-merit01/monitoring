@@ -3,7 +3,7 @@ import {Controller,Get,Post,Req,Res,Module,Inject,HttpCode} from '@nestjs/common
 import {NestFactory} from '@nestjs/core'
 import express, {type Request,type Response, type NextFunction} from 'express'
 import {z} from 'zod'
-import {apply,project,roster,Conflict,Denied,type State,type View} from '../../packages/shared/index.ts'
+import {activeState,apply,project,roster,isUserCommand,Conflict,Denied,type State,type View} from '../../packages/shared/index.ts'
 import {type Readout,type Store} from '../../packages/db/index.ts'
 import {PresenterAuth,type Session} from './auth.ts'
 import {openStore,tick} from './dispatch.ts'
@@ -66,7 +66,7 @@ class Commands{
     const body=switchBody.safeParse(req.body)
     if(!body.success||!Object.hasOwn(roster,body.data.actor))return fault(res,403,'Unknown presenter role.')
     const actor=body.data.actor
-    const result=await this.store.change(null,actor,'switch',x=>x)
+    const result=await this.store.change(null,actor,'switch',activeState)
     session.actor=actor
     res.json(view(result,actor))
    })
@@ -80,7 +80,7 @@ class Commands{
    const {actor,revision,command}=parsed.data
    if(actor!==session.actor)return fault(res,409,'Your role changed. Refresh to continue.')
    const action=command.type
-   if(typeof action!=='string'||!/^[a-zA-Z][a-zA-Z0-9.:_-]{0,63}$/.test(action)||['switch','dispatch','seed'].includes(action))return fault(res,403,'Unavailable operation.')
+   if(!isUserCommand(action))return fault(res,403,'Unavailable operation.')
    const readout=await this.store.change(revision,actor,action,state=>{
      try{return apply(state,actor,command)}
      catch(error){

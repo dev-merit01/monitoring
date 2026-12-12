@@ -16,3 +16,7 @@ next-env.d.ts
 test-results/
 *.pem
 *.key
+
+# Ignore linked dependency trees in local worktrees.
+/node_modules
+!downloads/Matters-Arising.zip

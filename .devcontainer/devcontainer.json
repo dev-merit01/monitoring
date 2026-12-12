@@ -1,0 +1,15 @@
+{
+  "name": "Meridian Matters Arising",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "node",
+  "forwardPorts": [4173],
+  "portsAttributes": {
+    "4173": {
+      "label": "Open Matters Arising",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "postCreateCommand": "pnpm install --frozen-lockfile",
+  "postStartCommand": "bash .devcontainer/start.sh"
+}

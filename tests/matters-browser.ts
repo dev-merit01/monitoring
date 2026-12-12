@@ -1,0 +1,244 @@
+/** Runs the current module from the same entry point that staff open. */
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { chromium } from 'playwright'
+import AxeBuilder from '@axe-core/playwright'
+import { TOTP } from 'otpauth'
+
+const portable = process.env.REHEARSAL_PATH
+const target = portable
+  ? pathToFileURL(resolve(portable))
+  : new URL(process.env.BASE_URL || 'http://localhost:3000')
+if (!portable) {
+  assert(['localhost', '127.0.0.1', '[::1]'].includes(target.hostname))
+  assert(
+    process.env.DEMO_PASSWORD && process.env.DEMO_TOTP_SECRET,
+    'Run the disposable service test wrapper.',
+  )
+}
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || undefined,
+})
+try {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 960 },
+    timezoneId: 'Africa/Harare',
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(12_000)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const dialog = page.getByRole('dialog')
+  const btn = (title: string) =>
+    page.getByRole('button', { name: title, exact: true })
+  const actor = page.getByRole('combobox', { name: 'View as', exact: true })
+  async function switchTo(id: string) {
+    if ((await actor.inputValue()) === id) return
+    await actor.selectOption(id)
+    await page.waitForFunction(
+      (value) =>
+        document.querySelector<HTMLSelectElement>('[aria-label="View as"]')
+          ?.value === value &&
+        !document.querySelector<HTMLSelectElement>('[aria-label="View as"]')
+          ?.disabled,
+      id,
+    )
+  }
+  async function checkView(label: string) {
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.evaluate(async () => {
+        await document.fonts.ready
+        await new Promise((r) => requestAnimationFrame(r))
+      })
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        'Overflow on ' + label + ' at ' + width,
+      )
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+      assert.deepEqual(
+        violations.map((v) => ({
+          rule: v.id,
+          nodes: v.nodes.map((n) => n.target),
+        })),
+        [],
+        label + ' at ' + width,
+      )
+      if (process.env.SHOTS) {
+        await mkdir(process.env.SHOTS, { recursive: true })
+        await page.screenshot({
+          path: resolve(
+            process.env.SHOTS,
+            (portable ? 'portable' : 'service') +
+              '-' +
+              label +
+              '-' +
+              width +
+              '.png',
+          ),
+        })
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 960 })
+  }
+  await page.goto(target.href)
+  if (!portable) {
+    await page
+      .getByLabel('Password', { exact: true })
+      .fill(process.env.DEMO_PASSWORD!)
+    await page
+      .getByLabel('One-time code', { exact: true })
+      .fill(TOTP.generate({ secret: process.env.DEMO_TOTP_SECRET! }))
+    await btn('Sign in').click()
+  }
+  await page
+    .getByRole('heading', { level: 1, name: 'Matters Arising', exact: true })
+    .waitFor()
+  await checkView('register')
+  const mark = randomUUID().slice(0, 8)
+  const title = 'Review archive access ' + mark
+  const action = 'Verify sample access records ' + mark
+  const search = page.getByRole('searchbox')
+  await switchTo('secretary')
+  await btn('Record resolution').click()
+  await dialog.getByLabel('Resolution title', { exact: true }).fill(title)
+  await dialog
+    .getByLabel('Originating body', { exact: true })
+    .selectOption('Board')
+  await dialog
+    .getByLabel('Meeting', { exact: true })
+    .fill('Broadcast oversight')
+  await dialog
+    .getByLabel('Minute or agenda reference', { exact: true })
+    .fill('DEMO-' + mark)
+  await dialog.getByLabel('Meeting date', { exact: true }).fill('2026-07-07')
+  await dialog
+    .getByLabel('Visible to', { exact: true })
+    .selectOption('Board only')
+  await dialog
+    .getByLabel('Exact resolution', { exact: true })
+    .fill('Inspect the sample archive log and confirm access against the roll.')
+  await dialog
+    .getByLabel('Expected outcome', { exact: true })
+    .fill('The internal sample review is complete.')
+  await dialog.getByLabel('Risk', { exact: true }).selectOption('High')
+  await dialog.getByLabel('Priority', { exact: true }).selectOption('Urgent')
+  await dialog.getByLabel('Action title', { exact: true }).fill(action)
+  await dialog
+    .getByLabel('Accountable owner', { exact: true })
+    .selectOption('hr')
+  await dialog.getByLabel('Deadline', { exact: true }).fill('2026-07-24')
+  await dialog
+    .getByLabel('Means of verification', { exact: true })
+    .fill('Dated reviewer initials against the fictional sample.')
+  await btn('Save resolution').click()
+  await dialog.waitFor({ state: 'hidden' })
+  async function openRecord() {
+    await search.fill(title)
+    await btn(title).press('Enter')
+    await dialog.waitFor()
+  }
+  async function openAction() {
+    await openRecord()
+    await dialog.getByRole('button', { name: action, exact: true }).click()
+  }
+  async function finish(label: string) {
+    await dialog.getByRole('button', { name: label, exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+  }
+  await openRecord()
+  await checkView('matter')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  await switchTo('member')
+  await search.fill(title)
+  assert.equal(
+    await btn(title).count(),
+    0,
+    'Board-only matter leaked into a committee register',
+  )
+  await switchTo('chair')
+  await openAction()
+  assert.equal(
+    await dialog.getByRole('button', { name: 'Close resolution' }).count(),
+    0,
+  )
+  await page.keyboard.press('Escape')
+  for (const accept of [false, true]) {
+    await switchTo('hr')
+    await openAction()
+    await dialog
+      .getByLabel('Management comment', { exact: true })
+      .fill('Sample reviewed against the roll.')
+    await dialog
+      .getByLabel('Evidence reference', { exact: true })
+      .fill(accept ? 'SAMPLE-B' : 'SAMPLE-A')
+    await finish('Submit proof')
+    await switchTo('reviewer')
+    await openAction()
+    await dialog
+      .getByLabel('Review comment', { exact: true })
+      .fill(
+        accept
+          ? 'Signed copy confirms the check.'
+          : 'Please supply the signed copy.',
+      )
+    await finish(accept ? 'Verify action' : 'Return action')
+  }
+  await switchTo('chair')
+  await openAction()
+  await dialog
+    .getByLabel('Closure decision', { exact: true })
+    .fill('Proof accepted and closure recorded in the July meeting.')
+  await finish('Close resolution')
+  await page.reload()
+  await search.fill(title)
+  const row = page.getByRole('row').filter({ has: btn(title) })
+  await row.getByText('Closed', { exact: true }).waitFor()
+  await switchTo('admin')
+  await page
+    .getByRole('heading', { level: 1, name: 'Configuration Studio' })
+    .waitFor()
+  await checkView('configuration')
+  await page.getByLabel('Starter pack', { exact: true }).selectOption('review')
+  await btn('Save draft').click()
+  await page
+    .getByLabel('Publication reason', { exact: true })
+    .fill('Demonstrate a committee review register.')
+  await btn('Publish version').click()
+  await switchTo('secretary')
+  await page
+    .getByRole('heading', { level: 1, name: 'Review findings' })
+    .waitFor()
+  await btn('Record observation').click()
+  await dialog.getByLabel('Review area', { exact: true }).waitFor()
+  await dialog.getByLabel('Sample size', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await switchTo('admin')
+  await page
+    .getByLabel('Publication reason', { exact: true })
+    .fill('Resume the Board register.')
+  const restore = btn('Restore version 1')
+  if (!(await restore.isVisible()))
+    await page.getByText('Version history', { exact: true }).click()
+  await restore.click()
+  await switchTo('manager')
+  await page
+    .getByRole('heading', { level: 1, name: 'Matters Arising' })
+    .waitFor()
+  assert.deepEqual(errors, [])
+  console.log(
+    'Matters Arising register, creation, scope, returned proof, acceptance, Chair closure, persistence, starter pack change and rollback passed in ' +
+      (portable ? 'portable' : 'service') +
+      ' mode.',
+  )
+} finally {
+  await browser.close()
+}
