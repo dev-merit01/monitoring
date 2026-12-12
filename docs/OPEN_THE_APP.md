@@ -2,13 +2,13 @@
 
 ## On Windows
 
-[Download the Matters Arising ZIP](https://github.com/dev-merit01/monitoring/raw/refs/heads/rebuild/foundation/downloads/Matters-Arising.zip). In Downloads, right-click **Matters-Arising.zip**, choose **Extract All**, open the extracted folder and double-click **index.html**. The first screen is the resolution register. This edition runs locally in your browser.
+[Download the Matters Arising ZIP](https://github.com/dev-merit01/monitoring/raw/refs/heads/main/downloads/Matters-Arising.zip). In Downloads, right-click **Matters-Arising.zip**, choose **Extract All**, open the extracted folder and double-click **index.html**. The first screen is the resolution register. This edition runs locally in your browser.
 
-If your browser or organisation blocks ZIP downloads, open the [rebuild branch on GitHub](https://github.com/dev-merit01/monitoring/tree/rebuild/foundation) and follow the Codespaces option below.
+If your browser or organisation blocks ZIP downloads, open the [main branch on GitHub](https://github.com/dev-merit01/monitoring/tree/main) and follow the Codespaces option below.
 
 ## In GitHub Codespaces
 
-1. Sign in to GitHub, open the rebuild branch, then choose **Code → Codespaces → Create codespace** for that branch.
+1. Sign in to GitHub, open the main branch, then choose **Code → Codespaces → Create codespace** for that branch.
 2. Wait for dependency installation and the rehearsal build. The workspace forwards port **4173**, labelled **Open Matters Arising**. If a browser tab does not open automatically, open **Ports** in the editor and click the globe beside **4173**. Keep port visibility **Private**.
 3. In the register, search for a resolution by name or reference and select its title. Choose **View as** to rehearse a different role. The data and role changes belong to your browser rehearsal.
 4. When you finish, stop the codespace from your [Codespaces list](https://github.com/codespaces).

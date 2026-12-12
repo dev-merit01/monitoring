@@ -1,70 +1,162 @@
 'use client'
-import {useState,useEffect,useRef} from 'react'
-import {Login,PageTitle,Panel} from '../../packages/ui'
-import {type View} from '../../packages/shared'
-import {canBoard} from '../../packages/shared/board'
-import {activePack,canConfigure} from '../../modules/matters/config'
-import {canReadMeetingPacks} from '../../modules/matters/meetings'
-import ModuleShell,{menuEntries,modules} from './ModuleShell'
+import { useState, useEffect, useRef } from 'react'
+import { Login, PageTitle, Panel } from '../../packages/ui'
+import { type View } from '../../packages/shared'
+import { canBoard } from '../../modules/matters/board'
+import { activePack, canConfigure } from '../../modules/matters/config'
+import { canReadMeetingPacks } from '../../modules/matters/meetings'
+import ModuleShell, { menuEntries, modules } from './ModuleShell'
 import MyMatters from './MyMatters'
 import Meetings from './Meetings'
 import Configuration from './Configuration'
 import Board from './Board'
-import {ApiError,type Body,type Endpoint,type Transport} from './transport'
+import { ApiError, type Body, type Endpoint, type Transport } from './transport'
 import './module-shell.css'
-export type Run=(command:unknown,message?:string)=>Promise<boolean>
-export interface Screen extends View {busy:boolean;run:Run;go:(page:string)=>void;page:string;offline:boolean}
-export function Workspace({transport}:{transport:Transport}){
- const [view,set]=useState<View|null>(null),[phase,setPhase]=useState<'starting'|'busy'|'idle'>('starting')
- const [error,fail]=useState(''),[message,announce]=useState(''),[page,show]=useState('')
- const busy=phase!=='idle',inFlight=useRef(false)
- const go=(p:string)=>{show(p);fail('');announce('');window.scrollTo(0,0)}
- async function request(path:Endpoint,body?:Body,done?:string){
-   if(inFlight.current)return false
-   inFlight.current=true
-   if(path!=='state')setPhase('busy')
-   fail('');announce('')
-   try{
-    const data=await transport.send(path,body)
-    set(data)
-    if(path!=='command')go('')
-    if(done)announce(done)
-    return true
-   }catch(e){
-    if(e instanceof ApiError&&e.status===401){
-     set(null);show('')
-     if(path==='state')return false
-    }
-    if(e instanceof ApiError && e.status===409){
-     try{set(await transport.send('state'))}catch{set(null)}
-     fail('This record changed. Review the latest values before trying again.')
-    }else fail(e instanceof Error?e.message:'Please try again.')
-    return false
-   }finally{inFlight.current=false;setPhase('idle')}
- }
- useEffect(()=>{void request('state')},[transport])
- useEffect(()=>{if(!message)return;const t=setTimeout(()=>announce(''),4300);return ()=>clearTimeout(t)},[message])
- if(phase==='starting')return <main className="loading">Opening the workspace…</main>
- if(!view)return <Login onLogin={(password,otp)=>void request('login',{password,otp})} error={error} busy={busy}/>
- const {actor,revision,state}=view
- const pages=menuEntries(activePack(state).name,canBoard(actor),canConfigure(actor),canReadMeetingPacks(actor))
- const active=pages.find(x=>x.id===page)?.id||pages[0].id
- const run:Run=(command,text='Changes saved.')=>request('command',{command,revision,actor},text)
- const screen:Screen={...view,page:active,go,run,busy,offline:transport.offline}
- return <ModuleShell {...view} pages={pages} active={active} busy={busy} offline={transport.offline} go={go}
- switchTo={actor=>void request('switch',{actor})} logout={()=>void request('logout')} reset={()=>{transport.reset?.();void request('state')}}>
-  {transport.ephemeral?.()&&<div className="notice">Browser storage is unavailable. Changes last until this tab closes.</div>}
-  {error&&<div role="alert" className="notice error">{error}</div>}
-  {message&&<div className="saved" role="status">{message}</div>}
-  <Content key={actor+active} {...screen}/>
- </ModuleShell>
+export type Run = (command: unknown, message?: string) => Promise<boolean>
+export interface Screen extends View {
+  busy: boolean
+  run: Run
+  go: (page: string) => void
+  page: string
+  offline: boolean
 }
-function Content(x:Screen){
- if(x.page==='board')return <Board {...x}/>
- if(x.page==='my-work')return <MyMatters {...x}/>
- if(x.page==='meetings')return <Meetings {...x}/>
- if(x.page==='configuration')return <Configuration {...x}/>
- const planned=modules.find(m=>m.id===x.page&&!m.available)
- if(planned)return <PageTitle title={planned.name} subtitle={planned.description+' Planned for a later module.'}/>
- return <><PageTitle title="My access"/><Panel title="No module assignments"><p>Your current role has no active module assignments.</p></Panel></>
+export function Workspace({ transport }: { transport: Transport }) {
+  const [view, set] = useState<View | null>(null),
+    [phase, setPhase] = useState<'starting' | 'busy' | 'idle'>('starting')
+  const [error, fail] = useState(''),
+    [message, announce] = useState(''),
+    [page, show] = useState('')
+  const busy = phase !== 'idle',
+    inFlight = useRef(false)
+  const go = (p: string) => {
+    show(p)
+    fail('')
+    announce('')
+    window.scrollTo(0, 0)
+  }
+  async function request(path: Endpoint, body?: Body, done?: string) {
+    if (inFlight.current) return false
+    inFlight.current = true
+    if (path !== 'state') setPhase('busy')
+    fail('')
+    announce('')
+    try {
+      const data = await transport.send(path, body)
+      set(data)
+      if (path !== 'command') go('')
+      if (done) announce(done)
+      return true
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        set(null)
+        show('')
+        if (path === 'state') return false
+      }
+      if (e instanceof ApiError && e.status === 409) {
+        try {
+          set(await transport.send('state'))
+        } catch {
+          set(null)
+        }
+        fail(
+          'This record changed. Review the latest values before trying again.',
+        )
+      } else fail(e instanceof Error ? e.message : 'Please try again.')
+      return false
+    } finally {
+      inFlight.current = false
+      setPhase('idle')
+    }
+  }
+  useEffect(() => {
+    void request('state')
+  }, [transport])
+  useEffect(() => {
+    if (!message) return
+    const t = setTimeout(() => announce(''), 4300)
+    return () => clearTimeout(t)
+  }, [message])
+  if (phase === 'starting')
+    return <main className="loading">Opening the workspace…</main>
+  if (!view)
+    return (
+      <Login
+        onLogin={(password, otp) => void request('login', { password, otp })}
+        error={error}
+        busy={busy}
+      />
+    )
+  const { actor, revision, state } = view
+  const pages = menuEntries(
+    activePack(state).name,
+    canBoard(actor),
+    canConfigure(actor),
+    canReadMeetingPacks(actor),
+  )
+  const active = pages.find((x) => x.id === page)?.id || pages[0].id
+  const run: Run = (command, text = 'Changes saved.') =>
+    request('command', { command, revision, actor }, text)
+  const screen: Screen = {
+    ...view,
+    page: active,
+    go,
+    run,
+    busy,
+    offline: transport.offline,
+  }
+  return (
+    <ModuleShell
+      {...view}
+      pages={pages}
+      active={active}
+      busy={busy}
+      offline={transport.offline}
+      go={go}
+      switchTo={(actor) => void request('switch', { actor })}
+      logout={() => void request('logout')}
+      reset={() => {
+        transport.reset?.()
+        void request('state')
+      }}
+    >
+      {transport.ephemeral?.() && (
+        <div className="notice">
+          Browser storage is unavailable. Changes last until this tab closes.
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="notice error">
+          {error}
+        </div>
+      )}
+      {message && (
+        <div className="saved" role="status">
+          {message}
+        </div>
+      )}
+      <Content key={actor + active} {...screen} />
+    </ModuleShell>
+  )
+}
+function Content(x: Screen) {
+  if (x.page === 'board') return <Board {...x} />
+  if (x.page === 'my-work') return <MyMatters {...x} />
+  if (x.page === 'meetings') return <Meetings {...x} />
+  if (x.page === 'configuration') return <Configuration {...x} />
+  const planned = modules.find((m) => m.id === x.page && !m.available)
+  if (planned)
+    return (
+      <PageTitle
+        title={planned.name}
+        subtitle={planned.description + ' Planned for a later module.'}
+      />
+    )
+  return (
+    <>
+      <PageTitle title="My access" />
+      <Panel title="No module assignments">
+        <p>Your current role has no active module assignments.</p>
+      </Panel>
+    </>
+  )
 }

@@ -37,7 +37,7 @@ import {
   risks,
   type Matter,
   type BoardAction,
-} from "../../packages/shared/board";
+} from "../../modules/matters/board";
 import type { Screen } from "./Workspace";
 
 const owners = Object.values(roster).filter((u) => isOwner(u.id));
@@ -808,7 +808,6 @@ function NewMatter({ x, save }: FormProps) {
               "risk",
               "priority",
               "linked",
-              "indicator",
             ]),
             actions,
             customValues: Object.fromEntries(
@@ -862,12 +861,7 @@ function NewMatter({ x, save }: FormProps) {
       <details>
         <summary>Related records (optional)</summary>
         <div className="matter-action-form">
-          {field(
-            "indicator",
-            "Indicator code from the minutes (optional)",
-            true,
-          )}
-          {field("linked", "Related project or issue (optional)", true)}
+          {field("linked", "Related record reference (optional)", true)}
         </div>
       </details>
       {pack.customFields.map((f) => (

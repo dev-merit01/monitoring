@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { apply, project, seed } from '../packages/shared'
-import { initialBoard } from '../packages/shared/board'
+import { initialBoard } from '../modules/matters/board'
 
 test('a new tenant has forty unique fictional resolutions with traceable decision and verification histories', () => {
   const matters = initialBoard()

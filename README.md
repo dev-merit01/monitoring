@@ -1,23 +1,38 @@
-# Meridian
+# Meridian · Matters Arising
 
-Monitoring and evaluation for a fictional public broadcaster. All records, people, figures and workbook fixtures are synthetic. This repository is for local demonstration only. Real data, official publication and outbound email are outside the demonstration.
+Matters Arising tracks Board and committee resolutions from capture through independent verification and a Chair’s closing decision. The release includes a register, board, decision queue, action assignments, carry-forward view, versioned configuration and meeting packs. Demo Broadcasting Corporation and all supplied records are fictional.
 
-The fictional demonstration covers workbook reconciliation through internal draft reporting. See [phase reviews](docs/GATES.md), [decisions](docs/DECISIONS.md) and [workbook comparisons](docs/PARITY_REPORT.md).
+**[Download the browser rehearsal](https://github.com/dev-merit01/monitoring/raw/refs/heads/main/downloads/Matters-Arising.zip)**. Extract the ZIP, open **index.html** and select a resolution. Use **View as** to try Secretariat capture, owner updates, M&E verification and Chair closure. Changes stay in your browser.
 
-## Open the first module
-
-[Download Matters Arising for Windows](https://github.com/dev-merit01/monitoring/raw/refs/heads/rebuild/foundation/downloads/Matters-Arising.zip). Extract the ZIP and open **index.html**. It starts on the working register with fictional records. Choose **View as** to try each participant’s workflow.
-
-For GitHub Codespaces and the authenticated database-backed application, see [Open the app](docs/OPEN_THE_APP.md). Read the [module guide](modules/matters/MODULE.md) and [roadmap](docs/ROADMAP.md) for current scope.
+[Windows and Codespaces instructions](docs/OPEN_THE_APP.md) · [Module guide](modules/matters/MODULE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
 
 ## Local demonstration
 
-Use Node 24 and pnpm 11.25.0. Install with `pnpm install --frozen-lockfile`. Run `pnpm run setup` once and enrol the printed key in a local authenticator. Keep the password and key private. Run `pnpm build` then `pnpm start` and open http://localhost:3000. Use the presenter menu to switch fictional roles.
+Install Node 24.24.0 and pnpm 11.25.0. From the repository root run the following commands. The setup command prints a local presenter password and a key to enrol in your authenticator.
 
-For an isolated rehearsal run `pnpm portable` and open `dist/Meridian_Demo.html`. This edition has no access controls. Use only the included fictional data. Reset from the sidebar before repeating the script.
+```sh
+pnpm install --frozen-lockfile
+pnpm run setup
+pnpm build
+pnpm start
+```
 
-Run `pnpm typecheck` and `pnpm test`. Install Chromium with `pnpm exec playwright install chromium` or supply CHROMIUM_PATH. Run `PHASE4=1 REHEARSAL_PATH=dist/Meridian_Demo.html pnpm browser`. For service testing start the built service with a fresh DEMO_DB_DIR and run `PHASE4=1 pnpm browser`. The tests write synthetic data.
+Open [localhost:3000](http://localhost:3000) and sign in with the presenter password and a current authenticator code. The local service uses PGlite by default. To use the PostgreSQL 16 Compose stack instead, run `docker compose up --build --wait` after setup. Both options use port 3000.
 
-## Management walkthrough
+## Verification
 
-Run `PHASE5=1 pnpm browser` with a fresh local demo service or add `REHEARSAL_PATH=dist/Meridian_Demo.html` for the offline exercise. See [the presenter guide](docs/WALKTHROUGH.md). Use a clean database for each service run. The fictional dates and the actual report generation timestamp are separate.
+```sh
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm portable
+pnpm exec playwright install chromium
+node scripts/check-service.mjs tests/matters-browser.ts
+REHEARSAL_PATH=dist/Meridian_Demo.html node --import tsx tests/matters-browser.ts
+```
+
+The service test starts a disposable database and exercises the authenticated application. The rehearsal test exercises the downloaded edition’s entry point. The last command uses POSIX shell environment syntax. On PowerShell, run `$env:REHEARSAL_PATH='dist/Meridian_Demo.html'` before `node --import tsx tests/matters-browser.ts`.
+
+## Development
+
+Use `main` as the base for new changes. Add future modules through the [catalogue](modules/catalog/index.json), with their own command and access tests. To scaffold a planned entry, run `pnpm gen:module "Module name"`. Keep local enrolment credentials, database directories and real evidence outside Git.

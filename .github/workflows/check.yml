@@ -24,7 +24,6 @@ jobs:
       - run: npm install -g pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --audit-level high
-      - run: python3 tests/phase1.py
       - run: pnpm typecheck && pnpm test
       - run: pnpm build && pnpm portable
       - name: Verify isolated Compose startup and tenant persistence
@@ -41,6 +40,5 @@ jobs:
         if: always()
         run: docker compose down --volumes || true
       - run: pnpm exec playwright install --with-deps chromium
-      - run: node tests/design-review.mjs
       - run: node scripts/check-service.mjs tests/matters-browser.ts
       - run: REHEARSAL_PATH=dist/Meridian_Demo.html node --import tsx tests/matters-browser.ts

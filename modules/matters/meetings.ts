@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { boardScope, type Matter } from '../../packages/shared/board'
+import { boardScope, type Matter } from './board'
 import { check, ensure, roster } from '../../packages/shared/identity'
 import type { State } from '../../packages/shared'
 import { activePack } from './config'

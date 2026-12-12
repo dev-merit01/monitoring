@@ -36,5 +36,3 @@ export function identity(id:string) {
 }
 export function isOwner(id:string) {return identity(id).role.endsWith('data owner')}
 export function isHead(id:string) {return identity(id).role.endsWith('department head')}
-export function canNote(id:string){return isOwner(id)||isHead(id)||['manager','reviewer'].includes(id)}
-export function canReadNotes(id:string){return canNote(id)||id==='auditor'}

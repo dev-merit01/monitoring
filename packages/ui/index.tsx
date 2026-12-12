@@ -1,10 +1,10 @@
 "use client"
 
-import { cloneElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, useId, useRef, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, CircleAlert, CircleDashed, Info,
-  LockKeyhole, LogOut, Menu, Monitor, RotateCcw, X, type LucideIcon
+  AlertTriangle, CheckCircle2, CircleAlert, CircleDashed, Info,
+  LockKeyhole, X, type LucideIcon
 } from 'lucide-react'
 
 export type Tone = 'neutral' | 'good' | 'warning' | 'danger' | 'info'
@@ -109,7 +109,7 @@ export function Login({onLogin,busy=false,error}: {
       <div className="signin-words">
         <div className="signin-label">Demo Broadcasting Corporation</div>
         <div className="signin-title">Monitoring &amp; Evaluation</div>
-        <p>Report results, review evidence and track Board decisions.</p>
+        <p>Track Board resolutions from assignment through verified closure.</p>
       </div>
       <svg className="signal" aria-hidden="true" viewBox="0 0 640 340" fill="none" preserveAspectRatio="xMidYMax slice">
         {Array.from({length:30},(_,i)=><path key={i}
@@ -139,121 +139,4 @@ export function Login({onLogin,busy=false,error}: {
       </form>
     </div>
   </main>
-}
-
-export interface Identity {id:string;name:string;role:string}
-export interface NavSection {label:string;items:readonly {id:string;label:string;icon:LucideIcon;count?:number}[]}
-export interface ShellProps {
-  sections:readonly NavSection[]
-  active:string
-  onNavigate:(id:string)=>void
-  identities:readonly Identity[]
-  persona:string
-  onPersona:(id:string)=>void
-  onLogout:()=>void
-  offline?:boolean
-  onReset?:()=>void
-  busy?:boolean
-  context?:ReactNode
-  actions?:ReactNode
-  children:ReactNode
-}
-
-export function Shell({
-  active,sections,identities,persona,onPersona,onNavigate,onLogout,offline=false,onReset,busy=false,context,actions,children
-}:ShellProps) {
-  const [open, setOpen]=useState(false)
-  const content = useRef<HTMLElement>(null)
-  const navigated = useRef(false)
-  const identity = identities.find(i=>i.id===persona)
-  const initials = identity?.name.split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase()
-  function navigate(id:string) {
-    navigated.current=true
-    if(open) setOpen(false)
-    onNavigate(id)
-    if(!open) {
-      navigated.current=false
-      content.current?.focus({preventScroll:true})
-    }
-    window.scrollTo({top:0})
-  }
-  useEffect(()=>{
-    if(!open) return
-    const mq=window.matchMedia('(min-width: 901px)')
-    const resize=()=>{ if(mq.matches) setOpen(false) }
-    mq.addEventListener('change',resize)
-    return ()=>mq.removeEventListener('change',resize)
-  },[open])
-  const navigation=<div className="rail">
-    <div className="rail-header">
-      <div className="spread"><Brand/>{open && <button type="button" aria-label="Close navigation" className="nav-dismiss" onClick={()=>setOpen(false)}><X aria-hidden="true"/></button>}</div>
-      <div className="org">Demo Broadcasting Corporation</div>
-    </div>
-    <nav aria-label="Primary" className="main-nav">
-      {sections.filter(section=>section.items.length).map(section=>
-        <div key={section.label} className="nav-group">
-          {section.label && <div className="nav-label">{section.label}</div>}
-          {section.items.map(({id,label,icon:Icon,count})=>
-            <button key={id} type="button" aria-current={active===id?'page':undefined} onClick={()=>navigate(id)}>
-              <Icon size={18} strokeWidth={1.75} aria-hidden="true"/>
-              <span>{label}</span>
-              {count !== undefined && count>0 && <span className="nav-count">{count}</span>}
-            </button>)}
-        </div>)}
-    </nav>
-    <div className="rail-footer">
-      <div className="rail-mode"><Monitor size={16} aria-hidden="true"/>{offline?'Browser rehearsal':'Local demonstration'}</div>
-      <div className="rail-description">{offline?'Use one trusted device. No access controls.':'Fictional records only. All mail stays local.'}</div>
-      {offline && onReset && <button type="button" disabled={busy} onClick={()=>{
-        if(window.confirm('Reset this rehearsal? Your local changes will be removed.')) {
-          setOpen(false)
-          onReset()
-        }
-      }}><RotateCcw size={16} aria-hidden="true"/>Reset demo</button>}
-      {!offline && <button type="button" disabled={busy} onClick={onLogout}><LogOut size={16} aria-hidden="true"/>Sign out</button>}
-    </div>
-  </div>
-  return <div className="workspace">
-    <a className="skip-link" href="#main-content">Skip to content</a>
-    <aside aria-label="Workspace" className="desktop-rail">{navigation}</aside>
-    <div className="shell-body">
-      <header className="topline">
-        <Dialog.Root open={open} onOpenChange={setOpen}>
-          <Dialog.Trigger aria-label="Open navigation" className="btn btn-quiet icon-button menu-trigger">
-            <Menu aria-hidden="true" size={22}/>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="overlay"/>
-            <Dialog.Content className="mobile-nav" aria-describedby={undefined} onCloseAutoFocus={event=>{
-              if(navigated.current) {
-                event.preventDefault()
-                content.current?.focus({preventScroll:true})
-                navigated.current=false
-              }
-            }}>
-              <Dialog.Title className="sr-only">Navigation</Dialog.Title>
-              {navigation}
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-        <div className="shell-context">{context}</div>
-        {actions && <div className="shell-actions">{actions}</div>}
-        <div className="persona">
-          <span className="persona-initials" aria-hidden="true">{initials}</span>
-          <div className="persona-text" aria-hidden="true">
-            <strong>{identity?.name}</strong>
-            <span>{identity?.role}</span>
-          </div>
-          <ChevronDown size={17} aria-hidden="true"/>
-          <select aria-label="View as" value={persona} disabled={busy} title="View as a fictional participant" onChange={event=>onPersona(event.target.value)}>
-            {identities.map(({id,name,role})=><option key={id} value={id}>{name} — {role}</option>)}
-          </select>
-        </div>
-        <div className="compact-mode">{offline?'Browser rehearsal on one trusted device. No access controls.':'Local demonstration with fictional records.'}</div>
-      </header>
-      <main id="main-content" tabIndex={-1} ref={content} className="content" aria-busy={busy}>
-        {children}
-      </main>
-    </div>
-  </div>
 }

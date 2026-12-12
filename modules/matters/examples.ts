@@ -1,6 +1,6 @@
 // Synthetic seed data for a clean demonstration tenant. All dates are fixed to
 // the 8 July 2026 review so replaying the demo produces the same register.
-import type { BoardAction, Matter } from '../../packages/shared/board'
+import type { BoardAction, Matter } from './board'
 
 type Body = 'Board' | 'Audit' | 'Finance' | 'People'
 type Stage =

@@ -1,6 +1,6 @@
 # Local service design and limits
 
-This document describes the proposed demonstration architecture. Test evidence and any deviations are recorded in GATES.md. The server and the single-file rehearsal do not share storage, credentials or security guarantees.
+The authenticated service persists business revisions in a database. The single-file rehearsal uses the current browser’s local storage.
 
 ## Service boundary
 
@@ -19,7 +19,7 @@ A projection never includes raw history or data outside the effective actor's sc
 
 ## Transaction and row policy
 
-For this small demonstration a version contains one tenant's complete working dataset. The HTTP layer cannot nominate a tenant. The service opens a transaction, changes to a constrained role, sets a transaction-local tenant, locks the current tenant head for writes, checks the expected revision and runs a typed business command. Row-level policies restrict every application table to the active tenant and fail closed without tenant context. Nested departments, contract lines, reports and assignments are authorised by the command and projection layer. Those nested object permissions are not separate database row policies in this demonstration.
+For this small demonstration a version contains one tenant's complete working dataset. The HTTP layer cannot nominate a tenant. The service opens a transaction, changes to a constrained role, sets a transaction-local tenant, locks the current tenant head for writes, checks the expected revision and runs a typed business command. Row-level policies restrict every application table to the active tenant and fail closed without tenant context. Nested departments, meetings, resolutions and assignments are authorised by the command and projection layer. Those nested object permissions are not separate database row policies in this demonstration.
 
 Accepted changes append an immutable record carrying a revision, timestamp, presenter, effective actor, action, prior digest, request identifier and resulting data. The digest covers the metadata and complete resulting state using a canonical key order. Prior versions supply the before-image. The service advances the tenant head within the same transaction. The runtime role cannot update or remove history. Repeated commands that produce the same business state must not duplicate versions or dispatches. An independent scan can verify linkage and the current head. This detects inconsistent changes but does not prevent a database owner from rebuilding the entire history.
 
@@ -27,7 +27,7 @@ Use PGlite in a private data directory for one local API process or PostgreSQL o
 
 ## Pilot changes
 
-- Preserve the command and projection interfaces. Split the aggregate into typed tables by organisation, definition, period, department, contract version, decision, scoped evidence and outbox item. Replace coarse revision checks with per-record compare-and-set and propagate changes inside transactions. Enforce assignment and department policies directly on those rows.
+- Preserve the command and projection interfaces. Split the aggregate into typed tables by organisation, department, meeting, resolution, action, scoped evidence and outbox item. Replace coarse revision checks with per-record compare-and-set and propagate changes inside transactions. Enforce assignment and department policies directly on those rows.
 - Separate migration and runtime credentials permanently. The local setup account can create tables and provision the constrained role. This privilege arrangement is unsuitable for a shared environment. Add a protected external audit checkpoint, retention policy and independently tested backup and restoration.
 - Replace the presenter switch with named principals and server-resolved memberships, revocation, short-lived delegation and step-up checks. Add TLS and a distributed session and throttling store before adding replicas. Neither API credentials nor a shared browser rehearsal constitutes production identity.
 - Benchmark connection limits, lock contention, audit volume and dispatch lag with representative synthetic data before sizing capacity. Full version snapshots are intentionally bounded to a small demo cohort.
