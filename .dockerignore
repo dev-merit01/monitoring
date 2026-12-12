@@ -1,0 +1,10 @@
+**/node_modules
+**/.next
+**/.turbo
+.demo
+.env*
+.git
+dist
+storybook-static
+**/__pycache__
+*.log

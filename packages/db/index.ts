@@ -1,0 +1,126 @@
+import { createHash, randomUUID } from "node:crypto";
+import { readFile, mkdir } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import pg from "pg";
+import { Conflict } from "../shared/index.ts";
+
+export const TENANT = 'demo-broadcasting';
+export type Query = <T>(sql:string, args?:unknown[])=>Promise<T[]>;
+type Transaction = <T>(fn:(query:Query)=>Promise<T>)=>Promise<T>
+export interface Engine { transaction:Transaction; close:()=>Promise<void> }
+export interface DBConfig {url?:string; dir?:string}
+export async function connect({url,dir='.demo/db'}:DBConfig):Promise<Engine> {
+ if(url){
+   const pool = new pg.Pool({connectionString:url,max:5,connectionTimeoutMillis:5000})
+   return { transaction: async fn=>{
+     const client=await pool.connect();
+     try {
+       await client.query('BEGIN')
+       const result=await fn(async (sql,args)=>(await client.query(sql,args)).rows);
+       await client.query('COMMIT')
+       return result
+     } catch(error){
+       await client.query('ROLLBACK')
+       throw error
+     } finally {client.release()}
+   },close:()=>pool.end()}
+ }
+ if(dir!=='memory://') await mkdir(dir,{recursive:true,mode:0o700})
+ const local=await PGlite.create(dir)
+ return {transaction:fn=>local.transaction(tx=>fn(async <T>(sql:string,args?:unknown[])=>{
+    // Only the static migration contains more than one statement.
+    if(sql.startsWith('-- Run once')){await tx.exec(sql);return []}
+    return (await tx.query<T>(sql,args)).rows
+ })), close:()=>local.close()}
+}
+
+export async function migrate(engine:Engine){
+ const sql=await readFile(new URL('./prisma/migrations/0001_demo/migration.sql',import.meta.url),'utf8')
+ await engine.transaction(async q=>{
+    await q('SELECT pg_advisory_xact_lock(53090811)')
+    const [existing]=await q<{found:boolean}>("SELECT to_regclass('meridian.head') IS NOT NULL AS found")
+    if(!existing.found)await q(sql)
+ })
+}
+
+export async function restrict(q:Query,tenant?:string){
+ await q('SET LOCAL ROLE meridian_demo_app')
+ if(tenant)await q("SELECT set_config('meridian.tenant',$1,true)",[tenant])
+}
+type Audit={at:string;request:string;presenter:string;actor:string;action:string}
+type RecordVersion<S>={revision:number;tenant:string;previous:string;digest:string;event:Audit;data:S}
+type Head={revision:number;digest:string}
+export type Readout<S>={revision:number;state:S}
+const genesis='0'.repeat(64)
+function canonical(value:unknown):string {
+ return JSON.stringify(value,(_k,v:unknown)=>v&&typeof v==='object'&&!Array.isArray(v)
+    ?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a===b?0:1)):v)
+}
+function hash({tenant,revision,previous,event,data}:Omit<RecordVersion<unknown>,'digest'>){
+ return createHash('sha256').update(canonical([tenant,revision,previous,event,data])).digest('hex')
+}
+function check(v:RecordVersion<unknown>|undefined,head:Head){
+ if(!v||v.revision!==head.revision||v.digest!==head.digest||hash(v)!==head.digest)
+    throw new Error('Inconsistent audit anchor.')
+}
+export class Store<S>{
+ constructor(private db:Engine,private tenant:string=TENANT){}
+ private tx<T>(fn:(q:Query)=>Promise<T>){
+   return this.db.transaction(async q=>{ await restrict(q,this.tenant); return fn(q) })
+ }
+ private async append(q:Query,head:Head,state:S,log:Pick<Audit,'actor'|'action'|'presenter'>){
+   const event={...log,request:randomUUID(),at:new Date().toISOString()}
+   const revision=head.revision+1, previous=head.digest, tenant=this.tenant
+   const digest=hash({tenant,revision,previous,event,data:state})
+   await q('INSERT INTO meridian.version (tenant,revision,previous,digest,event,data) VALUES ($1,$2,$3,$4,$5,$6)',[tenant,revision,previous,digest,JSON.stringify(event),JSON.stringify(state)])
+   await q('UPDATE meridian.head SET revision=$1, digest=$2 WHERE tenant=$3',[revision,digest,tenant])
+   return {revision,state}
+ }
+ async seed(initial:()=>S){
+   return this.tx(async q=>{
+     const [created]=await q<Head>('INSERT INTO meridian.head VALUES($1,0,$2) ON CONFLICT DO NOTHING RETURNING revision,digest',[this.tenant,genesis])
+     if(created)await this.append(q,created,initial(),{actor:'system',presenter:'cli',action:'seed'})
+     return !!created
+   })
+ }
+ async read():Promise<Readout<S>>{
+   return this.tx(async q=>{
+     const [v]=await q<RecordVersion<S>>('SELECT v.* FROM meridian.version v JOIN meridian.head h USING (tenant,revision,digest) WHERE tenant=$1',[this.tenant])
+     if(!v)throw new Error('No consistent tenant head.')
+     check(v,v)
+     return {revision:v.revision,state:v.data}
+   })
+ }
+ async change(expected:number|null, actor:string, action:string, transform:(state:S)=>S,presenter='presenter'){
+   return this.tx(async q=>{
+     const [head]=await q<Head>('SELECT revision,digest FROM meridian.head WHERE tenant=$1 FOR UPDATE',[this.tenant])
+     if(!head)throw new Error('No tenant head.')
+     if(expected!==null&&expected!==head.revision)throw new Conflict('A newer revision exists. Refresh and try again.')
+     const [v]=await q<RecordVersion<S>>('SELECT * FROM meridian.version WHERE tenant=$1 AND revision=$2',[this.tenant,head.revision])
+     check(v,head)
+     const state=transform(structuredClone(v.data))
+     if(action!=='switch'&&canonical(v.data)===canonical(state))return {revision:head.revision,state:v.data}
+     return this.append(q,head,state,{actor,action,presenter})
+   })
+ }
+ async verify(){
+   return this.tx(async q=>{
+     const [head]=await q<Head>('SELECT revision,digest FROM meridian.head WHERE tenant=$1 FOR UPDATE',[this.tenant])
+     if(!head)return false
+     let last=genesis, rev=0
+     while(rev<head.revision){
+       const versions=await q<RecordVersion<S>>('SELECT * FROM meridian.version WHERE tenant=$1 AND revision>$2 ORDER BY revision LIMIT 32',[this.tenant,rev])
+       if(!versions.length)return false
+       for(const row of versions){
+         if(row.previous!==last || row.revision!==++rev || row.digest!==hash(row))return false
+         last=row.digest
+       }
+     }
+     return last===head.digest
+   })
+ }
+}
+export async function clearDemo(db:Engine){
+ // This privileged operation is deliberately absent from the HTTP transport.
+ await db.transaction(async q=>{await q('DELETE FROM meridian.head WHERE tenant=$1',[TENANT])})
+}

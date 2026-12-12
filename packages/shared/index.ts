@@ -1,0 +1,53 @@
+import {z} from 'zod'
+import {identity,canNote,canReadNotes,check,ensure} from './identity'
+import {initialRegistry,registryScope,revise,type Registry} from './registry'
+import {changeReturn,reopen,returnScope,type ReturnRecord} from './returns'
+import {marksScope,moderate,type Mark} from './scores'
+import {initialBoard,boardScope,boardCommand,type Matter} from './board'
+import {initialWork,workScope,dispatch,workCommand,type Automation} from './work'
+export * from './registry'
+export * from './identity'
+export type Note = {dept:string;text:string;author:string}
+export interface State extends Registry {
+ date:string; notes:Note[];returns:ReturnRecord[];marks:Mark[];matters:Matter[];work:Automation
+}
+export type View = {state:State; revision:number; actor:string}
+export function seed(): State {
+ const s:State={...initialRegistry(),date:'2026-07-08',notes:[],returns:[],marks:[],matters:initialBoard(),work:initialWork()}
+ dispatch(s)
+ return s
+}
+export function project(state:State,actor:string): State {
+ const me=identity(actor)
+ return structuredClone({date:state.date,...registryScope(state,actor),
+ returns:returnScope(state,actor),marks:marksScope(state,actor),matters:boardScope(state,actor),work:workScope(state,actor),
+ notes:state.notes.filter(n=>canReadNotes(actor)&&(me.dept==='Corporate'||me.dept===n.dept))})
+}
+const noteSchema=z.strictObject({type:z.literal('note'),dept:z.string().max(45),text:z.string().trim().min(1).max(600)})
+export function apply(prior:State,actor:string,raw:unknown):State {
+ const s=structuredClone(prior)
+ const type=(raw as {type?:string})?.type
+ if(actor==='worker'){check(type==='dispatch');dispatch(s);return s}
+ const me=identity(actor)
+ switch(type){
+  case 'board':boardCommand(s,actor,raw);break
+  case 'work':workCommand(s,actor,raw);break
+  case 'rate':moderate(s,actor,raw);break
+  case 'submit':case 'endorse':case 'verify':case 'resolve':changeReturn(s,actor,raw);break
+  case 'note':{
+    const checked=noteSchema.safeParse(raw)
+    ensure(checked.success,'Enter an observation of up to 600 characters.')
+    check(canNote(actor)&&me.dept===checked.data.dept)
+    s.notes.unshift({author:actor,dept:me.dept,text:checked.data.text})
+    break
+  }
+  default:{
+    revise(s,actor,raw)
+    s.changes.forEach((c,i)=>{
+     if(c.status==='Approved'&&prior.changes[i]?.status==='Pending'&&prior.changes.length===s.changes.length)reopen(s,c.id,c.quarter)
+    })
+  }
+ }
+ dispatch(s)
+ return s
+}

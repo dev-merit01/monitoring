@@ -1,0 +1,45 @@
+# Threat model for the fictional demonstration
+
+**Scope.** The authorised release is a locally operated rehearsal with invented records. The originals, internal review, live correspondence, official decisions and external deployment are outside its scope. This document defines review criteria. Test results and limitations belong in the phase record.
+
+## People, assets and trust boundaries
+
+An authorised presenter controls the demonstration on a trusted computer. Other people or web pages on that computer, crafted requests, stale tabs, legacy workbook content and job retries must not silently change a result. Protect the integrity and scope of observations, rating inputs, authority decisions, committee material, evidence links, messages, snapshots and their histories. Protect demo credentials, session identifiers, token hashes and signing material even when records are fictional.
+
+| Boundary | What crosses it | Trust decision |
+| --- | --- | --- |
+| Private references to fixture authoring | Sheet names, field meanings and approved structural patterns | Create examples from scratch. Keep the original data, document properties, attachments, external links and review files out of the build, repository, screenshots, logs and tests. |
+| Browser to API | Credentials, selected fictional actor, record IDs, revisions and commands | The API authenticates the session and resolves current membership, scope, authority and record version for every request. Treat all input as untrusted. |
+| API or worker to database | Tenant context, reads, writes, outbox events and audit events | A transaction must use a server-selected organisation and constrained role. Scope reads and writes, including linked rows. Do not rely on filtering in the UI. |
+| Import and evidence to scoring | Observations, reference formulas, metadata and proof | Restrict the demo to fictional material. Match fixture identities by content, or use a closed built-in catalogue. Never execute uploaded code, resolve links or interpret spreadsheet cells as instructions. |
+| Outbox to captured mailbox | Scoped tasks, recipients, reply tokens and notices | A due event is a request to recheck eligibility. Deliver only inside the test mailbox. A receipt or link view cannot approve a result. |
+| Approved view to draft PDF | Snapshot values, notes, evidence references and decisions | Restrict the audience, render inert text from a specific frozen version and mark every page as a demonstration draft. Disable official publishing. |
+
+**Two operating modes.** In the server demonstration, the session holder may be allowed to select a fictional persona for role walkthroughs. Distinguish the initiating presenter from the effective fictional actor. Keep the selector and simulated clock out of live operation. Resolve role choices against a fixed demo roster, clear previous actor data on a switch and record the actor change. Compare accountable person IDs when checking separation of duties, even if roles have changed. A presenter acting as several different fictional people can rehearse a workflow. This does not establish independent human approval.
+
+Any self-contained browser copy is a local rehearsal aid on a single trusted device. Users can inspect and change its code and storage. Display that limitation. Do not use it to demonstrate real server authentication, database isolation, independent sign-off, tamper resistance or delivery. Keep its state separate from the server and avoid embedding reusable server credentials. Clear local records when finished.
+
+## Failure cases and evidence to collect
+
+| Risk | Design response | Evidence needed at the relevant phase |
+| --- | --- | --- |
+| Spoofing a member or retaining a revoked session | Use a protected session and a server-side identity. Bound attempts and lifetimes, reject unrecognised actors, verify Origin and prevent cross-site commands. Require explicit local demo mode. Protect security expiry time from the demonstration clock. | Unauthenticated, invalid identity, expired and revoked access are denied. A foreign origin cannot submit a command. Live mode cannot enable the demo controls. |
+| Reading another department, organisation, contract or committee | Default to no authority. Check membership, scope and assignments for each item, including related records, counts, search, audit, evidence, messages and PDFs. Handle row policies under a constrained database role. | Test a permitted request paired with a cross-scope request. Exercise database checks with a non-bypassing role, missing tenant context and reuse of a connection. Record any scope enforced only in application code. |
+| Acting on one's own submission or stale version | Bind workflow transitions to the person, record, current state, version, period and authorised action. Check delegation expiry. A second role for the same person cannot supply independent review. Administrative access does not grant business approval. | Verify rejection of own approval, out-of-order action, stale edit, expired delegation and direct closure without verified proof. Retain the prior state and reason for any explicit revision. |
+| Changing a score via an import | Require explicit preview and confirmation. Keep original and transformed values separate. Detect duplicate batches and conflicts. Signed decisions cannot be manufactured by an imported cell. | Replay a fixture, attempt an unknown input and inspect original values after a conflict. Confirm no unapproved change or live data intake. |
+| Tampering with history or denying a change | Commit a business revision and its audit record together. Retain effective actor, organisation, time, prior version, reason and request identity. Bind audit entries to previous entries and verify the chain. Use external protected checkpoints before production. | Verify ordered events and detection of an altered test record. Local storage under a machine administrator provides no independent protection against rebuilding or truncating the chain. |
+| Leaking information through a message, log or rendered report | Keep notifications minimal and recipients scoped. Exclude secrets and sensitive payloads from diagnostic logs. Escape free text and prevent remote retrieval during rendering. Recheck access at download time. | Inspect test inboxes, denial cases, sample logs and exported drafts. Confirm an earlier snapshot remains unchanged after a later correction. |
+| Replaying a reply or sending a stale reminder | Limit any reply token to one low-risk request, bind it to the correct recipient, hash it at rest, expire and consume it atomically. Require authenticated action for decisions. Deduplicate by event and current schedule, and recheck status, due date, assignment and authority before dispatch. | Verify safe link viewing, wrong-purpose and repeat-use rejection, one captured delivery for a replay, and no obsolete delivery after completion or deferral. |
+| Resource exhaustion or malformed data | Bound request size, accepted types, text lengths, numeric scale and retries. Keep evidence in a closed catalogue until an isolated ingestion path exists. Scope and guard reset commands. | Reject malformed, oversized and out-of-range samples. Confirm failed commands leave existing state intact. |
+
+## Review gates
+
+1. **Design and source review.** Inspect the authority model, source mappings, discrepancy examples and synthetic workbook contents, including package relationships and metadata. Record any unsafe assumption before implementation.
+2. **Foundation.** Demonstrate a scoped write and read, session and membership checks, isolation of two fictional scopes, safe reset, versioning and an attributable audit event. Exercise prohibited requests outside the UI.
+3. **Import and calculations.** Check fixture-only intake, bounded validation, repeat import and preservation of disputed inputs. Independent references must remain separate from application logic.
+4. **Cycle and Board actions.** Exercise workflow permissions, independent verification, correction, delegation, stale state, reminder recipient selection, replay and verified closure.
+5. **Draft release.** Check redaction and permissions, immutable versions, watermarks, release contents, dependency findings and all open security defects. A review of code alone cannot substantiate an unrun integration.
+
+## Before any pilot or live use
+
+Resolve open defects and record the trusted deployment, network, role and data-retention boundaries. Validate strong authentication with MFA, lifecycle and revocation, protected production secrets, encrypted transport and backups, restore and rollback, database least privilege, monitored audit checkpoints, incident response and an independent application security review. For general file intake add quarantine, type and archive limits, malware scanning, private object storage and authenticated downloads. Agree privacy and deletion responsibilities with the organisation. Treat ASVS Level 2 as a verification objective. Nothing in this document is a production approval, compliance certification or assurance that an untested control works.

@@ -1,0 +1,56 @@
+name: meridian-demo
+x-base: &boot
+  build: .
+  image: meridian-local:demo
+  init: true
+  restart: on-failure:3
+x-common: &common
+  APP_ENV: demo
+  DEMO_MODE: "1"
+  DEMO_DATABASE_URL: postgres://meridian:${POSTGRES_PASSWORD:?Run pnpm setup first}@db:5432/meridian
+services:
+  db:
+    image: postgres:16-bookworm
+    volumes:
+      - records:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: meridian
+      POSTGRES_USER: meridian
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U meridian"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    <<: *boot
+    environment:
+      <<: *common
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Run pnpm setup first}
+      DEMO_TOTP_SECRET: ${DEMO_TOTP_SECRET:?Run pnpm setup first}
+      API_ORIGIN: http://localhost:3000
+      API_BIND: 0.0.0.0
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4100/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  worker:
+    <<: *boot
+    environment: *common
+    command: ["node","--import","tsx","apps/worker/main.ts"]
+    depends_on:
+      api:
+        condition: service_healthy
+  web:
+    <<: *boot
+    command: ["node","node_modules/next/dist/bin/next","start","apps/web","-H","0.0.0.0"]
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  records:
