@@ -1,5 +1,10 @@
 name: Local demo verification
-on: [workflow_dispatch]
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -23,6 +28,20 @@ jobs:
       - run: python3 tests/phase1.py
       - run: pnpm typecheck && pnpm test
       - run: pnpm build && pnpm portable
+      - name: Verify isolated Compose startup and tenant persistence
+        run: |
+          node scripts/setup.mjs --quiet
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 180
+          curl --fail --retry 5 http://localhost:3000/api/health
+          docker compose exec -T api node --import tsx apps/api/seed.ts
+          docker compose restart db
+          docker compose up --wait --wait-timeout 120
+          docker compose exec -T api node --import tsx apps/api/seed.ts
+      - name: Remove disposable Compose volume
+        if: always()
+        run: docker compose down --volumes || true
       - run: pnpm exec playwright install --with-deps chromium
+      - run: node tests/design-review.mjs
       - run: node scripts/check-service.mjs
       - run: REHEARSAL_PATH=dist/Meridian_Demo.html node --import tsx tests/browser.ts

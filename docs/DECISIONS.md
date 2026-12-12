@@ -43,3 +43,11 @@ The web application will call the same command interface used by the portable re
 - Drafts deliberately preserve contradictions. An unresolved issue blocks authoritative use but can appear in a draft. A historical evidence label on a contract line is separate from an annual survey's due status in the plan.
 - Only the manager can freeze. The manager and internal auditor may read drafts. The access event records an export request, without proof of file receipt. Preview is part of the scoped read. No release, signature, distribution or third-party sharing is provided.
 - The demonstration uses deterministic pdf-lib rendering with the pinned package and Helvetica. Unsupported characters may render as question marks. Archive original bytes, renderer and template versions before a pilot. Add multilingual fonts, accessible tagged export, server-mediated authorisation and audit, partitioned packs, PPTX and Excel exports before external use.
+
+## Configurable platform rebuild, step 1
+
+The new build starts from the frozen-drafts baseline. Its first business module is Matters Arising. Existing performance screens are reference implementations. The new shell will show the seven later modules as short, permission-aware placeholders. Each step is reviewed independently.
+
+Reuse the transaction and tenant isolation layer. The starter pack will supply labels, workflow states and the closing authority. Historical matters will keep their governing configuration version. A business administrator can change policy through audited versions. Authentication, tenant boundaries and audit integrity remain platform responsibilities.
+
+The first visual review will use the register, one selected matter and its evidence checklist. The decisive interaction is whether a Chair can see what blocks closure without leaving the register.
