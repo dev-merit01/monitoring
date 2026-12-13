@@ -10,6 +10,7 @@ import {
 } from '../../packages/ui'
 import { isME, type BoardReport } from '../../modules/returns/workflow'
 import type { Screen } from './Workspace'
+import RequestTemplates from './RequestTemplates'
 import './returns.css'
 
 function Report({ report }: { report: BoardReport }) {
@@ -68,11 +69,35 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
   const [selected, select] = useState('')
   const [reportId, selectReport] = useState('')
   const [creating, create] = useState(false)
+  const templates = state.reporting?.templates ?? []
+  const [editing, edit] = useState(false)
+  const [templateName, chooseTemplate] = useState('')
+  const template = templates.find((t) => t.name === templateName)
+  const deadline = new Date(state.date + 'T00:00:00Z')
+  if (template) deadline.setUTCDate(deadline.getUTCDate() + template.days)
+  const filters = [
+    'All statuses',
+    'Requested',
+    'Submitted',
+    'Returned',
+    'Verified',
+  ]
+  const preferenceKey = 'meridian.returns.status.' + actor
+  const [filter, filterBy] = useState(() => {
+    try {
+      const saved = localStorage.getItem(preferenceKey)
+      if (saved && filters.includes(saved)) return saved
+    } catch {}
+    return 'All statuses'
+  })
   const scoped = requests
     .filter((r) => r.period === period)
     .slice()
     .reverse()
-  const item = scoped.find((r) => r.id === selected) ?? scoped[0]
+  const visible = scoped.filter(
+    (r) => filter === 'All statuses' || r.status === filter,
+  )
+  const item = visible.find((r) => r.id === selected) ?? visible[0]
   const snapshots = reports
     .filter((r) => r.period === period)
     .slice()
@@ -96,6 +121,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
       if (op === 'request') {
         create(false)
         select('')
+        chooseTemplate('')
       }
     }
   }
@@ -126,17 +152,56 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
         </datalist>
         {actor === 'manager' && (
           <Button
+            onClick={() => {
+              edit(!editing)
+              create(false)
+            }}
+          >
+            {editing ? 'Close templates' : 'Manage templates'}
+          </Button>
+        )}
+        {actor === 'manager' && (
+          <Button
             variant="primary"
             disabled={!period || busy}
-            onClick={() => create(!creating)}
+            onClick={() => {
+              create(!creating)
+              edit(false)
+              chooseTemplate('')
+            }}
           >
             {creating ? 'Cancel request' : 'Request an update'}
           </Button>
         )}
       </div>
+      {editing && (
+        <RequestTemplates
+          key={JSON.stringify(templates)}
+          templates={templates}
+          busy={busy}
+          run={run}
+        />
+      )}
       {creating && (
         <Panel title="New departmental request">
-          <form className="stack" onSubmit={(e) => submit(e, 'request')}>
+          {templates.length > 0 && (
+            <Field label="Start from template">
+              <select
+                value={templateName}
+                onChange={(e) => chooseTemplate(e.target.value)}
+              >
+                <option value="">Blank request</option>
+                {templates.map((t) => (
+                  <option key={t.name}>{t.name}</option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <form
+            key={templateName}
+            className="stack"
+            onSubmit={(e) => submit(e, 'request')}
+          >
             <div className="cols2">
               <Field label="Department">
                 <select name="department">
@@ -146,14 +211,32 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                 </select>
               </Field>
               <Field label="Due date">
-                <input name="due" type="date" min={state.date} required />
+                <input
+                  name="due"
+                  defaultValue={
+                    template ? deadline.toISOString().slice(0, 10) : undefined
+                  }
+                  type="date"
+                  min={state.date}
+                  required
+                />
               </Field>
             </div>
             <Field label="Update requested">
-              <input name="title" maxLength={160} required />
+              <input
+                name="title"
+                defaultValue={template?.title}
+                maxLength={160}
+                required
+              />
             </Field>
             <Field label="Results and evidence needed">
-              <textarea name="instructions" maxLength={4000} required />
+              <textarea
+                name="instructions"
+                defaultValue={template?.instructions}
+                maxLength={4000}
+                required
+              />
             </Field>
             <div>
               <Button
@@ -179,8 +262,26 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
               : undefined
           }
         >
+          <Field label="Filter requests by status">
+            <select
+              value={filter}
+              onChange={(e) => {
+                filterBy(e.target.value)
+                try {
+                  localStorage.setItem(preferenceKey, e.target.value)
+                } catch {}
+              }}
+            >
+              {filters.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </Field>
+          {scoped.length > 0 && !visible.length && (
+            <Empty title="No requests with this status" />
+          )}
           {!scoped.length && <Empty title="No requests for this month" />}
-          {scoped.map((r) => (
+          {visible.map((r) => (
             <button
               className="return-item"
               key={r.id}

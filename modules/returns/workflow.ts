@@ -12,7 +12,26 @@ const short = z.string().trim().min(1).max(160)
 const narrative = z.string().trim().min(1).max(4000)
 const period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 const base = { type: z.literal('departmentUpdate') }
+const templateSchema = z.strictObject({
+  name: short,
+  title: short,
+  instructions: narrative,
+  days: z.int().min(0).max(365),
+})
+export type RequestTemplate = z.infer<typeof templateSchema>
 const schema = z.discriminatedUnion('op', [
+  z.strictObject({
+    ...base,
+    op: z.literal('templates'),
+    templates: z
+      .array(templateSchema)
+      .max(20)
+      .refine(
+        (list) =>
+          new Set(list.map((t) => t.name.toLowerCase())).size === list.length,
+        'Use a different name for each template.',
+      ),
+  }),
   z.strictObject({
     ...base,
     op: z.literal('request'),
@@ -74,6 +93,7 @@ export interface BoardReport {
   outstanding: { department: string; title: string; status: Update['status'] }[]
 }
 export interface Reporting {
+  templates?: RequestTemplate[]
   requests: Update[]
   reports: BoardReport[]
 }
@@ -82,7 +102,8 @@ export const isME = (actor: string) =>
 export const canUseReturns = (actor: string) => isME(actor) || isHead(actor)
 export function reportingScope(state: State, actor: string): Reporting {
   const data = state.reporting ?? { requests: [], reports: [] }
-  if (isME(actor)) return data
+  if (actor === 'manager') return data
+  if (isME(actor)) return { requests: data.requests, reports: data.reports }
   return {
     requests: isHead(actor)
       ? data.requests.filter((item) => item.department === identity(actor).dept)
@@ -101,6 +122,11 @@ export function parseUpdate(raw: unknown) {
 export function departmentUpdate(state: State, actor: string, raw: unknown) {
   const c = parseUpdate(raw)
   const data = (state.reporting ??= { requests: [], reports: [] })
+  if (c.op === 'templates') {
+    check(actor === 'manager')
+    data.templates = c.templates
+    return
+  }
   if (c.op === 'request') {
     check(actor === 'manager')
     ensure(
