@@ -25,17 +25,18 @@ function Report({ report }: { report: BoardReport }) {
   return (
     <article className="return-report stack">
       <div>
-        <p>ZBC management demo · {report.id}</p>
+        <p>ZBC · Fictional management presentation · {report.id}</p>
         <h2>Departmental board report</h2>
         <p>
           Reporting month {report.period} · Prepared by{' '}
           {identity(report.by).name} on {report.date}
         </p>
       </div>
-      <p>
-        {report.rows.length} verified updates · {report.outstanding.length}{' '}
-        outstanding updates
-      </p>
+      <dl className="briefing-counts">
+        <div><dt>Requested updates</dt><dd>{report.rows.length + report.outstanding.length}</dd></div>
+        <div><dt>Verified</dt><dd>{report.rows.length}</dd></div>
+        <div><dt>Outstanding</dt><dd>{report.outstanding.length}</dd></div>
+      </dl>
       {report.rows.map((row) => (
         <section key={row.id}>
           <h3>
@@ -140,12 +141,12 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
   return (
     <div className="stack returns-workspace">
       <PageTitle
-        title="Returns & Verification"
+        title={executive ? "Executive briefing" : "Returns & Verification"}
         subtitle={
           me
             ? 'Departmental updates and verified board reports'
             : executive
-              ? 'Generated monthly board reports'
+              ? 'Departmental results and outstanding updates at the selected reporting date'
               : departmentLabel(identity(actor).dept) + ' departmental updates'
         }
       />

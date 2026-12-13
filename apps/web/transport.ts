@@ -1,8 +1,8 @@
+import {presentationSeed} from '../../modules/returns/presentation'
 import {
   activeState,
   apply,
   project,
-  seed,
   initialActor,
   ensure,
   identity,
@@ -53,7 +53,7 @@ export const remote: Transport = {
 export function portable(): Transport {
   const key = 'meridian.matters.v1'
   const legacyKey = 'meridian.draft-2026.v3.4'
-  let saved: View = { state: seed(), revision: 0, actor: initialActor }
+  let saved: View = { state: presentationSeed(), revision: 0, actor: initialActor }
   let temporary = false
   let blocked = false
   function save() {
@@ -91,7 +91,7 @@ export function portable(): Transport {
     reset() {
       blocked = false
       temporary = false
-      saved = { state: seed(), actor: initialActor, revision: 0 }
+      saved = { state: presentationSeed(), actor: initialActor, revision: 0 }
       save()
     },
     async send(path, body) {

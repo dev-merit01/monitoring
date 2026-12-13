@@ -1,5 +1,6 @@
+import {presentationSeed} from '../../modules/returns/presentation'
 import {connect,migrate,Store,clearDemo} from '../../packages/db/index.ts'
-import {seed,type State} from '../../packages/shared/index.ts'
+import {type State} from '../../packages/shared/index.ts'
 import {dbConfig} from './dispatch.ts'
 
 const options=process.argv.slice(2)
@@ -9,7 +10,7 @@ try{
  await migrate(db)
  const store=new Store<State>(db)
  if(options[0]==='--reset-demo')await clearDemo(db)
- const created=await store.seed(seed)
+ const created=await store.seed(presentationSeed)
  if(!await store.verify())throw new Error('Inconsistent event chain.')
  console.log(created?'Created a fresh fictional tenant.':'Fictional tenant already exists. No change.')
 } finally {await db.close()}

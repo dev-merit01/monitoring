@@ -20,7 +20,7 @@ export const departments = [
 ] as const
 export const departmentLabel = (dept: string) =>
   dept === 'Digital' ? 'ZBC Digital · Social Media' : dept
-export const initialActor = 'manager'
+export const initialActor = 'coo'
 export interface Identity {
   id: string
   name: string

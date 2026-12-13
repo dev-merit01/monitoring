@@ -2,13 +2,15 @@
 
 Matters Arising tracks Board and committee resolutions from capture through independent verification and a Chair’s closing decision. The release includes a register, board, decision queue, action assignments, carry-forward view, versioned configuration and meeting packs. Demo Broadcasting Corporation and all supplied records are fictional.
 
-**[Download the browser rehearsal](https://github.com/dev-merit01/monitoring/raw/refs/heads/main/downloads/Matters-Arising.zip)**. Extract the ZIP, open **index.html** and select a resolution or **Returns & Verification**. Use **View as** to try Secretariat capture, owner updates, M&E verification and Chair closure. Changes stay in your browser.
+**[Download the browser rehearsal](https://github.com/dev-merit01/monitoring/raw/refs/heads/main/downloads/Matters-Arising.zip)**. Extract the ZIP and open **index.html** to start the COO briefing. Follow **START-HERE.txt** to rehearse the departmental reporting workflow. Use **View as** to explore the Board resolution workflow afterwards. Changes stay in your browser.
 
 [Windows and Codespaces instructions](docs/OPEN_THE_APP.md) · [Module guide](modules/matters/MODULE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
 
 ## ZBC management presentation
 
-Open **ZBC organisation** to find the fictional staff assigned to the EBT Radio, TV and Outside Broadcast teams, IT, ZBC Digital (social media), director portfolios and executive offices. **View as** groups the presenters by department. For a presentation, request an EBT OB vehicle-readiness update, submit the signed vehicle checklist as the EBT OB Chief Engineer, review it as the EBT OB Manager, verify it as M&E and open the generated board report as COO. Directors have read access to their own department’s returns. The Engineering Overseer can monitor all three EBT units. Procurement has a departmental head and data owner.
+A fresh workspace opens with the COO’s July 2026 briefing. BR-1 contains three fictional updates: verified ZBC Digital campaign reach, OB vehicle readiness returned for a missing signed inspection, and an outstanding Procurement delivery update. Follow START-HERE.txt in the rehearsal ZIP to move the OB correction through the Chief Engineer, OB Manager and M&E Officer. Compare the next board report with BR-1. Existing workspaces retain their records; extract the demo into a new folder and use a fresh browser profile for a clean presentation.
+
+Open **ZBC organisation** to find the fictional staff assigned to the EBT Radio, TV and Outside Broadcast teams, IT, ZBC Digital (social media), director portfolios and executive offices. **View as** groups the presenters by department. Directors have read access to their own department’s returns. The Engineering Overseer can monitor all three EBT units. Procurement has a departmental head and data owner.
 
 ## Departmental reporting
 
