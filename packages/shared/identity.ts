@@ -1,38 +1,164 @@
-export const departments = ['HR','Finance','Research','Digital','Studio','Outreach','Secretariat'] as const
-export const initialActor='manager'
-export interface Identity { id:string; name:string; role:string; dept:string; person:string }
-const people: Identity[]=[]
-function add(id:string,name:string,role:string,dept='Corporate',person=id){
-  people.push({id,name,role,dept,person})
+const originalDepartments = [
+  'HR',
+  'Finance',
+  'Research',
+  'Digital',
+  'Studio',
+  'Outreach',
+  'Secretariat',
+] as const
+export const departments = [
+  ...originalDepartments,
+  'EBT Radio',
+  'EBT TV',
+  'EBT OB',
+  'IT',
+  'Radio Services',
+  'News and Current Affairs',
+  'Transport',
+  'Procurement',
+] as const
+export const departmentLabel = (dept: string) =>
+  dept === 'Digital' ? 'ZBC Digital · Social Media' : dept
+export const initialActor = 'manager'
+export interface Identity {
+  id: string
+  name: string
+  role: string
+  dept: string
+  person: string
 }
-add('manager','Tendai Chiweshe','M&E Manager')
-add('reviewer','Rumbidzai Mavhunga','M&E Officer')
-add('hr','Tariro Chikonde','HR data owner','HR')
-add('head','Rudo Mapuranga','HR department head','HR')
-add('ceo','Tinashe Gwarada','CEO')
-add('consultant','Farai Mugariri','Consultant')
-add('moderator','Vimbai Chitiyo','Moderator')
-add('secretary','Nyasha Muchena','Board Secretariat')
-add('chair','Tatenda Mupfumi','Board Chair')
-add('member','Tanaka Chikowore','Committee member')
-add('executive','Chipo Madzima','Executive')
-add('auditor','Rutendo Makoni','Internal Audit')
-add('external','Tawanda Mutasa','External reviewer')
-add('admin','Kudzai Chikomo','Platform Admin')
-for (const [i,dept] of departments.slice(1).entries()) {
-  add(dept.toLowerCase(),['Simbarashe Marufu','Chiedza Mudzimba','Takudzwa Chivasa','Rufaro Maturure','Tapiwa Chinyere','Kundai Murehwa'][i],dept+' data owner',dept)
-  add(dept.toLowerCase()+'-head',['Tsitsi Matanda','Anesu Marondera','Panashe Mudavanhu','Shamiso Chitiga','Tinotenda Manyika','Ropafadzo Murwira'][i],dept+' department head',dept)
+const people: Identity[] = []
+function add(
+  id: string,
+  name: string,
+  role: string,
+  dept = 'Corporate',
+  person = id,
+) {
+  people.push({ id, name, role, dept, person })
 }
-export const roster:Record<string,Identity>=Object.fromEntries(people.map(p=>[p.id,p]))
+add('manager', 'Tendai Chiweshe', 'M&E Manager')
+add('reviewer', 'Rumbidzai Mavhunga', 'M&E Officer')
+add('hr', 'Tariro Chikonde', 'HR data owner', 'HR')
+add('head', 'Rudo Mapuranga', 'HR department head', 'HR')
+add('ceo', 'Tinashe Gwarada', 'CEO')
+add('consultant', 'Farai Mugariri', 'Consultant')
+add('moderator', 'Vimbai Chitiyo', 'Moderator')
+add('secretary', 'Nyasha Muchena', 'Board Secretariat')
+add('chair', 'Tatenda Mupfumi', 'Board Chair')
+add('member', 'Tanaka Chikowore', 'Committee member')
+add('executive', 'Chipo Madzima', 'Executive')
+add('auditor', 'Rutendo Makoni', 'Internal Audit')
+add('external', 'Tawanda Mutasa', 'External reviewer')
+add('admin', 'Kudzai Chikomo', 'Platform Admin')
+for (const [i, dept] of originalDepartments.slice(1).entries()) {
+  add(
+    dept.toLowerCase(),
+    [
+      'Simbarashe Marufu',
+      'Chiedza Mudzimba',
+      'Takudzwa Chivasa',
+      'Rufaro Maturure',
+      'Tapiwa Chinyere',
+      'Kundai Murehwa',
+    ][i],
+    dept + ' data owner',
+    dept,
+  )
+  add(
+    dept.toLowerCase() + '-head',
+    [
+      'Tsitsi Matanda',
+      'Anesu Marondera',
+      'Panashe Mudavanhu',
+      'Shamiso Chitiga',
+      'Tinotenda Manyika',
+      'Ropafadzo Murwira',
+    ][i],
+    dept + ' department head',
+    dept,
+  )
+}
+// Fictional people and operational assignments used for the ZBC presentation.
+const responders = new Set<string>()
+const observers = new Set<string>()
+for (const [dept, manager, chief, engineer] of [
+  ['EBT Radio', 'Munashe Dube', 'Nokuthula Sibanda', 'Tafadzwa Hove'],
+  ['EBT TV', 'Farai Ncube', 'Ropafadzo Duri', 'Takunda Zulu'],
+  ['EBT OB', 'Nyasha Ndlovu', 'Tatenda Moyo', 'Shamiso Dube'],
+  ['IT', 'Tawanda Manda', 'Rutendo Zenda', 'Munashe Chari'],
+]) {
+  const id = dept.toLowerCase().replace(' ', '-')
+  add(id + '-manager', manager, dept + ' Manager', dept)
+  add(
+    id + '-chief',
+    chief,
+    dept === 'IT' ? 'IT Chief' : dept + ' Chief Engineer',
+    dept,
+  )
+  add(id + '-owner', engineer, dept + ' data owner', dept)
+  responders.add(id + '-manager')
+  observers.add(id + '-chief')
+}
+for (const [dept, name, head, owner] of [
+  ['Radio Services', 'Kudzai Matsika', 'Chipo Nhema', 'Tendai Dube'],
+  ['News and Current Affairs', 'Rudo Nyoni', 'Tariro Mandi', 'Vimbai Hove'],
+  ['Transport', 'Musa Ndlovu', 'Rufaro Gumbo', 'Tawanda Moyo'],
+  ['Finance', 'Tsitsi Dube', '', ''],
+]) {
+  const id = dept.toLowerCase().replaceAll(' ', '-')
+  add('director-' + id, name, 'Director of ' + dept, dept)
+  observers.add('director-' + id)
+  if (head) {
+    add(id + '-head', head, dept + ' department head', dept)
+    add(id + '-owner', owner, dept + ' data owner', dept)
+  }
+}
+add('coo', 'Mufaro Chuma', 'Chief Operating Officer')
+add('oversea', 'Rumbidzai Dube', 'Engineering Overseer', 'EBT')
+add(
+  'procurement-head',
+  'Rudo Chuma',
+  'Procurement department head',
+  'Procurement',
+)
+add(
+  'procurement-owner',
+  'Tariro Ncube',
+  'Procurement data owner',
+  'Procurement',
+)
+export const isTechnicalManager = (id: string) => responders.has(id)
+export const isTechnicalChief = (id: string) =>
+  observers.has(id) && id.endsWith('-chief')
+export const canSubmitReturn = (id: string) =>
+  isTechnicalChief(id) || (isHead(id) && !isTechnicalManager(id))
+export const engineeringUnits = ['EBT Radio', 'EBT TV', 'EBT OB'] as const
+export const readsBoardReports = (actor: string) =>
+  actor === 'ceo' || actor === 'coo'
+export const observesDepartment = (actor: string) => observers.has(actor)
+export const roster: Record<string, Identity> = Object.fromEntries(
+  people.map((p) => [p.id, p]),
+)
 export class Denied extends Error {}
 export class Conflict extends Error {}
-export function check(condition:unknown,message='This role does not have permission for that action.'):asserts condition{
- if(!condition) throw new Denied(message)
+export function check(
+  condition: unknown,
+  message = 'This role does not have permission for that action.',
+): asserts condition {
+  if (!condition) throw new Denied(message)
 }
-export function ensure(condition:unknown,message:string): asserts condition { if(!condition) throw new Error(message) }
-export function identity(id:string) {
- check(Object.hasOwn(roster,id),'Unknown identity.')
- return roster[id]
+export function ensure(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message)
 }
-export function isOwner(id:string) {return identity(id).role.endsWith('data owner')}
-export function isHead(id:string) {return identity(id).role.endsWith('department head')}
+export function identity(id: string) {
+  check(Object.hasOwn(roster, id), 'Unknown identity.')
+  return roster[id]
+}
+export function isOwner(id: string) {
+  return identity(id).role.endsWith('data owner')
+}
+export function isHead(id: string) {
+  return responders.has(id) || identity(id).role.endsWith('department head')
+}

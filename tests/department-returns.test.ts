@@ -155,3 +155,109 @@ test('Only the manager can change shared templates and existing requests keep is
     )
   }
 })
+
+test('ZBC technical chiefs submit through unit managers, directors see their portfolios and executives read generated reports', async () => {
+  const { applyDepartmentUpdate } =
+    await import('../apps/api/department-returns')
+  const { roster } = await import('../packages/shared/identity')
+  for (const update of [apply, applyDepartmentUpdate]) {
+    let state = seed()
+    for (const [i, dept] of [
+      'EBT Radio',
+      'EBT TV',
+      'EBT OB',
+      'IT',
+      'Digital',
+      'Finance',
+      'Radio Services',
+      'News and Current Affairs',
+      'Transport',
+      'Procurement',
+    ].entries()) {
+      const period = '2026-07'
+      const command = {
+        type: 'departmentUpdate',
+        op: 'request',
+        department: dept,
+        period,
+        title: dept + ' update',
+        instructions: 'Provide the signed record.',
+        due: '2026-07-20',
+      }
+      state = await update(state, 'manager', command)
+      const id = 'RET-' + (i + 1)
+      const deptId = dept.toLowerCase().replaceAll(' ', '-')
+      const manager = i < 4 ? deptId + '-manager' : deptId + '-head'
+      const observer = i < 4 ? deptId + '-chief' : 'director-' + deptId
+      const submission = {
+        type: 'departmentUpdate',
+        op: 'submit',
+        id,
+        results: 'Completed',
+        evidence: 'Signed log',
+      }
+      if (i >= 4 && roster[observer]) {
+        assert.deepEqual(
+          project(state, observer).reporting!.requests.map((r) => r.department),
+          [dept],
+        )
+        await assert.rejects(
+          async () => update(state, observer, submission),
+          Denied,
+        )
+      }
+      await assert.rejects(
+        async () => update(state, 'head', submission),
+        Denied,
+      )
+      const decision = {
+        type: 'departmentUpdate',
+        op: 'review',
+        id,
+        accept: true,
+        note: 'Checked',
+      }
+      if (i < 4) {
+        await assert.rejects(
+          async () => update(state, manager, submission),
+          Denied,
+        )
+        state = await update(state, observer, submission)
+        await assert.rejects(async () => update(state, 'reviewer', decision))
+        await assert.rejects(
+          async () =>
+            update(
+              state,
+              manager === 'it-manager' ? 'ebt-radio-manager' : 'it-manager',
+              decision,
+            ),
+          Denied,
+        )
+        state = await update(state, manager, { ...decision, accept: false })
+        state = await update(state, observer, submission)
+        state = await update(state, manager, decision)
+      } else state = await update(state, manager, submission)
+      state = await update(state, 'reviewer', {
+        type: 'departmentUpdate',
+        op: 'review',
+        id,
+        accept: true,
+        note: 'Checked',
+      })
+    }
+    state = await update(state, 'manager', {
+      type: 'departmentUpdate',
+      op: 'report',
+      period: '2026-07',
+    })
+    for (const executive of ['coo', 'ceo']) {
+      const reporting = project(state, executive).reporting!
+      assert.equal(reporting.requests.length, 0)
+      assert.equal(reporting.reports[0].rows.length, 10)
+    }
+    assert.deepEqual(
+      project(state, 'oversea').reporting!.requests.map((r) => r.department),
+      ['EBT Radio', 'EBT TV', 'EBT OB'],
+    )
+  }
+})

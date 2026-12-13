@@ -10,6 +10,7 @@ import MyMatters from './MyMatters'
 import Meetings from './Meetings'
 import Configuration from './Configuration'
 import Board from './Board'
+import Organisation from './Organisation'
 import DepartmentReturns from './DepartmentReturns'
 import { canUseReturns } from '../../modules/returns/workflow'
 import { ApiError, type Body, type Endpoint, type Transport } from './transport'
@@ -142,6 +143,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   )
 }
 function Content(x: Screen) {
+  if (x.page === 'organisation') return <Organisation />
   if (x.page === 'returns') return <DepartmentReturns {...x} />
   if (x.page === 'board') return <Board {...x} />
   if (x.page === 'my-work') return <MyMatters {...x} />

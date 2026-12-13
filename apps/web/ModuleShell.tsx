@@ -25,7 +25,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { roster, type View } from '../../packages/shared'
+import { departmentLabel, roster, type View } from '../../packages/shared'
 import { Button, Drawer } from '../../packages/ui'
 import { registry, type ModuleManifest } from '../../packages/platform/manifest'
 import catalog from '../../modules/catalog/index.json'
@@ -74,9 +74,7 @@ export function menuEntries(
         ]
       : []),
     ...(returns ? [{ id: 'returns', label: 'Returns & Verification', icon: FileCheck2 }] : []),
-    ...(!board && !admin && !returns
-      ? [{ id: 'access', label: 'My access', icon: UsersRound }]
-      : []),
+    { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
     ...modules
       .filter((m) => !m.available)
       .map((m) => ({
@@ -191,9 +189,9 @@ export default function ModuleShell({
         </span>
         {!folded && (
           <span>
-            Demo Broadcasting
+            ZBC
             <br />
-            <small>Corporation</small>
+            <small>Management demo</small>
           </span>
         )}
       </div>
@@ -346,10 +344,10 @@ export default function ModuleShell({
                 switchTo(e.target.value)
               }}
             >
-              {Object.values(roster).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {p.role}
-                </option>
+              {[...new Set(Object.values(roster).map(p => departmentLabel(p.dept)))].map((unit) => (
+                <optgroup key={unit} label={unit}>
+                  {Object.values(roster).filter(p => departmentLabel(p.dept) === unit).map(p => <option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}
+                </optgroup>
               ))}
             </select>
           </label>

@@ -1,5 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { departments, identity } from '../../packages/shared'
+import {
+  departmentLabel,
+  departments,
+  identity,
+  canSubmitReturn,
+  isTechnicalChief,
+  isTechnicalManager,
+  readsBoardReports,
+} from '../../packages/shared'
 import {
   Badge,
   Button,
@@ -17,7 +25,7 @@ function Report({ report }: { report: BoardReport }) {
   return (
     <article className="return-report stack">
       <div>
-        <p>Demo Broadcasting Corporation · {report.id}</p>
+        <p>ZBC management demo · {report.id}</p>
         <h2>Departmental board report</h2>
         <p>
           Reporting month {report.period} · Prepared by{' '}
@@ -31,7 +39,7 @@ function Report({ report }: { report: BoardReport }) {
       {report.rows.map((row) => (
         <section key={row.id}>
           <h3>
-            {row.department} · {row.title}
+            {departmentLabel(row.department)} · {row.title}
           </h3>
           <p>{row.results}</p>
           <p>
@@ -49,7 +57,7 @@ function Report({ report }: { report: BoardReport }) {
           <ul>
             {report.outstanding.map((row, i) => (
               <li key={i}>
-                {row.department} · {row.title} ({row.status})
+                {departmentLabel(row.department)} · {row.title} ({row.status})
               </li>
             ))}
           </ul>
@@ -60,7 +68,10 @@ function Report({ report }: { report: BoardReport }) {
 }
 export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
   const { requests, reports } = state.reporting ?? { requests: [], reports: [] }
-  const months = [...new Set(requests.map((r) => r.period))].sort().reverse()
+  const executive = readsBoardReports(actor)
+  const months = [...new Set([...requests, ...reports].map((r) => r.period))]
+    .sort()
+    .reverse()
   const [period, setPeriod] = useState(
     actor === 'manager'
       ? state.date.slice(0, 7)
@@ -77,6 +88,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
   if (template) deadline.setUTCDate(deadline.getUTCDate() + template.days)
   const filters = [
     'All statuses',
+    'Manager review',
     'Requested',
     'Submitted',
     'Returned',
@@ -132,7 +144,9 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
         subtitle={
           me
             ? 'Departmental updates and verified board reports'
-            : identity(actor).dept + ' departmental updates'
+            : executive
+              ? 'Generated monthly board reports'
+              : departmentLabel(identity(actor).dept) + ' departmental updates'
         }
       />
       <div className="spread">
@@ -206,7 +220,9 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
               <Field label="Department">
                 <select name="department">
                   {departments.map((d) => (
-                    <option key={d}>{d}</option>
+                    <option key={d} value={d}>
+                      {departmentLabel(d)}
+                    </option>
                   ))}
                 </select>
               </Field>
@@ -250,169 +266,200 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
           </form>
         </Panel>
       )}
-      <div className="cols2">
-        <Panel
-          title="Departmental requests"
-          subtitle={
-            scoped.length
-              ? scoped.length +
-                ' total · ' +
-                scoped.filter((r) => r.status === 'Submitted').length +
-                ' awaiting verification'
-              : undefined
-          }
-        >
-          <Field label="Filter requests by status">
-            <select
-              value={filter}
-              onChange={(e) => {
-                filterBy(e.target.value)
-                try {
-                  localStorage.setItem(preferenceKey, e.target.value)
-                } catch {}
-              }}
-            >
-              {filters.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </Field>
-          {scoped.length > 0 && !visible.length && (
-            <Empty title="No requests with this status" />
-          )}
-          {!scoped.length && <Empty title="No requests for this month" />}
-          {visible.map((r) => (
-            <button
-              className="return-item"
-              key={r.id}
-              aria-pressed={item?.id === r.id}
-              onClick={() => select(r.id)}
-            >
-              <strong>{r.title}</strong>
-              <span>
-                {r.department} · Due {r.due}
-              </span>
-              <Badge tone={r.status === 'Verified' ? 'good' : 'info'}>
-                {r.status}
-              </Badge>
-            </button>
-          ))}
-        </Panel>
-        {item && (
+      {!executive && (
+        <div className="cols2">
           <Panel
-            key={item.id}
-            title={item.title}
-            subtitle={item.id + ' · ' + item.department + ' · Due ' + item.due}
+            title="Departmental requests"
+            subtitle={
+              scoped.length
+                ? scoped.length +
+                  ' total · ' +
+                  scoped.filter((r) => r.status === 'Submitted').length +
+                  ' awaiting verification'
+                : undefined
+            }
           >
-            <div className="stack">
+            <Field label="Filter requests by status">
+              <select
+                value={filter}
+                onChange={(e) => {
+                  filterBy(e.target.value)
+                  try {
+                    localStorage.setItem(preferenceKey, e.target.value)
+                  } catch {}
+                }}
+              >
+                {filters.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </Field>
+            {scoped.length > 0 && !visible.length && (
+              <Empty title="No requests with this status" />
+            )}
+            {!scoped.length && <Empty title="No requests for this month" />}
+            {visible.map((r) => (
+              <button
+                className="return-item"
+                key={r.id}
+                aria-pressed={item?.id === r.id}
+                onClick={() => select(r.id)}
+              >
+                <strong>{r.title}</strong>
+                <span>
+                  {departmentLabel(r.department)} · Due {r.due}
+                </span>
+                <Badge tone={r.status === 'Verified' ? 'good' : 'info'}>
+                  {r.status}
+                </Badge>
+              </button>
+            ))}
+          </Panel>
+          {item && (
+            <Panel
+              key={item.id}
+              title={item.title}
+              subtitle={
+                item.id + ' · ' + item.department + ' · Due ' + item.due
+              }
+            >
               <div className="stack">
-                <p>{item.instructions}</p>
-                <p className="muted small">
-                  {
+                <div className="stack">
+                  <p>{item.instructions}</p>
+                  <p className="muted small">
                     {
-                      Requested:
-                        'Next step · Department head submits results and evidence.',
-                      Returned:
-                        'Next step · Department head addresses the review findings and resubmits.',
-                      Submitted:
-                        'Next step · M&E reviews the results and supporting evidence.',
-                      Verified: 'Ready for the monthly board report.',
-                    }[item.status]
-                  }
-                </p>
-              </div>
-              {item.attempts.map((a, i) => (
-                <section className="return-attempt" key={i}>
-                  <h3>Submission {i + 1}</h3>
-                  <small>
-                    {identity(a.by).name} · {a.date}
-                  </small>
-                  <p>{a.results}</p>
-                  <p>
-                    <strong>Evidence</strong> {a.evidence}
+                      {
+                        'Manager review':
+                          'Next step · Unit manager reviews the submission.',
+                        Requested:
+                          'Next step · Assigned department representative submits results and evidence.',
+                        Returned:
+                          'Next step · Submitting officer addresses the review findings and resubmits.',
+                        Submitted:
+                          'Next step · M&E reviews the results and supporting evidence.',
+                        Verified: 'Ready for the monthly board report.',
+                      }[item.status]
+                    }
                   </p>
-                  {a.review && (
+                </div>
+                {item.attempts.map((a, i) => (
+                  <section className="return-attempt" key={i}>
+                    <h3>Submission {i + 1}</h3>
+                    <small>
+                      {identity(a.by).name} · {a.date}
+                    </small>
+                    <p>{a.results}</p>
                     <p>
-                      <strong>
-                        {a.review.accept ? 'Verified' : 'Returned'} by{' '}
-                        {identity(a.review.by).name}
-                      </strong>{' '}
-                      · {a.review.date}
-                      <br />
-                      {a.review.note}
+                      <strong>Evidence</strong> {a.evidence}
                     </p>
-                  )}
-                </section>
-              ))}
-              {!me &&
-                (item.status === 'Requested' || item.status === 'Returned') && (
-                  <form className="stack" onSubmit={(e) => submit(e, 'submit')}>
-                    <Field label="Departmental results">
-                      <textarea
-                        name="results"
-                        defaultValue={item.attempts.at(-1)?.results}
-                        maxLength={4000}
-                        required
-                      />
-                    </Field>
-                    <Field
-                      label="Supporting evidence"
-                      hint="Enter evidence details, a document reference or a link to the supporting record."
+                    {a.managerReview && (
+                      <p>
+                        <strong>
+                          {a.managerReview.accept
+                            ? 'Forwarded to M&E'
+                            : 'Returned'}{' '}
+                          by {identity(a.managerReview.by).name}
+                        </strong>{' '}
+                        · {a.managerReview.date}
+                        <br />
+                        {a.managerReview.note}
+                      </p>
+                    )}
+                    {a.review && (
+                      <p>
+                        <strong>
+                          {a.review.accept ? 'Verified' : 'Returned'} by{' '}
+                          {identity(a.review.by).name}
+                        </strong>{' '}
+                        · {a.review.date}
+                        <br />
+                        {a.review.note}
+                      </p>
+                    )}
+                  </section>
+                ))}
+                {canSubmitReturn(actor) &&
+                  (item.status === 'Requested' ||
+                    item.status === 'Returned') && (
+                    <form
+                      className="stack"
+                      onSubmit={(e) => submit(e, 'submit')}
                     >
-                      <textarea
-                        name="evidence"
-                        defaultValue={item.attempts.at(-1)?.evidence}
-                        maxLength={4000}
-                        required
-                      />
+                      <Field label="Departmental results">
+                        <textarea
+                          name="results"
+                          defaultValue={item.attempts.at(-1)?.results}
+                          maxLength={4000}
+                          required
+                        />
+                      </Field>
+                      <Field
+                        label="Supporting evidence"
+                        hint="Enter evidence details, a document reference or a link to the supporting record."
+                      >
+                        <textarea
+                          name="evidence"
+                          defaultValue={item.attempts.at(-1)?.evidence}
+                          maxLength={4000}
+                          required
+                        />
+                      </Field>
+                      <Button type="submit" variant="primary" disabled={busy}>
+                        {isTechnicalChief(actor)
+                          ? 'Submit for manager review'
+                          : 'Submit for verification'}
+                      </Button>
+                    </form>
+                  )}
+                {((me && item.status === 'Submitted') ||
+                  (isTechnicalManager(actor) &&
+                    item.status === 'Manager review')) && (
+                  <form className="stack" onSubmit={(e) => submit(e, 'review')}>
+                    <Field
+                      label={me ? 'Verification findings' : 'Manager findings'}
+                    >
+                      <textarea name="note" required maxLength={4000} />
                     </Field>
-                    <Button type="submit" variant="primary" disabled={busy}>
-                      Submit for verification
-                    </Button>
+                    <div className="row">
+                      <Button
+                        type="submit"
+                        value="verify"
+                        variant="primary"
+                        disabled={busy}
+                      >
+                        {me ? 'Verify results' : 'Forward to M&E'}
+                      </Button>
+                      <Button type="submit" value="return" disabled={busy}>
+                        Return for correction
+                      </Button>
+                    </div>
                   </form>
                 )}
-              {me && item.status === 'Submitted' && (
-                <form className="stack" onSubmit={(e) => submit(e, 'review')}>
-                  <Field label="Verification findings">
-                    <textarea name="note" required maxLength={4000} />
-                  </Field>
-                  <div className="row">
-                    <Button
-                      type="submit"
-                      value="verify"
-                      variant="primary"
-                      disabled={busy}
-                    >
-                      Verify results
-                    </Button>
-                    <Button type="submit" value="return" disabled={busy}>
-                      Return for correction
-                    </Button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </Panel>
-        )}
-      </div>
-      {me && (
+              </div>
+            </Panel>
+          )}
+        </div>
+      )}
+      {(me || executive) && (
         <Panel
           title="Board reports"
           actions={
-            <Button
-              disabled={busy || !scoped.some((r) => r.status === 'Verified')}
-              onClick={async () => {
-                if (
-                  await run(
-                    { type: 'departmentUpdate', op: 'report', period },
-                    'Board report generated.',
+            me && (
+              <Button
+                disabled={busy || !scoped.some((r) => r.status === 'Verified')}
+                onClick={async () => {
+                  if (
+                    await run(
+                      { type: 'departmentUpdate', op: 'report', period },
+                      'Board report generated.',
+                    )
                   )
-                )
-                  selectReport('')
-              }}
-            >
-              Generate board report
-            </Button>
+                    selectReport('')
+                }}
+              >
+                Generate board report
+              </Button>
+            )
           }
         >
           {report ? (
@@ -436,8 +483,9 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
             </div>
           ) : (
             <p>
-              Verify a departmental submission to include its results in a
-              report for this month.
+              {executive
+                ? 'No board report has been generated for this month.'
+                : 'Verify a departmental submission to include its results in a report for this month.'}
             </p>
           )}
         </Panel>

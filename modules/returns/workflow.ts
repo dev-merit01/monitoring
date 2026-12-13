@@ -5,6 +5,12 @@ import {
   ensure,
   identity,
   isHead,
+  canSubmitReturn,
+  isTechnicalChief,
+  isTechnicalManager,
+  engineeringUnits,
+  observesDepartment,
+  readsBoardReports,
 } from '../../packages/shared/identity'
 import type { State } from '../../packages/shared'
 
@@ -62,6 +68,7 @@ type Attempt = {
   evidence: string
   by: string
   date: string
+  managerReview?: { by: string; date: string; accept: boolean; note: string }
   review?: { by: string; date: string; accept: boolean; note: string }
 }
 export interface Update {
@@ -73,7 +80,7 @@ export interface Update {
   due: string
   by: string
   date: string
-  status: 'Requested' | 'Submitted' | 'Returned' | 'Verified'
+  status: 'Requested' | 'Manager review' | 'Submitted' | 'Returned' | 'Verified'
   attempts: Attempt[]
 }
 export interface BoardReport {
@@ -99,16 +106,31 @@ export interface Reporting {
 }
 export const isME = (actor: string) =>
   actor === 'manager' || actor === 'reviewer'
-export const canUseReturns = (actor: string) => isME(actor) || isHead(actor)
+export const canUseReturns = (actor: string) =>
+  isME(actor) ||
+  isHead(actor) ||
+  observesDepartment(actor) ||
+  readsBoardReports(actor) ||
+  actor === 'oversea'
 export function reportingScope(state: State, actor: string): Reporting {
   const data = state.reporting ?? { requests: [], reports: [] }
+  if (actor === 'oversea')
+    return {
+      requests: data.requests.filter((r) =>
+        engineeringUnits.some((d) => d === r.department),
+      ),
+      reports: [],
+    }
   if (actor === 'manager') return data
   if (isME(actor)) return { requests: data.requests, reports: data.reports }
   return {
-    requests: isHead(actor)
-      ? data.requests.filter((item) => item.department === identity(actor).dept)
-      : [],
-    reports: [],
+    requests:
+      isHead(actor) || observesDepartment(actor)
+        ? data.requests.filter(
+            (item) => item.department === identity(actor).dept,
+          )
+        : [],
+    reports: readsBoardReports(actor) ? data.reports : [],
   }
 }
 export function parseUpdate(raw: unknown) {
@@ -185,7 +207,11 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
   }
   const item = data.requests.find((item) => item.id === c.id)
   if (c.op === 'submit') {
-    check(item && isHead(actor) && item.department === identity(actor).dept)
+    check(
+      item &&
+        canSubmitReturn(actor) &&
+        item.department === identity(actor).dept,
+    )
     ensure(
       item.status === 'Requested' || item.status === 'Returned',
       'This request is no longer open for submission.',
@@ -196,7 +222,22 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
       by: actor,
       date: state.date,
     })
-    item.status = 'Submitted'
+    item.status = isTechnicalChief(actor) ? 'Manager review' : 'Submitted'
+  } else if (isTechnicalManager(actor)) {
+    check(item && item.department === identity(actor).dept)
+    const last = item.attempts.at(-1)
+    ensure(
+      item.status === 'Manager review' && last && !last.managerReview,
+      'Select a submission awaiting manager review.',
+    )
+    check(identity(actor).person !== identity(last.by).person)
+    last.managerReview = {
+      by: actor,
+      date: state.date,
+      accept: c.accept,
+      note: c.note,
+    }
+    item.status = c.accept ? 'Submitted' : 'Returned'
   } else {
     check(isME(actor) && item)
     const last = item.attempts.at(-1)

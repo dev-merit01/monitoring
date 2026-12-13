@@ -6,6 +6,10 @@ Matters Arising tracks Board and committee resolutions from capture through inde
 
 [Windows and Codespaces instructions](docs/OPEN_THE_APP.md) · [Module guide](modules/matters/MODULE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
 
+## ZBC management presentation
+
+Open **ZBC organisation** to find the fictional staff assigned to the EBT Radio, TV and Outside Broadcast teams, IT, ZBC Digital (social media), director portfolios and executive offices. **View as** groups the presenters by department. For a presentation, request an EBT OB vehicle-readiness update, submit the signed vehicle checklist as the EBT OB Chief Engineer, review it as the EBT OB Manager, verify it as M&E and open the generated board report as COO. Directors have read access to their own department’s returns. The Engineering Overseer can monitor all three EBT units. Procurement has a departmental head and data owner.
+
 ## Departmental reporting
 
 Open **Returns & Verification** as the M&E Manager. Select a reporting month, request an update, choose the department and describe the results and evidence required. Switch to that department’s head to submit results with evidence details or a document reference. The M&E Manager or Officer can verify the submission or return it with findings for correction.
