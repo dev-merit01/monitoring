@@ -24,7 +24,7 @@ function execute(payload: object): Promise<string> {
         timeout: 5000,
         killSignal: 'SIGKILL',
         maxBuffer: 32 * 1024 * 1024,
-        env: {},
+        env: { NODE_ENV: process.env.NODE_ENV },
         encoding: 'utf8',
       },
       (error, stdout) =>
