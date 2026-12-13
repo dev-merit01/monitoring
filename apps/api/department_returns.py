@@ -69,7 +69,16 @@ def execute(payload):
                 "This request is no longer open for submission.")
         item["attempts"].append(dict(results=command["results"], evidence=command["evidence"],
                                      by=actor, date=date))
-        item["status"] = "Submitted"
+        item["status"] = "Manager review" if payload["technicalChief"] else "Submitted"
+    elif op == "review" and payload["managerDepartment"]:
+        authorize(payload["managerDepartment"] == item["department"])
+        require(item["status"] == "Manager review" and item["attempts"],
+                "Select a submission awaiting manager review.")
+        last = item["attempts"][-1]
+        authorize(not payload["sameSubmitter"])
+        require("managerReview" not in last, "This submission already has a manager review.")
+        last["managerReview"] = dict(by=actor, date=date, accept=command["accept"], note=command["note"])
+        item["status"] = "Submitted" if command["accept"] else "Returned"
     elif op == "review":
         authorize(me)
         require(item["status"] == "Submitted" and item["attempts"],

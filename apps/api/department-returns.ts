@@ -4,7 +4,9 @@ import {
   activeState,
   Denied,
   identity,
-  isHead,
+  canSubmitReturn,
+  isTechnicalChief,
+  isTechnicalManager,
   type State,
 } from '../../packages/shared'
 import { dispatch } from '../../packages/shared/work'
@@ -57,7 +59,11 @@ export async function applyDepartmentUpdate(
       date: state.date,
       command,
       item: item ?? null,
-      headDepartment: isHead(actor) ? identity(actor).dept : null,
+      technicalChief: isTechnicalChief(actor),
+      managerDepartment: isTechnicalManager(actor)
+        ? identity(actor).dept
+        : null,
+      headDepartment: canSubmitReturn(actor) ? identity(actor).dept : null,
       sameSubmitter:
         !!submitter && identity(submitter).person === identity(actor).person,
       number:
