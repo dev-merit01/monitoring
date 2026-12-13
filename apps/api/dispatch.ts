@@ -1,5 +1,6 @@
+import {presentationSeed} from '../../modules/returns/presentation'
 import {connect, migrate,Store,type DBConfig} from '../../packages/db/index.ts'
-import {apply,seed,type State} from '../../packages/shared/index.ts'
+import {apply,type State} from '../../packages/shared/index.ts'
 
 export function checkDemo(env:NodeJS.ProcessEnv){
  if(env.DEMO_MODE!=='1'||(!env.APP_ENV || !['demo','test','development'].includes(env.APP_ENV))){
@@ -15,7 +16,7 @@ export async function openStore(env:NodeJS.ProcessEnv){
  try{
    await migrate(db)
    const store=new Store<State>(db)
-   await store.seed(seed)
+   await store.seed(presentationSeed)
    if(!await store.verify())throw new Error('Audit verification failed.')
    return {store,db}
  }catch(e){await db.close();throw e}
