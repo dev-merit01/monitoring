@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { apply, project, seed, Denied } from '../packages/shared'
+
+test('Departmental request, correction, verification and frozen report respect role and period boundaries', () => {
+  let state = seed()
+  const act = (actor: string, op: string, data: object) => {
+    state = apply(state, actor, { type: 'departmentUpdate', op, ...data })
+  }
+  const request = {
+    title: 'On-air availability',
+    period: '2026-07',
+    department: 'Studio',
+    instructions: 'Supply uptime and the transmission log.',
+    due: '2026-07-20',
+  }
+  const submission = { id: 'RET-1', results: '99.7% uptime', evidence: 'TX-07' }
+  const review = {
+    id: 'RET-1',
+    accept: true,
+    note: 'Reconciled with transmission log.',
+  }
+  assert.throws(() => act('reviewer', 'request', request), Denied)
+  act('manager', 'request', request)
+  assert.equal(project(state, 'head').reporting!.requests.length, 0)
+  assert.equal(project(state, 'studio-head').reporting!.requests.length, 1)
+  assert.throws(() => act('head', 'submit', submission), Denied)
+  assert.throws(() =>
+    act('studio-head', 'submit', { ...submission, evidence: ' ' }),
+  )
+  act('studio-head', 'submit', submission)
+  assert.throws(() => act('studio-head', 'review', review), Denied)
+  act('reviewer', 'review', {
+    ...review,
+    accept: false,
+    note: 'Supply signed log.',
+  })
+  assert.throws(() => act('manager', 'report', { period: request.period }))
+  act('studio-head', 'submit', { ...submission, evidence: 'Signed TX-07' })
+  act('manager', 'review', review)
+  act('manager', 'request', {
+    ...request,
+    title: 'Training completion',
+    department: 'HR',
+  })
+  act('manager', 'request', { ...request, period: '2026-08' })
+  act('manager', 'report', { period: request.period })
+  const report = state.reporting!.reports[0]
+  assert.equal(report.rows[0].evidence, 'Signed TX-07')
+  assert.equal(report.rows.length, 1)
+  assert.equal(report.outstanding.length, 1)
+  assert.equal(project(state, 'head').reporting!.reports.length, 0)
+  act('head', 'submit', { ...submission, id: 'RET-2' })
+  assert.equal(state.reporting!.reports[0].outstanding[0].status, 'Requested')
+  assert.equal(state.reporting!.requests[0].attempts.length, 2)
+})

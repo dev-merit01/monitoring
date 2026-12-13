@@ -1,3 +1,4 @@
+import { departmentUpdate, reportingScope, type Reporting } from '../../modules/returns/workflow'
 import {
   captureMeetingPack,
   meetingPackScope,
@@ -21,6 +22,7 @@ import {
 
 export * from './identity'
 export interface State {
+  reporting?: Reporting
   schemaVersion: 1
   date: string
   matters: Matter[]
@@ -66,6 +68,7 @@ export function activeState(prior: State): State {
     schemaVersion: 1,
     date: prior.date,
     matters: prior.matters,
+    ...(prior.reporting && { reporting: prior.reporting }),
     work: persistedWork(prior.work),
     ...(prior.configuration && { configuration: prior.configuration }),
     ...(prior.meetingPacks && { meetingPacks: prior.meetingPacks }),
@@ -81,6 +84,7 @@ export function project(prior: State, actor: string): State {
     schemaVersion: 1,
     date: state.date,
     matters,
+    reporting: reportingScope(state, actor),
     work: workScope(state, actor),
     configuration: configScope(
       state,
@@ -92,6 +96,7 @@ export function project(prior: State, actor: string): State {
 }
 
 const commands = {
+  departmentUpdate,
   board: boardCommand,
   configuration: configure,
   meetingPack: captureMeetingPack,

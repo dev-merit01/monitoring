@@ -1,10 +1,16 @@
-# Meridian · Matters Arising
+# Meridian · Monitoring & Evaluation
 
 Matters Arising tracks Board and committee resolutions from capture through independent verification and a Chair’s closing decision. The release includes a register, board, decision queue, action assignments, carry-forward view, versioned configuration and meeting packs. Demo Broadcasting Corporation and all supplied records are fictional.
 
-**[Download the browser rehearsal](https://github.com/dev-merit01/monitoring/raw/refs/heads/main/downloads/Matters-Arising.zip)**. Extract the ZIP, open **index.html** and select a resolution. Use **View as** to try Secretariat capture, owner updates, M&E verification and Chair closure. Changes stay in your browser.
+**[Download the browser rehearsal](https://github.com/dev-merit01/monitoring/raw/refs/heads/main/downloads/Matters-Arising.zip)**. Extract the ZIP, open **index.html** and select a resolution or **Returns & Verification**. Use **View as** to try Secretariat capture, owner updates, M&E verification and Chair closure. Changes stay in your browser.
 
 [Windows and Codespaces instructions](docs/OPEN_THE_APP.md) · [Module guide](modules/matters/MODULE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
+
+## Departmental reporting
+
+Open **Returns & Verification** as the M&E Manager. Select a reporting month, request an update, choose the department and describe the results and evidence required. Switch to that department’s head to submit results with evidence details or a document reference. The M&E Manager or Officer can verify the submission or return it with findings for correction.
+
+Choose **Generate board report** to capture verified results for the selected month, then **Print / save PDF** to share the report. Each snapshot lists outstanding requests separately and retains the results available when it was generated.
 
 ## Local demonstration
 

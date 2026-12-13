@@ -1,0 +1,320 @@
+import { useState, type FormEvent } from 'react'
+import { departments, identity } from '../../packages/shared'
+import {
+  Badge,
+  Button,
+  Empty,
+  Field,
+  PageTitle,
+  Panel,
+} from '../../packages/ui'
+import { isME, type BoardReport } from '../../modules/returns/workflow'
+import type { Screen } from './Workspace'
+import './returns.css'
+
+function Report({ report }: { report: BoardReport }) {
+  return (
+    <article className="return-report stack">
+      <div>
+        <p>Demo Broadcasting Corporation · {report.id}</p>
+        <h2>Departmental board report</h2>
+        <p>
+          Reporting month {report.period} · Prepared by{' '}
+          {identity(report.by).name} on {report.date}
+        </p>
+      </div>
+      <p>
+        {report.rows.length} verified updates · {report.outstanding.length}{' '}
+        outstanding updates
+      </p>
+      {report.rows.map((row) => (
+        <section key={row.id}>
+          <h3>
+            {row.department} · {row.title}
+          </h3>
+          <p>{row.results}</p>
+          <p>
+            <strong>Evidence</strong> {row.evidence}
+          </p>
+          <p>
+            <strong>Verified by {identity(row.reviewer).name}</strong> ·{' '}
+            {row.note}
+          </p>
+        </section>
+      ))}
+      {report.outstanding.length > 0 && (
+        <section>
+          <h3>Outstanding updates</h3>
+          <ul>
+            {report.outstanding.map((row, i) => (
+              <li key={i}>
+                {row.department} · {row.title} ({row.status})
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </article>
+  )
+}
+export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
+  const { requests, reports } = state.reporting ?? { requests: [], reports: [] }
+  const months = [...new Set(requests.map((r) => r.period))].sort().reverse()
+  const [period, setPeriod] = useState(
+    actor === 'manager'
+      ? state.date.slice(0, 7)
+      : (months[0] ?? state.date.slice(0, 7)),
+  )
+  const [selected, select] = useState('')
+  const [reportId, selectReport] = useState('')
+  const [creating, create] = useState(false)
+  const scoped = requests
+    .filter((r) => r.period === period)
+    .slice()
+    .reverse()
+  const item = scoped.find((r) => r.id === selected) ?? scoped[0]
+  const snapshots = reports
+    .filter((r) => r.period === period)
+    .slice()
+    .reverse()
+  const report = snapshots.find((r) => r.id === reportId) ?? snapshots[0]
+  const me = isME(actor)
+  async function submit(event: FormEvent<HTMLFormElement>, op: string) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fields = Object.fromEntries(new FormData(form))
+    const button = (event.nativeEvent as SubmitEvent)
+      .submitter as HTMLButtonElement | null
+    const extra =
+      op === 'request'
+        ? { period }
+        : op === 'review'
+          ? { id: item.id, accept: button?.value === 'verify' }
+          : { id: item.id }
+    if (await run({ type: 'departmentUpdate', op, ...fields, ...extra })) {
+      form.reset()
+      if (op === 'request') {
+        create(false)
+        select('')
+      }
+    }
+  }
+  return (
+    <div className="stack returns-workspace">
+      <PageTitle
+        title="Returns & Verification"
+        subtitle={
+          me
+            ? 'Departmental updates and verified board reports'
+            : identity(actor).dept + ' departmental updates'
+        }
+      />
+      <div className="spread">
+        <Field label="Reporting month">
+          <input
+            required
+            type="month"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+          />
+        </Field>
+        {months.length > 0 && (
+          <Field label="Months with requests">
+            <select
+              value={months.includes(period) ? period : ''}
+              onChange={(e) => setPeriod(e.target.value)}
+            >
+              <option value="" disabled>
+                Select a month
+              </option>
+              {months.map((month) => (
+                <option key={month}>{month}</option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {actor === 'manager' && (
+          <Button
+            variant="primary"
+            disabled={!period || busy}
+            onClick={() => create(!creating)}
+          >
+            {creating ? 'Cancel request' : 'Request an update'}
+          </Button>
+        )}
+      </div>
+      {creating && (
+        <Panel title="New departmental request">
+          <form className="stack" onSubmit={(e) => submit(e, 'request')}>
+            <div className="cols2">
+              <Field label="Department">
+                <select name="department">
+                  {departments.map((d) => (
+                    <option key={d}>{d}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Due date">
+                <input name="due" type="date" min={state.date} required />
+              </Field>
+            </div>
+            <Field label="Update requested">
+              <input name="title" maxLength={160} required />
+            </Field>
+            <Field label="Results and evidence needed">
+              <textarea name="instructions" maxLength={4000} required />
+            </Field>
+            <div>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={busy || !period}
+              >
+                Send request
+              </Button>
+            </div>
+          </form>
+        </Panel>
+      )}
+      <div className="cols2">
+        <Panel title="Departmental requests">
+          {!scoped.length && <Empty title="No requests for this month" />}
+          {scoped.map((r) => (
+            <button
+              className="return-item"
+              key={r.id}
+              aria-pressed={item?.id === r.id}
+              onClick={() => select(r.id)}
+            >
+              <strong>{r.title}</strong>
+              <span>
+                {r.department} · Due {r.due}
+              </span>
+              <Badge tone={r.status === 'Verified' ? 'good' : 'info'}>
+                {r.status}
+              </Badge>
+            </button>
+          ))}
+        </Panel>
+        {item && (
+          <Panel
+            key={item.id}
+            title={item.title}
+            subtitle={item.id + ' · ' + item.department + ' · Due ' + item.due}
+          >
+            <div className="stack">
+              <p>{item.instructions}</p>
+              {item.attempts.map((a, i) => (
+                <section className="return-attempt" key={i}>
+                  <h3>Submission {i + 1}</h3>
+                  <small>
+                    {identity(a.by).name} · {a.date}
+                  </small>
+                  <p>{a.results}</p>
+                  <p>
+                    <strong>Evidence</strong> {a.evidence}
+                  </p>
+                  {a.review && (
+                    <p>
+                      <strong>
+                        {a.review.accept ? 'Verified' : 'Returned'} by{' '}
+                        {identity(a.review.by).name}
+                      </strong>{' '}
+                      · {a.review.date}
+                      <br />
+                      {a.review.note}
+                    </p>
+                  )}
+                </section>
+              ))}
+              {!me &&
+                (item.status === 'Requested' || item.status === 'Returned') && (
+                  <form className="stack" onSubmit={(e) => submit(e, 'submit')}>
+                    <Field label="Departmental results">
+                      <textarea name="results" maxLength={4000} required />
+                    </Field>
+                    <Field
+                      label="Supporting evidence"
+                      hint="Enter evidence details, a document reference or a link to the supporting record."
+                    >
+                      <textarea name="evidence" maxLength={4000} required />
+                    </Field>
+                    <Button type="submit" variant="primary" disabled={busy}>
+                      Submit for verification
+                    </Button>
+                  </form>
+                )}
+              {me && item.status === 'Submitted' && (
+                <form className="stack" onSubmit={(e) => submit(e, 'review')}>
+                  <Field label="Verification findings">
+                    <textarea name="note" required maxLength={4000} />
+                  </Field>
+                  <div className="row">
+                    <Button
+                      type="submit"
+                      value="verify"
+                      variant="primary"
+                      disabled={busy}
+                    >
+                      Verify results
+                    </Button>
+                    <Button type="submit" value="return" disabled={busy}>
+                      Return for correction
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </Panel>
+        )}
+      </div>
+      {me && (
+        <Panel
+          title="Board reports"
+          actions={
+            <Button
+              disabled={busy || !scoped.some((r) => r.status === 'Verified')}
+              onClick={async () => {
+                if (
+                  await run(
+                    { type: 'departmentUpdate', op: 'report', period },
+                    'Board report generated.',
+                  )
+                )
+                  selectReport('')
+              }}
+            >
+              Generate board report
+            </Button>
+          }
+        >
+          {report ? (
+            <div className="stack">
+              <div className="row">
+                <Field label="Report snapshot">
+                  <select
+                    value={report.id}
+                    onChange={(e) => selectReport(e.target.value)}
+                  >
+                    {snapshots.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.id} · {r.date}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Button onClick={() => window.print()}>Print / save PDF</Button>
+              </div>
+              <Report report={report} />
+            </div>
+          ) : (
+            <p>
+              Verify a departmental submission to include its results in a
+              report for this month.
+            </p>
+          )}
+        </Panel>
+      )}
+    </div>
+  )
+}

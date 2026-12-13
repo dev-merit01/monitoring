@@ -3,7 +3,7 @@
  {"id":"ceo-performance","name":"CEO Performance","group":"Performance","description":"Review the CEO performance contract and its reporting periods.","position":1,"available":false,"icon":"target"},
  {"id":"chair-performance","name":"Board Chair Performance","group":"Performance","description":"Review the Chair’s contract and performance evidence.","position":2,"available":false,"icon":"chart"},
  {"id":"indicators","name":"KPIs & Indicators","group":"Performance","description":"Maintain indicator definitions, targets and ownership.","position":3,"available":false,"icon":"indicators"},
- {"id":"returns","name":"Returns & Verification","group":"Performance","description":"Submit departmental results for independent verification.","position":4,"available":false,"icon":"returns"},
+ {"id":"returns","name":"Returns & Verification","group":"Performance","description":"Submit departmental results for independent verification.","position":4,"available":true,"icon":"returns"},
  {"id":"reminders","name":"Requests & Reminders","group":"Operations","description":"Manage requests for updates and their escalation schedules.","position":5,"available":false,"icon":"reminders"},
  {"id":"reports","name":"Reports & Board Packs","group":"Operations","description":"Prepare reports and packs across the platform.","position":6,"available":false,"icon":"reports"},
  {"id":"employees","name":"Employee Performance","group":"People","description":"Manage confidential employee evaluations.","position":7,"available":false,"icon":"people"}
