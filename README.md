@@ -14,7 +14,7 @@ Choose **Generate board report** to capture verified results for the selected mo
 
 ## Local demonstration
 
-Install Node 24.24.0 and pnpm 11.25.0. From the repository root run the following commands. The setup command prints a local presenter password and a key to enrol in your authenticator.
+Install Python 3.9 or later (available as `python3`), Node 24.24.0 and pnpm 11.25.0. From the repository root run the following commands. The setup command prints a local presenter password and a key to enrol in your authenticator.
 
 ```sh
 pnpm install --frozen-lockfile

@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import {applyDepartmentUpdate} from './department-returns.ts'
 import {Controller,Get,Post,Req,Res,Module,Inject,HttpCode} from '@nestjs/common'
 import {NestFactory} from '@nestjs/core'
 import express, {type Request,type Response, type NextFunction} from 'express'
@@ -81,8 +82,8 @@ class Commands{
    if(actor!==session.actor)return fault(res,409,'Your role changed. Refresh to continue.')
    const action=command.type
    if(!isUserCommand(action))return fault(res,403,'Unavailable operation.')
-   const readout=await this.store.change(revision,actor,action,state=>{
-     try{return apply(state,actor,command)}
+   const readout=await this.store.change(revision,actor,action,async state=>{
+     try{return action === 'departmentUpdate' ? await applyDepartmentUpdate(state,actor,command) : apply(state,actor,command)}
      catch(error){
        if(error instanceof Denied||error instanceof Conflict)throw error
        if(error instanceof Error&&error.constructor===Error)throw new UserInputError(error.message)

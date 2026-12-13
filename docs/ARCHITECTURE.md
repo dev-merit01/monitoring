@@ -1,6 +1,6 @@
 # Application architecture
 
-Meridian uses a TypeScript modular monolith. A Next.js client and a single-file rehearsal render the same Matters Arising screens. The authenticated service runs NestJS with database-backed state. The rehearsal runs the same command and projection functions on device with synthetic data.
+Meridian uses a Next.js frontend, a NestJS API gateway and a Python departmental reporting backend. A Next.js client and a single-file rehearsal render the same Matters Arising screens. The authenticated service runs NestJS with database-backed state. For departmental commands the gateway validates the session and payload, then invokes apps/api/department_returns.py inside the revision-checked transaction. Python authorizes the transition and constructs the request, reviewed submission or frozen report. Exceptions roll back the write. The offline rehearsal runs a TypeScript implementation against fictional local data.
 
 | Component | Responsibility |
 |---|---|

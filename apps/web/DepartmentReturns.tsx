@@ -112,27 +112,18 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
       <div className="spread">
         <Field label="Reporting month">
           <input
+            list="request-months"
             required
             type="month"
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
           />
         </Field>
-        {months.length > 0 && (
-          <Field label="Months with requests">
-            <select
-              value={months.includes(period) ? period : ''}
-              onChange={(e) => setPeriod(e.target.value)}
-            >
-              <option value="" disabled>
-                Select a month
-              </option>
-              {months.map((month) => (
-                <option key={month}>{month}</option>
-              ))}
-            </select>
-          </Field>
-        )}
+        <datalist id="request-months">
+          {months.map((month) => (
+            <option key={month} value={month} />
+          ))}
+        </datalist>
         {actor === 'manager' && (
           <Button
             variant="primary"
@@ -177,7 +168,17 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
         </Panel>
       )}
       <div className="cols2">
-        <Panel title="Departmental requests">
+        <Panel
+          title="Departmental requests"
+          subtitle={
+            scoped.length
+              ? scoped.length +
+                ' total · ' +
+                scoped.filter((r) => r.status === 'Submitted').length +
+                ' awaiting verification'
+              : undefined
+          }
+        >
           {!scoped.length && <Empty title="No requests for this month" />}
           {scoped.map((r) => (
             <button
@@ -203,7 +204,22 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
             subtitle={item.id + ' · ' + item.department + ' · Due ' + item.due}
           >
             <div className="stack">
-              <p>{item.instructions}</p>
+              <div className="stack">
+                <p>{item.instructions}</p>
+                <p className="muted small">
+                  {
+                    {
+                      Requested:
+                        'Next step · Department head submits results and evidence.',
+                      Returned:
+                        'Next step · Department head addresses the review findings and resubmits.',
+                      Submitted:
+                        'Next step · M&E reviews the results and supporting evidence.',
+                      Verified: 'Ready for the monthly board report.',
+                    }[item.status]
+                  }
+                </p>
+              </div>
               {item.attempts.map((a, i) => (
                 <section className="return-attempt" key={i}>
                   <h3>Submission {i + 1}</h3>
@@ -231,13 +247,23 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                 (item.status === 'Requested' || item.status === 'Returned') && (
                   <form className="stack" onSubmit={(e) => submit(e, 'submit')}>
                     <Field label="Departmental results">
-                      <textarea name="results" maxLength={4000} required />
+                      <textarea
+                        name="results"
+                        defaultValue={item.attempts.at(-1)?.results}
+                        maxLength={4000}
+                        required
+                      />
                     </Field>
                     <Field
                       label="Supporting evidence"
                       hint="Enter evidence details, a document reference or a link to the supporting record."
                     >
-                      <textarea name="evidence" maxLength={4000} required />
+                      <textarea
+                        name="evidence"
+                        defaultValue={item.attempts.at(-1)?.evidence}
+                        maxLength={4000}
+                        required
+                      />
                     </Field>
                     <Button type="submit" variant="primary" disabled={busy}>
                       Submit for verification

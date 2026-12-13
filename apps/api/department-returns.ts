@@ -1,0 +1,81 @@
+import { execFile } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import {
+  activeState,
+  Denied,
+  identity,
+  isHead,
+  type State,
+} from '../../packages/shared'
+import { dispatch } from '../../packages/shared/work'
+import { parseUpdate } from '../../modules/returns/workflow'
+
+const handler = fileURLToPath(
+  new URL('./department_returns.py', import.meta.url),
+)
+class PythonUnavailable extends Error {}
+
+function execute(payload: object): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      'python3',
+      ['-I', handler],
+      {
+        timeout: 5000,
+        killSignal: 'SIGKILL',
+        maxBuffer: 32 * 1024 * 1024,
+        env: {},
+        encoding: 'utf8',
+      },
+      (error, stdout) =>
+        error
+          ? reject(new PythonUnavailable('Departmental service unavailable.'))
+          : resolve(stdout),
+    )
+    child.stdin!.on('error', () =>
+      reject(new PythonUnavailable('Departmental service unavailable.')),
+    )
+    child.stdin!.end(JSON.stringify(payload))
+  })
+}
+
+export async function applyDepartmentUpdate(
+  prior: State,
+  actor: string,
+  raw: unknown,
+) {
+  const command = parseUpdate(raw)
+  const state = activeState(prior)
+  const data = (state.reporting ??= { requests: [], reports: [] })
+  const index =
+    'id' in command ? data.requests.findIndex((r) => r.id === command.id) : -1
+  const item = data.requests[index]
+  const submitter = item?.attempts.at(-1)?.by
+  const output = JSON.parse(
+    await execute({
+      actor,
+      date: state.date,
+      command,
+      item: item ?? null,
+      headDepartment: isHead(actor) ? identity(actor).dept : null,
+      sameSubmitter:
+        !!submitter && identity(submitter).person === identity(actor).person,
+      number:
+        (command.op === 'report' ? data.reports.length : data.requests.length) +
+        1,
+      requests:
+        command.op === 'report'
+          ? data.requests.filter((r) => r.period === command.period)
+          : [],
+    }),
+  )
+  if (output.denied) throw new Denied(output.denied)
+  if (output.invalid) throw new Error(output.invalid)
+  if (!output.record?.id)
+    throw new PythonUnavailable('Invalid departmental response.')
+  if (command.op === 'report') data.reports.push(output.record)
+  else if (command.op === 'request') data.requests.push(output.record)
+  else data.requests[index] = output.record
+  dispatch(state)
+  return state
+}

@@ -54,3 +54,56 @@ test('Departmental request, correction, verification and frozen report respect r
   assert.equal(state.reporting!.reports[0].outstanding[0].status, 'Requested')
   assert.equal(state.reporting!.requests[0].attempts.length, 2)
 })
+
+test('Python service and offline edition agree across the complete reporting lifecycle', async () => {
+  const { applyDepartmentUpdate } =
+    await import('../apps/api/department-returns')
+  let service = seed()
+  let rehearsal = seed()
+  const run = async (actor: string, op: string, fields: object) => {
+    const command = { type: 'departmentUpdate', op, ...fields }
+    service = await applyDepartmentUpdate(
+      structuredClone(service),
+      actor,
+      command,
+    )
+    rehearsal = apply(rehearsal, actor, command)
+    assert.deepEqual(service, rehearsal)
+  }
+  const period = '2026-07'
+  const request = {
+    title: 'Coverage',
+    department: 'Studio',
+    period,
+    due: '2026-07-21',
+    instructions: 'Supply the log.',
+  }
+  const response = { id: 'RET-1', results: '98%', evidence: 'Control log' }
+  await run('manager', 'request', request)
+  await assert.rejects(run('head', 'submit', response), Denied)
+  await run('studio-head', 'submit', response)
+  await assert.rejects(
+    run('head', 'review', { id: 'RET-1', accept: true, note: 'Matched' }),
+    Denied,
+  )
+  await run('reviewer', 'review', {
+    id: 'RET-1',
+    accept: false,
+    note: 'Provide signed copy',
+  })
+  await assert.rejects(
+    run('manager', 'report', { period }),
+    /Verify at least one/,
+  )
+  await run('studio-head', 'submit', {
+    ...response,
+    evidence: 'Signed control log',
+  })
+  await run('reviewer', 'review', {
+    id: 'RET-1',
+    accept: true,
+    note: 'Matched',
+  })
+  await run('manager', 'request', { ...request, department: 'HR' })
+  await run('manager', 'report', { period })
+})

@@ -90,13 +90,16 @@ export function reportingScope(state: State, actor: string): Reporting {
     reports: [],
   }
 }
-export function departmentUpdate(state: State, actor: string, raw: unknown) {
+export function parseUpdate(raw: unknown) {
   const parsed = schema.safeParse(raw)
   ensure(
     parsed.success,
     'Complete the required fields with valid dates and text.',
   )
-  const c = parsed.data
+  return parsed.data
+}
+export function departmentUpdate(state: State, actor: string, raw: unknown) {
+  const c = parseUpdate(raw)
   const data = (state.reporting ??= { requests: [], reports: [] })
   if (c.op === 'request') {
     check(actor === 'manager')

@@ -91,14 +91,14 @@ export class Store<S>{
      return {revision:v.revision,state:v.data}
    })
  }
- async change(expected:number|null, actor:string, action:string, transform:(state:S)=>S,presenter='presenter'){
+ async change(expected:number|null, actor:string, action:string, transform:(state:S)=>S | Promise<S>,presenter='presenter'){
    return this.tx(async q=>{
      const [head]=await q<Head>('SELECT revision,digest FROM meridian.head WHERE tenant=$1 FOR UPDATE',[this.tenant])
      if(!head)throw new Error('No tenant head.')
      if(expected!==null&&expected!==head.revision)throw new Conflict('A newer revision exists. Refresh and try again.')
      const [v]=await q<RecordVersion<S>>('SELECT * FROM meridian.version WHERE tenant=$1 AND revision=$2',[this.tenant,head.revision])
      check(v,head)
-     const state=transform(structuredClone(v.data))
+     const state=await transform(structuredClone(v.data))
      if(action!=='switch'&&canonical(v.data)===canonical(state))return {revision:head.revision,state:v.data}
      return this.append(q,head,state,{actor,action,presenter})
    })
