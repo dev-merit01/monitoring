@@ -71,6 +71,11 @@ export async function applyDepartmentUpdate(
   )
   if (output.denied) throw new Denied(output.denied)
   if (output.invalid) throw new Error(output.invalid)
+  if (command.op === 'templates' && Array.isArray(output.record?.templates)) {
+    data.templates = output.record.templates
+    dispatch(state)
+    return state
+  }
   if (!output.record?.id)
     throw new PythonUnavailable('Invalid departmental response.')
   if (command.op === 'report') data.reports.push(output.record)

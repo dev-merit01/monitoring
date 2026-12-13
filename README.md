@@ -10,6 +10,8 @@ Matters Arising tracks Board and committee resolutions from capture through inde
 
 Open **Returns & Verification** as the M&E Manager. Select a reporting month, request an update, choose the department and describe the results and evidence required. Switch to that department’s head to submit results with evidence details or a document reference. The M&E Manager or Officer can verify the submission or return it with findings for correction.
 
+In **Manage templates**, the M&E Manager can save request titles, evidence instructions and response deadlines for recurring updates. Choose a template when issuing a request and adjust any prefilled value. Each user can select a status filter for their queue. The browser remembers this preference for that user.
+
 Choose **Generate board report** to capture verified results for the selected month, then **Print / save PDF** to share the report. Each snapshot lists outstanding requests separately and retains the results available when it was generated.
 
 ## Local demonstration

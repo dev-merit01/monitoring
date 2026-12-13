@@ -107,3 +107,51 @@ test('Python service and offline edition agree across the complete reporting lif
   await run('manager', 'request', { ...request, department: 'HR' })
   await run('manager', 'report', { period })
 })
+
+test('Only the manager can change shared templates and existing requests keep issued terms', async () => {
+  const { applyDepartmentUpdate } =
+    await import('../apps/api/department-returns')
+  const template = {
+    name: 'Engineering',
+    title: 'Coverage',
+    instructions: 'Supply transmission logs',
+    days: 7,
+  }
+  const command = {
+    type: 'departmentUpdate',
+    op: 'templates',
+    templates: [template],
+  }
+  for (const update of [apply, applyDepartmentUpdate]) {
+    const state = await update(seed(), 'manager', command)
+    assert.deepEqual(project(state, 'manager').reporting!.templates, [template])
+    assert.equal(project(state, 'head').reporting!.templates, undefined)
+    await assert.rejects(
+      async () => update(seed(), 'reviewer', command),
+      Denied,
+    )
+    await assert.rejects(async () =>
+      update(seed(), 'manager', {
+        ...command,
+        templates: [template, template],
+      }),
+    )
+    const prior = await update(state, 'manager', {
+      type: 'departmentUpdate',
+      op: 'request',
+      department: 'Studio',
+      period: '2026-07',
+      due: '2026-07-15',
+      title: template.title,
+      instructions: template.instructions,
+    })
+    const changed = await update(prior, 'manager', {
+      ...command,
+      templates: [],
+    })
+    assert.equal(
+      changed.reporting!.requests[0].instructions,
+      template.instructions,
+    )
+  }
+})

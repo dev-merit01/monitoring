@@ -48,6 +48,9 @@ def execute(payload):
     date = payload["date"]
     op = command["op"]
     me = actor in ("manager", "reviewer")
+    if op == "templates":
+        authorize(actor == "manager")
+        return {"templates": command["templates"]}
     if op == "request":
         authorize(actor == "manager")
         require(command["due"] >= date, "Choose a deadline on or after the workspace date.")
