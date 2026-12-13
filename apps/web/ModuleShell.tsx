@@ -52,6 +52,7 @@ export function menuEntries(
   board: boolean,
   admin: boolean,
   meetings: boolean,
+  returns: boolean,
 ): PageEntry[] {
   return [
     ...(board
@@ -72,7 +73,8 @@ export function menuEntries(
           },
         ]
       : []),
-    ...(!board && !admin
+    ...(returns ? [{ id: 'returns', label: 'Returns & Verification', icon: FileCheck2 }] : []),
+    ...(!board && !admin && !returns
       ? [{ id: 'access', label: 'My access', icon: UsersRound }]
       : []),
     ...modules

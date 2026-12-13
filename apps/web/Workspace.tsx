@@ -10,6 +10,8 @@ import MyMatters from './MyMatters'
 import Meetings from './Meetings'
 import Configuration from './Configuration'
 import Board from './Board'
+import DepartmentReturns from './DepartmentReturns'
+import { canUseReturns } from '../../modules/returns/workflow'
 import { ApiError, type Body, type Endpoint, type Transport } from './transport'
 import './module-shell.css'
 export type Run = (command: unknown, message?: string) => Promise<boolean>
@@ -92,6 +94,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     canBoard(actor),
     canConfigure(actor),
     canReadMeetingPacks(actor),
+    canUseReturns(actor),
   )
   const active = pages.find((x) => x.id === page)?.id || pages[0].id
   const run: Run = (command, text = 'Changes saved.') =>
@@ -139,6 +142,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   )
 }
 function Content(x: Screen) {
+  if (x.page === 'returns') return <DepartmentReturns {...x} />
   if (x.page === 'board') return <Board {...x} />
   if (x.page === 'my-work') return <MyMatters {...x} />
   if (x.page === 'meetings') return <Meetings {...x} />
