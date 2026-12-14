@@ -76,3 +76,8 @@
     .briefing-counts dd { margin: 0; }
   }
 }
+
+#return-detail, #board-report-heading {
+  display: block;
+  scroll-margin-top: 4.5rem;
+}

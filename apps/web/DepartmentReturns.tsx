@@ -45,12 +45,21 @@ function deadlineLabel(due: string, today: string) {
   if (due === today) return 'Due today'
   return 'Due ' + due
 }
+function revealHeading(id: string) {
+  requestAnimationFrame(() => {
+    const heading = document.getElementById(id)
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView({ block: 'start' })
+  })
+}
 function Report({ report }: { report: BoardReport }) {
   return (
     <article className="return-report stack">
       <div>
         <p>ZBC · Fictional management presentation · {report.id}</p>
-        <h2>Departmental board report</h2>
+        <h2 id="board-report-heading" tabIndex={-1}>
+          Departmental board report
+        </h2>
         <p>
           Reporting month {report.period} · Prepared by{' '}
           {identity(report.by).name} on {report.date}
@@ -173,6 +182,12 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
         .map((a) => ({ ...a, request: r }))
     })
     .sort((a, b) => a.due.localeCompare(b.due))
+  function openRequest(request: Update, resetFilter = false) {
+    setPeriod(request.period)
+    if (resetFilter) filterBy('All statuses')
+    select(request.id)
+    revealHeading('return-detail')
+  }
   async function submit(event: FormEvent<HTMLFormElement>, op: string) {
     event.preventDefault()
     const form = event.currentTarget
@@ -190,6 +205,8 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
       if (op === 'request') {
         create(false)
         select('')
+        filterBy('All statuses')
+        revealHeading('return-detail')
         chooseTemplate('')
       }
     }
@@ -229,11 +246,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                 <li key={r.id}>
                   <button
                     className="clickable"
-                    onClick={() => {
-                      setPeriod(r.period)
-                      filterBy('All statuses')
-                      select(r.id)
-                    }}
+                    onClick={() => openRequest(r, true)}
                   >
                     {r.title}
                   </button>{' '}
@@ -254,11 +267,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
               <li key={i}>
                 <button
                   className="clickable"
-                  onClick={() => {
-                    setPeriod(request.period)
-                    filterBy('All statuses')
-                    select(request.id)
-                  }}
+                  onClick={() => openRequest(request, true)}
                 >
                   {request.title}
                 </button>{' '}
@@ -348,13 +357,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                       <li key={r.id}>
                         <button
                           className="clickable"
-                          onClick={() => {
-                            filterBy('All statuses')
-                            select(r.id)
-                            requestAnimationFrame(() =>
-                              document.getElementById('return-detail')?.focus(),
-                            )
-                          }}
+                          onClick={() => openRequest(r, true)}
                         >
                           {departmentLabel(r.department)} · {r.title}
                         </button>{' '}
@@ -485,7 +488,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                 className="return-item"
                 key={r.id}
                 aria-pressed={item?.id === r.id}
-                onClick={() => select(r.id)}
+                onClick={() => openRequest(r)}
               >
                 <strong>{r.title}</strong>
                 <span>
@@ -500,16 +503,18 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
           {item && (
             <Panel
               key={item.id}
-              title={item.title}
+              title={
+                <span id="return-detail" tabIndex={-1}>
+                  {item.title}
+                </span>
+              }
               subtitle={
                 item.id + ' · ' + item.department + ' · Due ' + item.due
               }
             >
               <div className="stack">
                 <div className="stack">
-                  <p id="return-detail" tabIndex={-1}>
-                    {item.instructions}
-                  </p>
+                  <p>{item.instructions}</p>
                   <p>
                     <strong>Accountable manager</strong>{' '}
                     {departmentHead(item.department).name}
@@ -781,8 +786,10 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                       { type: 'departmentUpdate', op: 'report', period },
                       'Board report generated.',
                     )
-                  )
+                  ) {
                     selectReport('')
+                    revealHeading('board-report-heading')
+                  }
                 }}
               >
                 Generate board report

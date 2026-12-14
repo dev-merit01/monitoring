@@ -166,6 +166,15 @@ try {
   await dialog.waitFor({state:'hidden'})
   await btn('Returns & Verification').click()
   await checkLayout('manager dashboard')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Studio spares delivery', exact: true }).first().click()
+  await page.waitForFunction(() => {
+    const target = document.getElementById('return-detail')
+    const top = target?.getBoundingClientRect().top ?? -1
+    return document.activeElement === target && top >= 56 && top < innerHeight
+  })
+  await page.setViewportSize({ width: 1440, height: 960 })
+
   await page.getByRole('heading', { name:'Overdue departmental responses (1)' }).waitFor()
   await page.getByRole('button', {name:'Procurement · Studio spares delivery',exact:true}).click()
   await page.getByText('Follow up with department', {exact:true}).click()
@@ -225,6 +234,7 @@ try {
   await page.getByLabel('Default instructions and evidence needed').fill('Attach the log reference.')
   await btn('Save template').click()
   await page.getByText('Request templates saved.', {exact:true}).waitFor()
+  await page.getByLabel('Filter requests by status').selectOption('Verified')
   await btn('Request an update').click()
   await checkLayout('request form')
   await page.getByLabel('Start from template').selectOption('Engineering return')
