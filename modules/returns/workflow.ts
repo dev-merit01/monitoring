@@ -28,6 +28,12 @@ export type RequestTemplate = z.infer<typeof templateSchema>
 const schema = z.discriminatedUnion('op', [
   z.strictObject({
     ...base,
+    op: z.literal('followUp'),
+    id: short,
+    note: narrative,
+  }),
+  z.strictObject({
+    ...base,
     op: z.literal('templates'),
     templates: z
       .array(templateSchema)
@@ -81,6 +87,7 @@ export interface Update {
   by: string
   date: string
   status: 'Requested' | 'Manager review' | 'Submitted' | 'Returned' | 'Verified'
+  followUps?: { by: string; date: string; note: string }[]
   attempts: Attempt[]
 }
 export interface BoardReport {
@@ -206,6 +213,12 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
     return
   }
   const item = data.requests.find((item) => item.id === c.id)
+  if (c.op === 'followUp') {
+    check(actor === 'manager' && item)
+    ensure(item.status !== 'Verified', 'This update has already been verified.')
+    ;(item.followUps ??= []).push({ by: actor, date: state.date, note: c.note })
+    return
+  }
   if (c.op === 'submit') {
     check(
       item &&
