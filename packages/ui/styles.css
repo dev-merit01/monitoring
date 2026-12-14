@@ -81,7 +81,7 @@ input:disabled,textarea:disabled,select:disabled{background-color:var(--canvas);
 .page-title{margin-bottom:1.375rem;gap:1rem}
 .stack>.page-title{margin-bottom:.25rem}
 .page-subtitle{color:var(--muted);font-size:.9375rem;margin-top:.375rem}
-.panel{min-width:0;padding:1.25rem;background:white;border:1px solid var(--line);border-radius:var(--radius)}
+.panel{overflow-wrap:anywhere;min-width:0;padding:1.25rem;background:white;border:1px solid var(--line);border-radius:var(--radius)}
 .panel-heading{margin-bottom:1rem}
 .panel-heading .muted{margin-top:.25rem}
 .empty{display:flex;align-items:center;flex-direction:column;gap:.5rem;padding:1.75rem 1rem;text-align:center}

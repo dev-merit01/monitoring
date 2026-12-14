@@ -7,7 +7,7 @@
 }
 .return-item {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.3rem 0.8rem;
   width: 100%;
   text-align: left;
@@ -23,7 +23,8 @@
   font-size: 0.85rem;
 }
 .return-item .badge {
-  grid-area: 1 / 2 / 3 / 3;
+  justify-self: start;
+  max-width: 100%;
   align-self: center;
 }
 .return-attempt,
@@ -61,5 +62,17 @@
   }
   .return-report section {
     margin-top: 1rem;
+  }
+}
+
+@media screen {
+  .returns-workspace { container-type: inline-size; }
+  @container (max-width: 48rem) {
+    .returns-workspace .cols2 { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container (max-width: 24rem) {
+    .briefing-counts { grid-template-columns: 1fr; }
+    .briefing-counts div { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    .briefing-counts dd { margin: 0; }
   }
 }

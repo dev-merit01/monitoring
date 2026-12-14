@@ -133,6 +133,15 @@ export default function ModuleShell({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
+  useEffect(() => {
+    if (!mobile) return
+    const compact = window.matchMedia('(max-width: 960px)')
+    const closeOnDesktop = () => {
+      if (!compact.matches) setMobile(false)
+    }
+    compact.addEventListener('change', closeOnDesktop)
+    return () => compact.removeEventListener('change', closeOnDesktop)
+  }, [mobile])
   const toggle = () => {
     const next = !collapsed
     collapse(next)

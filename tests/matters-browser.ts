@@ -49,7 +49,59 @@ try {
       id,
     )
   }
+  async function checkLayout(label: string) {
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [600, 960],
+      [768, 1024],
+      [844, 390],
+      [960, 640],
+      [1024, 768],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height })
+      const problems = await page.evaluate(async () => {
+        await document.fonts.ready
+        await new Promise(requestAnimationFrame)
+        const issues: string[] = []
+        if (document.documentElement.scrollWidth > innerWidth + 1)
+          issues.push('page overflow')
+        const header = document
+          .querySelector('.mod-header')
+          ?.getBoundingClientRect()
+        const brand = document
+          .querySelector('.mod-brand')
+          ?.getBoundingClientRect()
+        if (
+          header &&
+          brand &&
+          (brand.top < header.top || brand.bottom > header.bottom)
+        )
+          issues.push('brand clipped')
+        for (const title of document.querySelectorAll('.return-item strong')) {
+          if (title.getBoundingClientRect().width < 96)
+            issues.push('request title squeezed')
+        }
+        for (const control of document.querySelectorAll(
+          'form input,form textarea,form select',
+        )) {
+          const bounds = control.getBoundingClientRect()
+          if (
+            bounds.width &&
+            (bounds.left < -1 || bounds.right > innerWidth + 1)
+          )
+            issues.push('form control off screen')
+        }
+        return issues
+      })
+      assert.deepEqual(problems, [], label + ' at ' + width + ' × ' + height)
+    }
+    await page.setViewportSize({ width: 1440, height: 960 })
+  }
   async function checkView(label: string) {
+    await checkLayout(label)
     for (const width of [1440, 1024, 390]) {
       await page.setViewportSize({ width, height: 900 })
       await page.evaluate(async () => {
@@ -92,6 +144,8 @@ try {
   }
   await page.goto(target.href)
   if (!portable) {
+    await btn('Sign in').waitFor()
+    await checkLayout('sign in')
     await page
       .getByLabel('Password', { exact: true })
       .fill(process.env.DEMO_PASSWORD!)
@@ -101,6 +155,17 @@ try {
     await btn('Sign in').click()
   }
   await page.getByRole('heading', { name:'M&E Manager workspace' }).waitFor()
+  await page.setViewportSize({width:320,height:568})
+  await btn('Open navigation').click()
+  await dialog.getByRole('button',{name:'ZBC organisation',exact:true}).click()
+  await page.getByLabel('Find a team, role or person').fill('Engineer')
+  await checkLayout('organisation directory')
+  await page.setViewportSize({width:844,height:390})
+  await btn('Open navigation').click()
+  await page.setViewportSize({width:1440,height:960})
+  await dialog.waitFor({state:'hidden'})
+  await btn('Returns & Verification').click()
+  await checkLayout('manager dashboard')
   await page.getByRole('heading', { name:'Overdue departmental responses (1)' }).waitFor()
   await page.getByRole('button', {name:'Procurement · Studio spares delivery',exact:true}).click()
   await page.getByText('Follow up with department', {exact:true}).click()
@@ -154,12 +219,14 @@ try {
   await page.getByRole('heading', {name:'EBT OB · Outside Broadcast'}).waitFor()
   await btn('Returns & Verification').click()
   await btn('Manage templates').click()
+  await checkLayout('request templates')
   await page.getByLabel('Template name').fill('Engineering return')
   await page.getByLabel('Default request title').fill('Availability summary')
   await page.getByLabel('Default instructions and evidence needed').fill('Attach the log reference.')
   await btn('Save template').click()
   await page.getByText('Request templates saved.', {exact:true}).waitFor()
   await btn('Request an update').click()
+  await checkLayout('request form')
   await page.getByLabel('Start from template').selectOption('Engineering return')
   assert.equal(await page.getByLabel('Update requested').inputValue(), 'Availability summary')
   assert.equal(await page.getByLabel('Due date').inputValue(), '2026-07-15')
@@ -248,6 +315,7 @@ try {
   const search = page.getByRole('searchbox')
   await switchTo('secretary')
   await btn('Record resolution').click()
+  await checkLayout('resolution form')
   await dialog.getByLabel('Resolution title', { exact: true }).fill(title)
   await dialog
     .getByLabel('Originating body', { exact: true })
@@ -295,6 +363,7 @@ try {
   }
   await switchTo('hr')
   await btn('My work').click()
+  await checkLayout('my work')
   await btn(action).click()
   await dialog.getByRole('heading',{name:title}).waitFor()
   await page.keyboard.press('Escape')
@@ -350,6 +419,8 @@ try {
   await row.getByText('Closed', { exact: true }).waitFor()
   await switchTo('secretary')
   await btn('Meetings').click()
+  await page.getByText('Send meeting minutes',{exact:true}).click()
+  await checkLayout('meeting minutes form')
   await page.getByLabel('Meeting',{exact:true}).selectOption({label:'2026-07-07 · Broadcast oversight'})
   await btn('Capture snapshot').click()
   for(const format of ['PDF','Excel']){
