@@ -301,7 +301,7 @@ export default function ModuleShell({
           </Dialog.Portal>
         </Dialog.Root>
         <strong className="mod-brand">
-          <span aria-hidden="true">m</span>Meridian
+          <span aria-hidden="true"><ListChecks size={18} /></span>ZBC M&amp;E Hub
         </strong>
         <span className="mod-divider"></span>
         <small className="mod-breadcrumb">

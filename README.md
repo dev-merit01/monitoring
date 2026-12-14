@@ -1,4 +1,4 @@
-# Meridian · Monitoring & Evaluation
+# ZBC M&E Hub · Monitoring & Evaluation
 
 Matters Arising tracks Board and committee resolutions from capture through independent verification and a Chair’s closing decision. The release includes a register, board, decision queue, action assignments, carry-forward view, versioned configuration and meeting packs. Demo Broadcasting Corporation and all supplied records are fictional.
 

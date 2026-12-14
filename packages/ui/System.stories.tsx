@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Badge,Button,Drawer,Empty,Field,Login,PageTitle,Panel } from './index'
 
-const meta = { title: 'Meridian/Components', parameters:{layout:'fullscreen'} } satisfies Meta
+const meta = { title: 'ZBC M&E Hub/Components', parameters:{layout:'fullscreen'} } satisfies Meta
 export default meta
 
 type Story = StoryObj<typeof meta>

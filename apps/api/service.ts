@@ -10,7 +10,8 @@ import {PresenterAuth,type Session} from './auth.ts'
 import {openStore,tick} from './dispatch.ts'
 
 const actorSchema=z.string().min(1).max(48)
-const loginBody=z.strictObject({password:z.string().min(1).max(256),otp:z.string().regex(/^\d{6}$/)})
+const password=z.string().min(1).max(256)
+const loginBody=z.union([z.strictObject({password,otp:z.string().regex(/^\d{6}$/)}),z.strictObject({password,username:z.string().trim().min(1).max(64)})])
 const switchBody=z.strictObject({actor:actorSchema})
 const changeBody=z.strictObject({actor:actorSchema,revision:z.number().int().min(1),command:z.record(z.string(),z.unknown())})
 class UserInputError extends Error{}
@@ -30,17 +31,17 @@ class Commands{
  @HttpCode(200)
  async login(@Req() req:Request,@Res() res:Response){
    const body=loginBody.safeParse(req.body)
-   if(!body.success)return fault(res,400,'Enter the presenter password and six-digit code.')
-   const session=await this.auth.login(body.data.password,body.data.otp,res)
+   if(!body.success)return fault(res,400,'Enter your sign-in details.')
+   const session=await this.auth.login(body.data.password,'otp' in body.data ? body.data.otp : undefined,res,'username' in body.data ? body.data.username : undefined)
    if(session==='busy')return fault(res,429,'Wait a moment before signing in again.')
-   if(session==='invalid')return fault(res,401,'Check your password and enter a fresh code.')
+   if(session==='invalid')return fault(res,401,'Check your sign-in details and try again.')
    const previous=this.auth.get(req)
    if(previous)this.auth.forget(previous)
    res.json(view(await this.store.read(),session.actor))
  }
  private async withSession(req:Request,res:Response,handler:(s:Session)=>Promise<void>){
    const session=this.auth.get(req)
-   if(!session)return fault(res,401,'Sign in to continue.')
+   if(!session){res.status(401).json({error:'Sign in to continue.',testLogin:this.auth.testLoginEnabled});return}
    if(session.busy)return fault(res,409,'A change is in progress. Refresh to continue.')
    session.busy=true
    try{await handler(session)}
