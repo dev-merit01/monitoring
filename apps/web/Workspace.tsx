@@ -97,7 +97,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     canReadMeetingPacks(actor),
     canUseReturns(actor),
   )
-  const active = pages.find((x) => x.id === page)?.id || pages[0].id
+  const active = pages.find((x) => x.id === page)?.id || (actor === 'manager' ? 'returns' : pages[0].id)
   const run: Run = (command, text = 'Changes saved.') =>
     request('command', { command, revision, actor }, text)
   const screen: Screen = {

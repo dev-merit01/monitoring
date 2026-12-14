@@ -63,7 +63,11 @@ def execute(payload):
 
     item = payload["item"]
     authorize(item is not None)
-    if op == "submit":
+    if op == "followUp":
+        authorize(actor == "manager")
+        require(item["status"] != "Verified", "This update has already been verified.")
+        item.setdefault("followUps", []).append(dict(by=actor, date=date, note=command["note"]))
+    elif op == "submit":
         authorize(payload["headDepartment"] == item["department"])
         require(item["status"] in ("Requested", "Returned"),
                 "This request is no longer open for submission.")

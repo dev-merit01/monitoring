@@ -33,9 +33,18 @@ function Report({ report }: { report: BoardReport }) {
         </p>
       </div>
       <dl className="briefing-counts">
-        <div><dt>Requested updates</dt><dd>{report.rows.length + report.outstanding.length}</dd></div>
-        <div><dt>Verified</dt><dd>{report.rows.length}</dd></div>
-        <div><dt>Outstanding</dt><dd>{report.outstanding.length}</dd></div>
+        <div>
+          <dt>Requested updates</dt>
+          <dd>{report.rows.length + report.outstanding.length}</dd>
+        </div>
+        <div>
+          <dt>Verified</dt>
+          <dd>{report.rows.length}</dd>
+        </div>
+        <div>
+          <dt>Outstanding</dt>
+          <dd>{report.outstanding.length}</dd>
+        </div>
       </dl>
       {report.rows.map((row) => (
         <section key={row.id}>
@@ -141,7 +150,13 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
   return (
     <div className="stack returns-workspace">
       <PageTitle
-        title={executive ? "Executive briefing" : "Returns & Verification"}
+        title={
+          actor === 'manager'
+            ? 'M&E Manager workspace'
+            : executive
+              ? 'Executive briefing'
+              : 'Returns & Verification'
+        }
         subtitle={
           me
             ? 'Departmental updates and verified board reports'
@@ -189,6 +204,68 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
           </Button>
         )}
       </div>
+      {actor === 'manager' && !creating && !editing && (
+        <Panel
+          title="Work needing attention"
+          subtitle={
+            'Reporting month ' + period + ' · Workspace date ' + state.date
+          }
+        >
+          <div className="cols2">
+            {[
+              {
+                label: 'Overdue departmental responses',
+                items: scoped.filter(
+                  (r) =>
+                    ['Requested', 'Returned'].includes(r.status) &&
+                    r.due < state.date,
+                ),
+              },
+              {
+                label: 'Evidence awaiting M&E verification',
+                items: scoped.filter((r) => r.status === 'Submitted'),
+              },
+              {
+                label: 'Returned for correction',
+                items: scoped.filter((r) => r.status === 'Returned'),
+              },
+              {
+                label: 'Awaiting unit manager review',
+                items: scoped.filter((r) => r.status === 'Manager review'),
+              },
+            ].map((group) => (
+              <section key={group.label}>
+                <h3>
+                  {group.label} ({group.items.length})
+                </h3>
+                {group.items.length ? (
+                  <ul>
+                    {group.items.map((r) => (
+                      <li key={r.id}>
+                        <button
+                          className="clickable"
+                          onClick={() => {
+                            filterBy('All statuses')
+                            select(r.id)
+                            requestAnimationFrame(() =>
+                              document.getElementById('return-detail')?.focus(),
+                            )
+                          }}
+                        >
+                          {departmentLabel(r.department)} · {r.title}
+                        </button>{' '}
+                        · Due {r.due}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted small">None this month</p>
+                )}
+              </section>
+            ))}
+          </div>
+        </Panel>
+      )}
       {editing && (
         <RequestTemplates
           key={JSON.stringify(templates)}
@@ -326,7 +403,32 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
             >
               <div className="stack">
                 <div className="stack">
-                  <p>{item.instructions}</p>
+                  <p id="return-detail" tabIndex={-1}>
+                    {item.instructions}
+                  </p>
+                  {item.followUps?.map((note, i) => (
+                    <p key={i}>
+                      <strong>M&E follow-up · {note.date}</strong>
+                      <br />
+                      {note.note}
+                    </p>
+                  ))}
+                  {actor === 'manager' && item.status !== 'Verified' && (
+                    <details>
+                      <summary>Follow up with department</summary>
+                      <form
+                        className="stack"
+                        onSubmit={(e) => submit(e, 'followUp')}
+                      >
+                        <Field label="Follow-up message">
+                          <textarea name="note" required maxLength={4000} />
+                        </Field>
+                        <Button type="submit" disabled={busy}>
+                          Save follow-up
+                        </Button>
+                      </form>
+                    </details>
+                  )}
                   <p className="muted small">
                     {
                       {
