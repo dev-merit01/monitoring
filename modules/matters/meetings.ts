@@ -102,7 +102,7 @@ export function captureMeetingPack(s: State, actor: string, raw: unknown) {
   const glossary = activePack(s)
   const headers = [
     glossary.columnLabels.reference,
-    glossary.columnLabels.title,
+    'Matter at hand',
     'Minute',
     'Resolution text',
     'Board expectation',
@@ -131,7 +131,7 @@ export function captureMeetingPack(s: State, actor: string, raw: unknown) {
       const latestDecision = m.history.at(-1)
       return [
         m.id,
-        m.title,
+        m.matter ?? ('Earlier record title · ' + m.title),
         m.minute,
         m.resolution,
         m.expectation,

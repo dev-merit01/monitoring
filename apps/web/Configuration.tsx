@@ -3,7 +3,7 @@ import {useState} from 'react'
 import {ArrowDown,ArrowUp,Trash2} from 'lucide-react'
 import {Badge,Button,Field,PageTitle,Panel} from '../../packages/ui'
 import {
- activePack,actionKeys,canConfigure,columnKeys,configChanges,configFor,packSchema,starterPack,workflowKeys,
+ registerColumns,registerLabel,isCoreColumn,activePack,actionKeys,canConfigure,columnKeys,configChanges,configFor,packSchema,starterPack,workflowKeys,
  type MatterPack
 } from '../../modules/matters/config'
 import type {Screen} from './Workspace'
@@ -40,10 +40,10 @@ function Editor({state,run,busy}:Screen){
   edit(structuredClone(active));report('');setPreset('')
  }
  function moveColumn(key:MatterPack['columns'][number],offset:number){
-  const columns=[...form.columns],i=columns.indexOf(key)
+  const columns=form.columns.filter(k=>!isCoreColumn(k)),i=columns.indexOf(key)
   if(i<0||i+offset<0||i+offset>=columns.length)return
   ;[columns[i],columns[i+offset]]=[columns[i+offset],columns[i]]
-  update('columns',columns)
+  update('columns',[...form.columns.filter(isCoreColumn),...columns])
  }
  const helper=<p className="muted small">Published column labels apply across the register. Existing records keep the custom fields and reference assigned at creation.</p>
  return <div className="stack configuration-studio">
@@ -62,11 +62,12 @@ function Editor({state,run,busy}:Screen){
      {Object.entries(form[group]).map(([code,value])=><Field key={code} label={code}><input value={value} maxLength={60} onChange={e=>update(group,{...form[group],[code]:e.target.value})}/></Field>)}</div></details>)}
     </>}
     {tab==='Register columns'&&<>{helper}<div className="stack">{[...form.columns,...columnKeys.filter(k=>!form.columns.includes(k))].map(k=>{
-     const idx=form.columns.indexOf(k)
-     return <div className="cols2" key={k}><Field label={'Column label · '+k}><input value={form.columnLabels[k]} maxLength={60} onChange={e=>update('columnLabels',{...form.columnLabels,[k]:e.target.value})}/></Field>
-      <div className="row"><label><input type="checkbox" checked={idx>=0} disabled={k==='title'||k==='reference'} onChange={e=>update('columns',e.target.checked?[...form.columns,k]:form.columns.filter(v=>v!==k))}/> Visible</label>
+     const extras=form.columns.filter(key=>!isCoreColumn(key))
+     const idx=extras.indexOf(k)
+     return <div className="cols2" key={k}><Field label={'Column label · '+k}><input value={registerLabel(form,k)} maxLength={60} onChange={e=>update('columnLabels',{...form.columnLabels,[k]:e.target.value})}/></Field>
+      <div className="row"><label><input type="checkbox" checked={isCoreColumn(k)||idx>=0} disabled={isCoreColumn(k)||k==='reference'} onChange={e=>update('columns',e.target.checked?[...form.columns,k]:form.columns.filter(v=>v!==k))}/> Visible</label>
       <Button aria-label={'Move '+k+' up'} disabled={idx<=0} onClick={()=>moveColumn(k,-1)}><ArrowUp size={16}/></Button>
-      <Button aria-label={'Move '+k+' down'} disabled={idx<0||idx===form.columns.length-1} onClick={()=>moveColumn(k,1)}><ArrowDown size={16}/></Button></div>
+      <Button aria-label={'Move '+k+' down'} disabled={idx<0||idx===extras.length-1} onClick={()=>moveColumn(k,1)}><ArrowDown size={16}/></Button></div>
      </div>
     })}</div></>}
     {tab==='Custom fields'&&<>
@@ -85,7 +86,7 @@ function Editor({state,run,busy}:Screen){
       update('customFields',[...form.customFields,{id:'field_'+n,label:'New field '+n,kind:'text',required:false,options:[]}])
      }}>Add field</Button></div>
     </>}
-    {tab==='Preview'&&<div className="stack"><h3>{form.name||'Module name'}</h3><div className="row">{form.columns.map(k=><Badge key={k}>{form.columnLabels[k]}</Badge>)}</div>
+    {tab==='Preview'&&<div className="stack"><h3>{form.name||'Module name'}</h3><div className="row">{registerColumns(form).map(k=><Badge key={k}>{registerLabel(form,k)}</Badge>)}</div>
      <p>{workflowKeys.map(k=>form.statusLabels[k]).join(' → ')}</p><p className="small muted">Action stages · {actionKeys.map(k=>form.actionLabels[k]).join(' → ')}</p>
      <div>{form.customFields.map(f=><p key={f.id}>{f.label} · {f.kind}{f.required?' · Required':''}</p>)}</div>{helper}</div>}
     {error&&<p role="alert" className="error">{error}</p>}

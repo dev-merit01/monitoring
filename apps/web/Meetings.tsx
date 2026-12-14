@@ -151,6 +151,7 @@ export default function Meetings({ state, actor, busy, run }: Screen) {
                 <thead>
                   <tr>
                     <th>Reference</th>
+                    <th>Matter at hand</th>
                     <th>Resolution</th>
                     <th>Minute</th>
                     <th>Verified actions</th>
@@ -160,7 +161,8 @@ export default function Meetings({ state, actor, busy, run }: Screen) {
                   {active.items.map((m) => (
                     <tr key={m.id}>
                       <td>{m.id}</td>
-                      <td>{m.title}</td>
+                      <td>{m.matter ?? ('Earlier record title · ' + m.title)}</td>
+                      <td>{m.resolution}</td>
                       <td>{m.minute}</td>
                       <td>
                         {m.actions.filter((a) => a.status === 'Closed').length}{' '}

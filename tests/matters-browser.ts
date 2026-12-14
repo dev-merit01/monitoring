@@ -324,9 +324,9 @@ try {
   const action = 'Verify sample access records ' + mark
   const search = page.getByRole('searchbox')
   await switchTo('secretary')
-  await btn('Record resolution').click()
+  await btn('Record matter').click()
   await checkLayout('resolution form')
-  await dialog.getByLabel('Resolution title', { exact: true }).fill(title)
+  await dialog.getByLabel('Matter at hand', { exact: true }).fill(title)
   await dialog
     .getByLabel('Originating body', { exact: true })
     .selectOption('Board')
@@ -341,7 +341,7 @@ try {
     .getByLabel('Visible to', { exact: true })
     .selectOption('Board only')
   await dialog
-    .getByLabel('Exact resolution', { exact: true })
+    .getByLabel('Resolution', { exact: true })
     .fill('Inspect the sample archive log and confirm access against the roll.')
   await dialog
     .getByLabel('Expected outcome', { exact: true })
@@ -356,7 +356,7 @@ try {
   await dialog
     .getByLabel('Means of verification', { exact: true })
     .fill('Dated reviewer initials against the fictional sample.')
-  await btn('Save resolution').click()
+  await btn('Save matter').click()
   await dialog.waitFor({ state: 'hidden' })
   async function openRecord() {
     await search.fill(title)
@@ -461,7 +461,7 @@ try {
   await page
     .getByRole('heading', { level: 1, name: 'Review findings' })
     .waitFor()
-  await btn('Record observation').click()
+  await btn('Record finding').click()
   await dialog.getByLabel('Review area', { exact: true }).waitFor()
   await dialog.getByLabel('Sample size', { exact: true }).waitFor()
   await page.keyboard.press('Escape')

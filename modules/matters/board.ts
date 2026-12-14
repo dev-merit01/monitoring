@@ -50,6 +50,7 @@ export type BoardAction = {
   history: History[]
 }
 export type Matter = {
+  matter?: string
   minutesVersion?: number
   configVersion?: number
   customValues?: Record<string, string | number>
@@ -167,7 +168,8 @@ const schema = z.discriminatedUnion('op', [
     ...base,
     op: z.literal('create'),
     minutesVersion: z.int().positive().optional(),
-    title: short,
+    matter: detail.optional(),
+    title: short.optional(),
     origin: z.enum(origins),
     date: day,
     meeting: short,
@@ -221,6 +223,8 @@ export function boardCommand(s: State, actor: string, raw: unknown) {
   })
   if (c.op === 'create') {
     check(actor === 'secretary')
+    const title = c.matter ?? c.title
+    ensure(title, 'Enter the matter at hand.')
     if (c.minutesVersion !== undefined)
       ensure(
         s.minutes?.some(
@@ -261,6 +265,7 @@ export function boardCommand(s: State, actor: string, raw: unknown) {
     })
     s.matters.unshift({
       ...record,
+      title,
       id,
       customValues: values,
       configVersion: configFor(s).active,

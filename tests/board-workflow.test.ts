@@ -192,3 +192,29 @@ test('Proof submitters cannot verify or close through another role, and Board-on
   for (const actor of ['admin', 'member', 'external', 'hr'])
     assert.ok(!JSON.stringify(project(s, actor)).includes('Restricted record'))
 })
+
+test('Secretariat records the issue and decision separately with independently scoped action deadlines', () => {
+  const command = {
+    type: 'board', op: 'create', matter: 'Standby transmitter failed its test.',
+    resolution: 'Repair the unit and independently check readiness.',
+    origin: 'Board', meeting: 'Engineering review', minute: 'Item 10',
+    date: '2026-07-07', audience: 'Board only', expectation: 'Signed test log',
+    risk: 'High', priority: 'Urgent', actions: [
+      {title:'Repair transmitter',owner:'ebt-tv-owner',due:'2026-07-10',means:'Repair log'},
+      {title:'Test monitoring alarm',owner:'it-owner',due:'2026-07-12',means:'Alarm test log'},
+    ],
+  }
+  const prior = seed()
+  assert.throws(() => apply(prior, 'manager', command), Denied)
+  assert.throws(() => apply(prior, 'secretary', {...command,matter:' '}))
+  const saved = apply(prior, 'secretary', command)
+  const matter = saved.matters[0]
+  assert.equal(matter.matter, command.matter)
+  assert.equal(matter.resolution, command.resolution)
+  for (const [index,actor] of ['ebt-tv-owner','it-owner'].entries()) {
+    const visible = project(saved,actor).matters.find(m=>m.id===matter.id)!
+    assert.deepEqual(visible.actions.map(a=>[a.title,a.owner,a.due]),[
+      [command.actions[index].title,actor,command.actions[index].due],
+    ])
+  }
+})

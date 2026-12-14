@@ -19,6 +19,17 @@ export const packSchema=z.strictObject({
 }).refine(p=>unique(p.customFields.map(f=>f.id))&&unique([...Object.values(p.columnLabels),...p.customFields.map(f=>f.label)]),'Field IDs and names must be distinct.')
 .refine(p=>[p.statusLabels,p.actionLabels,p.riskLabels,p.priorityLabels].every(group=>unique(Object.values(group))),'Each stage or scale needs distinct labels.')
 export type MatterPack=z.infer<typeof packSchema>
+export const coreRegisterColumns = ['title','resolution','owner','due','status'] as const
+export type RegisterColumn = MatterPack['columns'][number] | 'resolution'
+export function isCoreColumn(key:RegisterColumn) {return coreRegisterColumns.some(column=>column===key)}
+export function registerColumns(pack:MatterPack):RegisterColumn[] {
+ return [...coreRegisterColumns,...pack.columns.filter(key=>!isCoreColumn(key))]
+}
+export function registerLabel(pack:MatterPack, key:RegisterColumn) {
+ if (key==='resolution') return 'Resolution'
+ if (key==='title' && pack.columnLabels.title==='Resolution') return 'Matter at hand'
+ return pack.columnLabels[key]
+}
 export type PackVersion={version:number;author:string;reason:string;at:string;pack:MatterPack;restoredFrom?:number}
 export type Configuration={active:number;versions:PackVersion[];draft:{base:number;pack:MatterPack;author:string}|null}
 type Configured={configuration?:Configuration}

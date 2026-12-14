@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import {
   activePack,
+  registerColumns,
+  registerLabel,
   recordPack,
   type MatterPack,
 } from "../../modules/matters/config";
@@ -49,7 +51,7 @@ const tabs = [
   { id: "Carry forward", icon: RotateCw },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
-type Column = MatterPack["columns"][number];
+type Column = MatterPack["columns"][number] | "resolution";
 type Filter = "My items" | "Overdue" | "High risk" | "Awaiting verification";
 const shortDate = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
@@ -70,6 +72,8 @@ function earliestDue(m: Matter) {
 }
 function columnValue(m: Matter, col: Column, pack: MatterPack) {
   switch (col) {
+    case "resolution":
+      return m.resolution;
     case "reference":
       return m.id;
     case "title":
@@ -124,6 +128,7 @@ function matches(m: Matter, filter: Filter, actor: string, date: string) {
 export default function Board(x: Screen) {
   const { matters, date } = x.state,
     pack = activePack(x.state);
+  const columns = registerColumns(pack);
   const [query, search] = useState(""),
     [tab, setTab] = useState<Tab>("Register"),
     [filters, setFilters] = useState<Filter[]>([]);
@@ -221,23 +226,39 @@ export default function Board(x: Screen) {
       Could not save. Check the record details and retry.
     </div>
   );
-  function cell(m: Matter, c: Column) {
+  function cell(m: Matter, c: Column, action: BoardAction) {
     if (c === "title")
       return (
-        <button className="matter-link" onClick={() => open(m.id)}>
-          {m.title}
-        </button>
+        <>
+          {!m.matter && (
+            <small className="legacy-title">Earlier record title</small>
+          )}
+          <button className="matter-link" onClick={() => open(m.id)}>
+            {m.title}
+          </button>
+        </>
       );
-    if (c === "status") return <Status m={m} pack={pack} />;
-    if (c === "due") {
-      const day = earliestDue(m);
+    if (c === "owner")
       return (
-        <span className={day && day < date ? "late-due" : ""}>
-          {dateLabel(day)}
-          {day && day < date ? " · overdue" : ""}
+        <>
+          <strong>{ownerName(action.owner)}</strong>
+          <div>{action.title}</div>
+        </>
+      );
+    if (c === "status")
+      return (
+        <>
+          <Status m={m} pack={pack} />
+          <div>Action · {pack.actionLabels[action.status]}</div>
+        </>
+      );
+    if (c === "due")
+      return (
+        <span className={overdue(action, date) ? "late-due" : ""}>
+          {dateLabel(action.due)}
+          {overdue(action, date) && " · overdue"}
         </span>
       );
-    }
     return columnValue(m, c, pack);
   }
   return (
@@ -249,7 +270,7 @@ export default function Board(x: Screen) {
           x.actor === "secretary" && (
             <Button variant="primary" onClick={() => open("new")}>
               <Plus size={16} />
-              {"Record " + pack.columnLabels.title.toLowerCase()}
+              {"Record " + pack.singular.toLowerCase()}
             </Button>
           )
         }
@@ -384,7 +405,7 @@ export default function Board(x: Screen) {
           <table>
             <thead>
               <tr>
-                {pack.columns.map((c) => (
+                {columns.map((c) => (
                   <th
                     key={c}
                     scope="col"
@@ -404,7 +425,7 @@ export default function Board(x: Screen) {
                         })
                       }
                     >
-                      {pack.columnLabels[c]}
+                      {registerLabel(pack,c)}
                       {sort.column === c &&
                         (sort.asc ? (
                           <ArrowUp size={12} aria-hidden />
@@ -417,15 +438,26 @@ export default function Board(x: Screen) {
               </tr>
             </thead>
             <tbody>
-              {visible.map((m) => (
-                <tr key={m.id} onClick={() => open(m.id)}>
-                  {pack.columns.map((c) => (
-                    <td key={c} className={"matter-col-" + c}>
-                      {cell(m, c)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+              {visible.flatMap((m) =>
+                m.actions.map((action, index) => (
+                  <tr key={action.id} onClick={() => open(m.id)}>
+                    {columns.map((c) => {
+                      const perAction =
+                        c === "owner" || c === "due" || c === "status";
+                      if (!perAction && index > 0) return null;
+                      return (
+                        <td
+                          key={c}
+                          rowSpan={perAction ? 1 : m.actions.length}
+                          className={"matter-col-" + c}
+                        >
+                          {cell(m, c, action)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                )),
+              )}
             </tbody>
           </table>
         </div>
@@ -436,7 +468,7 @@ export default function Board(x: Screen) {
       </footer>
       {choice === "new" && (
         <Drawer
-          title={"Record " + pack.columnLabels.title.toLowerCase()}
+          title={"Record " + pack.singular.toLowerCase()}
           onClose={() => open("")}
         >
           <NewMatter save={save} x={x} />
@@ -449,6 +481,7 @@ export default function Board(x: Screen) {
             <div className="matter-ref">
               {current.id} <Status m={current} pack={historical} />
             </div>
+            <h3>Resolution</h3>
             <p>{current.resolution}</p>
             <dl>
               <dt>From</dt>
@@ -803,7 +836,7 @@ function NewMatter({ x, save }: FormProps) {
             op: "create",
             ...(source && { minutesVersion: source.version }),
             ...values([
-              "title",
+              "matter",
               "origin",
               "meeting",
               "minute",
@@ -872,7 +905,12 @@ function NewMatter({ x, save }: FormProps) {
           </select>
         </Field>
       )}
-      {field("title", pack.columnLabels.title + " title")}
+      <Field
+        label="Matter at hand"
+        hint="Describe the issue raised at the meeting."
+      >
+        <textarea name="matter" required minLength={2} maxLength={600} />
+      </Field>
       {choice("origin", "Originating body", origins)}
       {field("meeting", "Meeting")}
       {field("minute", "Minute or agenda reference")}
@@ -880,7 +918,10 @@ function NewMatter({ x, save }: FormProps) {
         <input type="date" name="date" max={x.state.date} required />
       </Field>
       {choice("audience", "Visible to", audiences)}
-      <Field label={"Exact " + pack.columnLabels.title.toLowerCase()}>
+      <Field
+        label="Resolution"
+        hint="Enter the decision agreed by the Board or committee."
+      >
         <textarea name="resolution" required minLength={2} maxLength={600} />
       </Field>
       <Field label="Expected outcome">
@@ -966,7 +1007,7 @@ function NewMatter({ x, save }: FormProps) {
         Continue capturing this meeting
       </label>
       <Button type="submit" variant="primary" disabled={x.busy}>
-        {"Save " + pack.columnLabels.title.toLowerCase()}
+        {"Save " + pack.singular.toLowerCase()}
       </Button>
     </form>
   );

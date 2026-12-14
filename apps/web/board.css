@@ -285,3 +285,8 @@
   gap: 0.5rem;
   font-size: 0.875rem;
 }
+
+.matter-col-resolution { min-width: 14rem; max-width: 28rem; overflow-wrap: anywhere; }
+.matter-col-title { overflow-wrap: anywhere; }
+.matter-col-owner { min-width: 11rem; }
+.legacy-title { display: block; color: var(--muted); }
