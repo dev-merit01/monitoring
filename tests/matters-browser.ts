@@ -324,7 +324,17 @@ try {
   const action = 'Verify sample access records ' + mark
   const search = page.getByRole('searchbox')
   await switchTo('secretary')
-  await btn('Record matter').click()
+  await btn('Upload meeting minutes').click()
+  await dialog.getByLabel('Meeting name', {exact:true}).fill('Broadcast oversight')
+  await dialog.getByLabel('Date of meeting', {exact:true}).fill('2026-07-07')
+  await dialog.getByLabel('Upload minutes as a text file').setInputFiles({
+    name:'oversight.txt', mimeType:'text/plain', buffer:Buffer.from('Confirm access to the archive.')
+  })
+  await btn('Send minutes and record a matter').click()
+  await dialog.getByLabel('Matter at hand', {exact:true}).waitFor()
+  assert.equal(await dialog.getByLabel('Meeting', {exact:true}).inputValue(), 'Broadcast oversight')
+  assert.equal(await dialog.getByLabel('Meeting date', {exact:true}).inputValue(), '2026-07-07')
+  assert.notEqual(await dialog.getByLabel('Source meeting minutes').inputValue(),'')
   await checkLayout('resolution form')
   await dialog.getByLabel('Matter at hand', { exact: true }).fill(title)
   await dialog

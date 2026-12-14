@@ -22,6 +22,7 @@ import {
   type MatterPack,
 } from "../../modules/matters/config";
 import "./board.css";
+import MinutesInbox from "./MinutesInbox";
 import {
   Badge,
   Button,
@@ -139,6 +140,7 @@ export default function Board(x: Screen) {
   const [choice, choose] = useState(""),
     [actionId, setAction] = useState(""),
     [failed, setFailed] = useState(false);
+  const [initialSource, setInitialSource] = useState("");
   const [comfortable, spaceRows] = useState(false);
   useEffect(() => {
     function followLink() {
@@ -156,17 +158,17 @@ export default function Board(x: Screen) {
     return () => window.removeEventListener("hashchange", followLink);
   }, [matters]);
   function open(id: string) {
-    if (id !== "new") {
-      const url = new URL(window.location.href);
-      if (id) url.hash = "matter=" + encodeURIComponent(id);
-      else if (new URLSearchParams(url.hash.slice(1)).has("matter"))
-        url.hash = "";
-      try {
-        window.history.replaceState(window.history.state, "", url);
-      } catch {
-        /* File URLs can restrict same-document history. */
-      }
+    const url = new URL(window.location.href);
+    if (id && id !== "new" && id !== "upload")
+      url.hash = "matter=" + encodeURIComponent(id);
+    else if (new URLSearchParams(url.hash.slice(1)).has("matter"))
+      url.hash = "";
+    try {
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* File URLs can restrict same-document history. */
     }
+    setInitialSource("");
     choose(id);
     setAction("");
     setFailed(false);
@@ -268,10 +270,15 @@ export default function Board(x: Screen) {
         subtitle="Board and committee resolutions"
         actions={
           x.actor === "secretary" && (
-            <Button variant="primary" onClick={() => open("new")}>
-              <Plus size={16} />
-              {"Record " + pack.singular.toLowerCase()}
-            </Button>
+            <>
+              <Button onClick={() => open("upload")}>
+                Upload meeting minutes
+              </Button>
+              <Button variant="primary" onClick={() => open("new")}>
+                <Plus size={16} />
+                {"Record " + pack.singular.toLowerCase()}
+              </Button>
+            </>
           )
         }
       />
@@ -425,7 +432,7 @@ export default function Board(x: Screen) {
                         })
                       }
                     >
-                      {registerLabel(pack,c)}
+                      {registerLabel(pack, c)}
                       {sort.column === c &&
                         (sort.asc ? (
                           <ArrowUp size={12} aria-hidden />
@@ -466,12 +473,23 @@ export default function Board(x: Screen) {
         {visible.length} of {matters.length} {pack.plural.toLowerCase()} ·{" "}
         {dateLabel(date)}
       </footer>
+      {choice === "upload" && x.actor === "secretary" && (
+        <Drawer title="Upload meeting minutes" onClose={() => open("")}>
+          <MinutesInbox
+            {...x}
+            onRecord={(index) => {
+              open("new");
+              setInitialSource(String(index));
+            }}
+          />
+        </Drawer>
+      )}
       {choice === "new" && (
         <Drawer
           title={"Record " + pack.singular.toLowerCase()}
           onClose={() => open("")}
         >
-          <NewMatter save={save} x={x} />
+          <NewMatter save={save} x={x} initialSource={initialSource} />
           {error}
         </Drawer>
       )}
@@ -782,9 +800,13 @@ function Reopen({
     </details>
   );
 }
-function NewMatter({ x, save }: FormProps) {
+function NewMatter({
+  x,
+  save,
+  initialSource,
+}: FormProps & { initialSource: string }) {
   const [count, set] = useState(1);
-  const [sourceIndex, setSourceIndex] = useState("");
+  const [sourceIndex, setSourceIndex] = useState(initialSource);
   const minutes = x.state.minutes ?? [];
   const source = sourceIndex === "" ? undefined : minutes[Number(sourceIndex)];
   const [captureNext, setCaptureNext] = useState(false);
@@ -793,6 +815,7 @@ function NewMatter({ x, save }: FormProps) {
     <Field label={label}>
       <input
         name={name}
+        defaultValue={name === "meeting" ? source?.meeting : undefined}
         required={!optional}
         minLength={optional ? undefined : 2}
         maxLength={optional ? 160 : 120}
@@ -806,7 +829,11 @@ function NewMatter({ x, save }: FormProps) {
     labels?: Record<string, string>,
   ) => (
     <Field label={label}>
-      <select name={name} required>
+      <select
+        name={name}
+        defaultValue={name === "audience" ? source?.audience : undefined}
+        required
+      >
         <option value="">Choose…</option>
         {values.map((value) => (
           <option key={value} value={value}>
@@ -862,7 +889,6 @@ function NewMatter({ x, save }: FormProps) {
         );
         if (saved && captureNext) {
           form.reset();
-          setSourceIndex("");
           set(1);
           for (const key of ["origin", "meeting", "date", "audience"]) {
             const field = form.elements.namedItem(key);
@@ -872,8 +898,8 @@ function NewMatter({ x, save }: FormProps) {
             )
               field.value = String(data.get(key) ?? "");
           }
-          const field = form.elements.namedItem("title");
-          if (field instanceof HTMLInputElement) field.focus();
+          const field = form.elements.namedItem("matter");
+          if (field instanceof HTMLTextAreaElement) field.focus();
         }
       }}
     >
@@ -905,6 +931,19 @@ function NewMatter({ x, save }: FormProps) {
           </select>
         </Field>
       )}
+      {source && (
+        <details>
+          <summary>Read source minutes</summary>
+          {source.text && (
+            <p style={{ whiteSpace: "pre-wrap" }}>{source.text}</p>
+          )}
+          {source.document && (
+            <a href={source.document} target="_blank" rel="noopener noreferrer">
+              Open original minutes
+            </a>
+          )}
+        </details>
+      )}
       <Field
         label="Matter at hand"
         hint="Describe the issue raised at the meeting."
@@ -915,7 +954,13 @@ function NewMatter({ x, save }: FormProps) {
       {field("meeting", "Meeting")}
       {field("minute", "Minute or agenda reference")}
       <Field label="Meeting date">
-        <input type="date" name="date" max={x.state.date} required />
+        <input
+          type="date"
+          name="date"
+          defaultValue={source?.date}
+          max={x.state.date}
+          required
+        />
       </Field>
       {choice("audience", "Visible to", audiences)}
       <Field

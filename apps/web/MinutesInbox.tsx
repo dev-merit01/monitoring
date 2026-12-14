@@ -8,9 +8,13 @@ export default function MinutesInbox({
   actor,
   run,
   busy,
-}: Pick<Screen, 'state' | 'actor' | 'run' | 'busy'>) {
+  onRecord,
+}: Pick<Screen, 'state' | 'actor' | 'run' | 'busy'> & {
+  onRecord?: (index: number) => void
+}) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
+  const [sendError, setSendError] = useState('')
   const [reading, setReading] = useState(false)
   const records = (state.minutes ?? []).slice().reverse()
   return (
@@ -19,12 +23,15 @@ export default function MinutesInbox({
       subtitle="Official minutes sent by the Board Secretariat to M&E."
     >
       {actor === 'secretary' && (
-        <details>
-          <summary>Send meeting minutes</summary>
+        <details open={onRecord ? true : undefined}>
+          <summary>
+            {onRecord ? 'Add meeting minutes' : 'Send meeting minutes'}
+          </summary>
           <form
             className="stack"
             onSubmit={async (e) => {
               e.preventDefault()
+              setSendError('')
               const form = e.currentTarget
               if (
                 await run(
@@ -39,6 +46,11 @@ export default function MinutesInbox({
                 form.reset()
                 setText('')
                 setError('')
+                onRecord?.(state.minutes?.length ?? 0)
+              } else if (onRecord) {
+                setSendError(
+                  'Minutes could not be sent. Check the meeting date, text or document link. Previously sent minutes are listed below.',
+                )
               }
             }}
           >
@@ -93,20 +105,24 @@ export default function MinutesInbox({
               <textarea
                 value={text}
                 maxLength={20000}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => {
+                  setText(e.target.value)
+                  setError('')
+                }}
               />
             </Field>
             <Field label="Shared PDF or Word document link">
               <input
                 name="document"
+                onChange={() => setError('')}
                 type="url"
                 placeholder="https://"
                 maxLength={1500}
               />
             </Field>
-            {error && <p role="alert">{error}</p>}
-            <Button type="submit" disabled={busy || reading}>
-              Send to M&E
+            {(error || sendError) && <p role="alert">{error || sendError}</p>}
+            <Button type="submit" disabled={busy || reading || !!error}>
+              {onRecord ? 'Send minutes and record a matter' : 'Send to M&E'}
             </Button>
           </form>
         </details>
@@ -120,6 +136,11 @@ export default function MinutesInbox({
           <p>
             {m.audience} · Sent by Board Secretariat on {m.sent}
           </p>
+          {onRecord && (
+            <Button onClick={() => onRecord(records.length - 1 - i)}>
+              Record a matter from these minutes
+            </Button>
+          )}
           {m.text && <p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p>}
           {m.document && (
             <a href={m.document} target="_blank" rel="noopener noreferrer">
