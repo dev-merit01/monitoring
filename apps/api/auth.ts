@@ -31,7 +31,7 @@ export class PresenterAuth {
   const auth=new PresenterAuth(await derive(pass,salt),salt,new TOTP({secret}),url.origin,now)
   if(env.DEMO_TEST_USERNAME || env.DEMO_TEST_PASSWORD){
     const username=env.DEMO_TEST_USERNAME, password=env.DEMO_TEST_PASSWORD
-    if(!username || !password || password.length<12 || password.length>256)throw new Error('Invalid test account configuration.')
+    if(!username || !password || password.length<8 || password.length>256)throw new Error('Invalid test account configuration.')
     auth.tester={username,hash:await derive(password,salt)}
   }
   return auth
