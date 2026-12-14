@@ -16,7 +16,7 @@ import MinutesInbox from './MinutesInbox'
 import { readsMinutes } from '../../modules/matters/minutes'
 import type { Screen } from './Workspace'
 
-export default function Meetings({ state, actor, busy, run }: Screen) {
+export default function Meetings({ state, actor, busy, run, offline }: Screen) {
   const groups = useMemo(() => groupMeetings(state.matters), [state.matters])
   const [key, select] = useState(''),
     [version, setVersion] = useState(0),
@@ -96,7 +96,7 @@ export default function Meetings({ state, actor, busy, run }: Screen) {
         subtitle="Review resolutions by meeting and capture the record for the Board."
       />
       {readsMinutes(actor) && (
-        <MinutesInbox state={state} actor={actor} run={run} busy={busy} />
+        <MinutesInbox offline={offline} state={state} actor={actor} run={run} busy={busy} />
       )}
       {!active ? (
         <Empty

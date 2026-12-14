@@ -17,6 +17,7 @@ import { ApiError, type Body, type Endpoint, type Transport } from './transport'
 import './module-shell.css'
 export type Run = (command: unknown, message?: string) => Promise<boolean>
 export interface Screen extends View {
+  requestError?:string
   busy: boolean
   run: Run
   go: (page: string) => void
@@ -104,6 +105,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     request('command', { command, revision, actor }, text)
   const screen: Screen = {
     ...view,
+    requestError:error,
     page: active,
     go,
     run,

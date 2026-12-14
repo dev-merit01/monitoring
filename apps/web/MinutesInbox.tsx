@@ -8,10 +8,13 @@ export default function MinutesInbox({
   actor,
   run,
   busy,
+  offline,
+  requestError,
   onRecord,
-}: Pick<Screen, 'state' | 'actor' | 'run' | 'busy'> & {
+}: Pick<Screen, 'state' | 'actor' | 'run' | 'busy' | 'offline' | 'requestError'> & {
   onRecord?: (index: number) => void
 }) {
+  const [file, setFile] = useState<File>()
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [sendError, setSendError] = useState('')
@@ -36,7 +39,8 @@ export default function MinutesInbox({
               if (
                 await run(
                   {
-                    type: 'meetingMinutes',
+                    type: file ? 'uploadMinutes' : 'meetingMinutes',
+                    ...(file && { file }),
                     ...Object.fromEntries(new FormData(form)),
                     text,
                   },
@@ -44,6 +48,7 @@ export default function MinutesInbox({
                 )
               ) {
                 form.reset()
+                setFile(undefined)
                 setText('')
                 setError('')
                 onRecord?.(state.minutes?.length ?? 0)
@@ -67,17 +72,38 @@ export default function MinutesInbox({
                 ))}
               </select>
             </Field>
-            <Field label="Upload minutes as a text file">
+            <Field
+              label={
+                offline
+                  ? 'Upload minutes as a text file'
+                  : 'Upload meeting document'
+              }
+              hint={
+                offline
+                  ? undefined
+                  : 'PDF with selectable text, Word (.docx or .doc), or a text file. Maximum document size 8 MB.'
+              }
+            >
               <input
                 type="file"
-                accept=".txt,text/plain"
+                accept={offline ? '.txt,text/plain' : '.pdf,.doc,.docx,.txt'}
                 disabled={reading}
                 onChange={async (e) => {
                   const file = e.target.files?.[0]
+                  setFile(undefined)
                   if (!file) return
                   setError('')
                   setReading(true)
                   try {
+                    if (!offline && /\.(pdf|docx?)$/i.test(file.name)) {
+                      if (file.size === 0 || file.size > 8 * 1024 * 1024) {
+                        setError('Choose a nonempty document up to 8 MB.')
+                        return
+                      }
+                      setFile(file)
+                      setText('')
+                      return
+                    }
                     if (
                       file.size > 80000 ||
                       !file.name.toLowerCase().endsWith('.txt')
@@ -101,26 +127,30 @@ export default function MinutesInbox({
                 }}
               />
             </Field>
-            <Field label="Minutes text">
-              <textarea
-                value={text}
-                maxLength={20000}
-                onChange={(e) => {
-                  setText(e.target.value)
-                  setError('')
-                }}
-              />
-            </Field>
-            <Field label="Shared PDF or Word document link">
-              <input
-                name="document"
-                onChange={() => setError('')}
-                type="url"
-                placeholder="https://"
-                maxLength={1500}
-              />
-            </Field>
-            {(error || sendError) && <p role="alert">{error || sendError}</p>}
+            {!file && (
+              <Field label="Minutes text">
+                <textarea
+                  value={text}
+                  maxLength={20000}
+                  onChange={(e) => {
+                    setText(e.target.value)
+                    setError('')
+                  }}
+                />
+              </Field>
+            )}{' '}
+            {!file && (
+              <Field label="Shared PDF or Word document link">
+                <input
+                  name="document"
+                  onChange={() => setError('')}
+                  type="url"
+                  placeholder="https://"
+                  maxLength={1500}
+                />
+              </Field>
+            )}
+            {(error || sendError) && <p role="alert">{error || requestError || sendError}</p>}
             <Button type="submit" disabled={busy || reading || !!error}>
               {onRecord ? 'Send minutes and record a matter' : 'Send to M&E'}
             </Button>
@@ -142,6 +172,11 @@ export default function MinutesInbox({
             </Button>
           )}
           {m.text && <p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p>}
+          {m.attachment && (
+            <a href={'/api/minutes-file/' + m.attachment.digest} download>
+              Download {m.attachment.name}
+            </a>
+          )}
           {m.document && (
             <a href={m.document} target="_blank" rel="noopener noreferrer">
               Open original minutes

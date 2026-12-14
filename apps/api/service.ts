@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto'
+import {readMinutes} from './minutes-reader'
+import {readsMinutes,sendMinutes} from '../../modules/matters/minutes'
 import 'reflect-metadata'
 import {applyDepartmentUpdate} from './department-returns.ts'
 import {Controller,Get,Post,Req,Res,Module,Inject,HttpCode} from '@nestjs/common'
@@ -73,6 +76,39 @@ class Commands{
     res.json(view(result,actor))
    })
  }
+ @Post('minutes-file')
+ @HttpCode(200)
+ async upload(@Req() req:Request,@Res() res:Response){
+   return this.withSession(req,res,async session=>{
+     if(session.actor!=='secretary')return fault(res,403,'Only the Secretariat can upload minutes.')
+     const meta=z.object({meeting:z.string().min(2).max(120),date:z.iso.date(),audience:z.string().max(80),name:z.string().min(1).max(180),revision:z.coerce.number().int().positive()}).safeParse(req.query)
+     if(!meta.success||!Buffer.isBuffer(req.body))return fault(res,400,'Complete the meeting details and select a document.')
+     const {name,revision,...details}=meta.data
+     const ext=name.split('.').at(-1)?.toLowerCase()
+     if(!ext||!['pdf','docx','doc'].includes(ext))return fault(res,422,'Choose a PDF or Word file.')
+     let text:string
+     try{text=await readMinutes(req.body,ext)}catch(error){return fault(res,422,error instanceof Error?error.message:'Could not read the file.')}
+     const digest=createHash('sha256').update(req.body).digest('hex')
+     const result=await this.store.change(revision,session.actor,'meetingMinutes',state=>{
+       try{sendMinutes(state,session.actor,{type:'meetingMinutes',...details,text,document:''},{digest,name})}
+       catch(error){throw new UserInputError(error instanceof Error?error.message:'Invalid minutes.')}
+       return state
+     },'presenter',{digest,bytes:req.body})
+     res.json(view(result,session.actor))
+   })
+ }
+ @Get('minutes-file/:digest')
+ async original(@Req() req:Request,@Res() res:Response){
+   return this.withSession(req,res,async session=>{
+     if(!readsMinutes(session.actor))return fault(res,403,'Meeting minutes are restricted.')
+     const digest=String(req.params.digest)
+     const file=(await this.store.read()).state.minutes?.find(m=>m.attachment?.digest===digest)?.attachment
+     if(!file)return fault(res,404,'Document not found.')
+     const bytes=await this.store.minutesFile(digest)
+     if(!bytes)return fault(res,404,'Document not found.')
+     res.attachment(file.name).send(Buffer.from(bytes))
+   })
+ }
  @Post('command')
  @HttpCode(200)
  async command(@Req() req:Request,@Res() res:Response){
@@ -109,9 +145,15 @@ export async function createService(env:NodeJS.ProcessEnv,now=Date.now){
    res.set({'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'",'Referrer-Policy':'no-referrer'})
    if(!req.headers.host||!hosts.has(req.headers.host))return fault(res,403,'Unrecognised host.')
    if((req.method!=='GET'||req.headers.origin)&&req.headers.origin!==auth.origin)return fault(res,403,'Use the configured application origin.')
+   if(req.method==='POST' && req.path==='/api/minutes-file'){
+     if(auth.get(req)?.actor!=='secretary')return fault(res,403,'Only the Secretariat can upload minutes.')
+     if(!req.is('application/octet-stream'))return fault(res,415,'Send a document.')
+     return next()
+   }
    if(req.method==='POST'&&!req.is('application/json'))return fault(res,415,'Send a JSON body.')
    next()
  })
+ server.use('/api/minutes-file',express.raw({type:'application/octet-stream',limit:'8mb',inflate:false}))
  server.use(express.json({limit:'96kb',inflate:false,strict:true}))
  server.use((err:{status?:number},_req:Request,res:Response,_next:NextFunction)=>fault(res,err.status===413?413:400,'Invalid or oversized request.'))
  await app.init()

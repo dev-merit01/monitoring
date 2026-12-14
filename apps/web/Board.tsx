@@ -22,6 +22,7 @@ import {
   type MatterPack,
 } from "../../modules/matters/config";
 import "./board.css";
+import { minuteDrafts } from "../../modules/matters/minute-drafts";
 import MinutesInbox from "./MinutesInbox";
 import {
   Badge,
@@ -809,8 +810,33 @@ function NewMatter({
   const [sourceIndex, setSourceIndex] = useState(initialSource);
   const minutes = x.state.minutes ?? [];
   const source = sourceIndex === "" ? undefined : minutes[Number(sourceIndex)];
+  const drafts = source ? minuteDrafts(source.text) : [];
+  const [draftIndex, setDraftIndex] = useState("");
+  const draft = draftIndex === "" ? undefined : drafts[Number(draftIndex)];
   const [captureNext, setCaptureNext] = useState(false);
   const pack = activePack(x.state);
+  function clearDraft(form: HTMLFormElement) {
+    const values = new FormData(form);
+    if (
+      [
+        "matter",
+        "resolution",
+        "risk",
+        "priority",
+        "0-title",
+        "0-owner",
+        "0-due",
+      ].some((key) => values.get(key)) &&
+      !window.confirm(
+        "Start a different matter? Unsaved wording and assignments will be cleared.",
+      )
+    )
+      return false;
+    form.reset();
+    set(1);
+    setDraftIndex("");
+    return true;
+  }
   const field = (name: string, label: string, optional = false) => (
     <Field label={label}>
       <input
@@ -889,6 +915,7 @@ function NewMatter({
         );
         if (saved && captureNext) {
           form.reset();
+          setDraftIndex("");
           set(1);
           for (const key of ["origin", "meeting", "date", "audience"]) {
             const field = form.elements.namedItem(key);
@@ -909,6 +936,7 @@ function NewMatter({
             value={sourceIndex}
             onChange={(e) => {
               const index = e.target.value;
+              if (!clearDraft(e.currentTarget.form!)) return;
               setSourceIndex(index);
               if (!index) return;
               const source = minutes[Number(index)];
@@ -937,12 +965,69 @@ function NewMatter({
           {source.text && (
             <p style={{ whiteSpace: "pre-wrap" }}>{source.text}</p>
           )}
+          {source.attachment && (
+            <a href={"/api/minutes-file/" + source.attachment.digest} download>
+              Download original {source.attachment.name}
+            </a>
+          )}
           {source.document && (
             <a href={source.document} target="_blank" rel="noopener noreferrer">
               Open original minutes
             </a>
           )}
         </details>
+      )}
+      {source &&
+        (drafts.length > 0 ? (
+          <Field
+            label="Review a suggested matter and resolution"
+            hint="Choose a draft to fill the fields below. Check the wording against the minutes before assigning actions."
+          >
+            <select
+              value={draftIndex}
+              onChange={(e) => {
+                const index = e.target.value;
+                const form = e.currentTarget.form!;
+                if (!clearDraft(form)) return;
+                for (const key of ["meeting", "date", "audience"] as const)
+                  (
+                    form.elements.namedItem(key) as
+                      HTMLInputElement | HTMLSelectElement
+                  ).value = source[key];
+                setDraftIndex(index);
+                if (index === "") return;
+                const draft = drafts[Number(index)];
+                for (const [name, value] of Object.entries({
+                  matter: draft.matter,
+                  resolution: draft.resolution,
+                  minute: draft.reference,
+                })) {
+                  const input = form.elements.namedItem(name) as
+                    HTMLInputElement | HTMLTextAreaElement;
+                  input.value = value;
+                }
+              }}
+            >
+              <option value="">Enter manually or choose a draft</option>
+              {drafts.map((d, i) => (
+                <option key={i} value={i}>
+                  {i + 1}. {(d.matter || d.resolution).slice(0, 100)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <p>
+            No clear resolution was identified. Read the source minutes and
+            enter the matter and decision below.
+          </p>
+        ))}
+      {draft?.instructions && (
+        <p style={{ whiteSpace: "pre-wrap" }}>
+          <strong>Assignments and levels mentioned in the minutes</strong>
+          <br />
+          {draft.instructions}
+        </p>
       )}
       <Field
         label="Matter at hand"

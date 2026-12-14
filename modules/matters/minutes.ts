@@ -8,17 +8,18 @@ const schema = z.strictObject({
   meeting: z.string().trim().min(2).max(120),
   date: z.iso.date(),
   audience: z.enum(audiences),
-  text: z.string().trim().max(20000),
+  text: z.string().trim().max(120000),
   document: z.union([z.literal(''), z.url({ protocol: /^https$/ }).max(1500)]),
 })
 export type Minutes = Omit<z.infer<typeof schema>, 'type'> & {
+  attachment?: {digest:string; name:string}
   version: number
   sent: string
   by: string
 }
 export const readsMinutes = (actor: string) =>
   ['secretary', 'manager', 'reviewer'].includes(actor)
-export function sendMinutes(state: State, actor: string, raw: unknown) {
+export function sendMinutes(state: State, actor: string, raw: unknown, attachment?:Minutes['attachment']) {
   check(actor === 'secretary')
   const parsed = schema.safeParse(raw)
   ensure(
@@ -47,11 +48,12 @@ export function sendMinutes(state: State, actor: string, raw: unknown) {
   ensure(
     !previous ||
       previous.text !== record.text ||
-      previous.document !== record.document,
+      previous.document !== record.document || previous.attachment?.digest !== attachment?.digest,
     'These minutes have already been sent.',
   )
   minutes.push({
     ...record,
+    ...(attachment && {attachment}),
     by: actor,
     sent: state.date,
     version: (previous?.version ?? 0) + 1,

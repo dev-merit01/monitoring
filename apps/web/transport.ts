@@ -35,12 +35,17 @@ export class ApiError extends Error {
 export const remote: Transport = {
   offline: false,
   async send(path, body) {
-    const result = await fetch('/api/' + path, {
+    const upload = path==='command' ? body?.command as {type?:string;file?:File;meeting?:string;date?:string;audience?:string} : undefined
+    const file=upload?.type==='uploadMinutes' ? upload.file : undefined
+    const endpoint=file && upload ? 'minutes-file?'+new URLSearchParams({
+      meeting:upload.meeting ?? '',date:upload.date ?? '',audience:upload.audience ?? '',name:file.name,revision:String(body?.revision)
+    }) : path
+    const result = await fetch('/api/' + endpoint, {
       method: path === 'state' ? 'GET' : 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
-      body: path === 'state' ? undefined : JSON.stringify(body ?? {}),
+      headers: { 'Content-Type': file ? 'application/octet-stream' : 'application/json' },
+      body: path === 'state' ? undefined : file ?? JSON.stringify(body ?? {}),
     })
     if (result.status === 204) return null
     const json = await result.json().catch(() => null)

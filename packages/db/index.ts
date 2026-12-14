@@ -40,6 +40,8 @@ export async function migrate(engine:Engine){
     await q('SELECT pg_advisory_xact_lock(53090811)')
     const [existing]=await q<{found:boolean}>("SELECT to_regclass('meridian.head') IS NOT NULL AS found")
     if(!existing.found)await q(sql)
+    const [files]=await q<{found:boolean}>("SELECT to_regclass('meridian.minutes_file') IS NOT NULL AS found")
+    if(!files.found)await q(await readFile(new URL('./prisma/migrations/0002_minutes/migration.sql',import.meta.url),'utf8'))
  })
 }
 
@@ -91,7 +93,7 @@ export class Store<S>{
      return {revision:v.revision,state:v.data}
    })
  }
- async change(expected:number|null, actor:string, action:string, transform:(state:S)=>S | Promise<S>,presenter='presenter'){
+ async change(expected:number|null, actor:string, action:string, transform:(state:S)=>S | Promise<S>,presenter='presenter',file?:{digest:string;bytes:Buffer}){
    return this.tx(async q=>{
      const [head]=await q<Head>('SELECT revision,digest FROM meridian.head WHERE tenant=$1 FOR UPDATE',[this.tenant])
      if(!head)throw new Error('No tenant head.')
@@ -100,8 +102,12 @@ export class Store<S>{
      check(v,head)
      const state=await transform(structuredClone(v.data))
      if(action!=='switch'&&canonical(v.data)===canonical(state))return {revision:head.revision,state:v.data}
+     if(file)await q('INSERT INTO meridian.minutes_file(tenant,digest,contents) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[this.tenant,file.digest,file.bytes])
      return this.append(q,head,state,{actor,action,presenter})
    })
+ }
+ async minutesFile(digest:string){
+   return this.tx(async q=>(await q<{contents:Uint8Array}>('SELECT contents FROM meridian.minutes_file WHERE tenant=$1 AND digest=$2',[this.tenant,digest]))[0]?.contents)
  }
  async verify(){
    return this.tx(async q=>{

@@ -269,3 +269,40 @@ test('Persistent restart, transaction-local role and tenant isolation, reset and
   assert.notEqual(actionUpdate((await store.read()).state), note)
   assert.equal((await new Store<State>(db, 'second-demo').read()).revision, 1)
 })
+
+test('Minutes originals are saved with the version and downloads respect the active role', async t=>{
+  const env=config(), service=await createService(env)
+  t.after(()=>service.close())
+  const server=await service.app.listen(0,'127.0.0.1')
+  const base='http://127.0.0.1:'+server.address().port+'/api/'
+  const headers={'Host':'127.0.0.1:4100','Origin':'http://localhost:3000','Content-Type':'application/json','Cookie':''}
+  // Use the gateway's configured Host while the test server listens on an ephemeral port.
+  function fetch(url:string, options:{method?:string;headers:Record<string,string>;body?:string|Buffer}) {
+    return new Promise<Response>((resolve,reject)=>{
+      const req=request(url,options,res=>{
+        const chunks:Buffer[]=[]
+        res.on('data',chunk=>chunks.push(Buffer.from(chunk)))
+        res.on('end',()=>resolve(new Response(Buffer.concat(chunks),{status:res.statusCode,headers:Object.fromEntries(Object.entries(res.headers).map(([key,value])=>[key,String(value)]))})))
+      })
+      req.on('error',reject)
+      req.end(options.body)
+    })
+  }
+  const post=(path:string,body:unknown)=>fetch(base+path,{method:'POST',headers,body:JSON.stringify(body)})
+  const login=await post('login',{password:env.DEMO_PASSWORD,otp:TOTP.generate({secret:env.DEMO_TOTP_SECRET})})
+  headers.Cookie=login.headers.get('set-cookie')!.split(';')[0]
+  const view=await (await post('switch',{actor:'secretary'})).json() as View
+  const {zipSync,strToU8}=await import('fflate')
+  const bytes=Buffer.from(zipSync({'word/document.xml':strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Resolution: Test standby equipment.</w:t></w:r></w:p></w:body></w:document>')}))
+  const upload=()=>fetch(base+'minutes-file?'+new URLSearchParams({name:'test.docx',meeting:'Engineering',audience:'Board only',date:view.state.date,revision:String(view.revision)}),{method:'POST',headers:{...headers,'Content-Type':'application/octet-stream'},body:bytes})
+  const response=await upload()
+  assert.equal(response.status,200)
+  const minutes=((await response.json()) as View).state.minutes!.at(-1)!
+  assert.match(minutes.text,/Test standby/)
+  const download=()=>fetch(base+'minutes-file/'+minutes.attachment!.digest,{headers})
+  assert.deepEqual(Buffer.from(await (await download()).arrayBuffer()),bytes)
+  assert.equal((await upload()).status,409)
+  await post('switch',{actor:'it-owner'})
+  assert.equal((await download()).status,403)
+  assert.equal((await upload()).status,403)
+})

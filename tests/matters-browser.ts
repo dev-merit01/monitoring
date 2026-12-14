@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import AxeBuilder from '@axe-core/playwright'
 import { PDFDocument } from 'pdf-lib'
-import { unzipSync,strFromU8 } from 'fflate'
+import { unzipSync,strFromU8,zipSync,strToU8 } from 'fflate'
 import { TOTP } from 'otpauth'
 
 const portable = process.env.REHEARSAL_PATH
@@ -327,14 +327,21 @@ try {
   await btn('Upload meeting minutes').click()
   await dialog.getByLabel('Meeting name', {exact:true}).fill('Broadcast oversight')
   await dialog.getByLabel('Date of meeting', {exact:true}).fill('2026-07-07')
-  await dialog.getByLabel('Upload minutes as a text file').setInputFiles({
-    name:'oversight.txt', mimeType:'text/plain', buffer:Buffer.from('Confirm access to the archive.')
-  })
+  const minutesLines=['Minute 4: Access controls','Matter: Archive access needs review.','Resolution: Check the signed access list.']
+  const file=portable ? {name:'oversight.txt',mimeType:'text/plain',buffer:Buffer.from(minutesLines.join('\n'))}
+    : {name:'oversight.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(zipSync({
+      'word/document.xml':strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+minutesLines.map(line=>'<w:p><w:r><w:t>'+line+'</w:t></w:r></w:p>').join('')+'</w:body></w:document>')
+    }))}
+  await dialog.getByLabel(portable ? 'Upload minutes as a text file' : 'Upload meeting document').setInputFiles(file)
   await btn('Send minutes and record a matter').click()
   await dialog.getByLabel('Matter at hand', {exact:true}).waitFor()
   assert.equal(await dialog.getByLabel('Meeting', {exact:true}).inputValue(), 'Broadcast oversight')
   assert.equal(await dialog.getByLabel('Meeting date', {exact:true}).inputValue(), '2026-07-07')
   assert.notEqual(await dialog.getByLabel('Source meeting minutes').inputValue(),'')
+  await dialog.getByLabel('Review a suggested matter and resolution').selectOption('0')
+  assert.equal(await dialog.getByLabel('Matter at hand',{exact:true}).inputValue(),'Archive access needs review.')
+  assert.equal(await dialog.getByLabel('Resolution',{exact:true}).inputValue(),'Check the signed access list.')
+  assert.equal(await dialog.getByLabel('Accountable owner').inputValue(),'')
   await checkLayout('resolution form')
   await dialog.getByLabel('Matter at hand', { exact: true }).fill(title)
   await dialog
