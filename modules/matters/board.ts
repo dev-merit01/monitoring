@@ -50,6 +50,7 @@ export type BoardAction = {
   history: History[]
 }
 export type Matter = {
+  minutesVersion?: number
   configVersion?: number
   customValues?: Record<string, string | number>
   id: string
@@ -165,6 +166,7 @@ const schema = z.discriminatedUnion('op', [
   z.strictObject({
     ...base,
     op: z.literal('create'),
+    minutesVersion: z.int().positive().optional(),
     title: short,
     origin: z.enum(origins),
     date: day,
@@ -219,6 +221,17 @@ export function boardCommand(s: State, actor: string, raw: unknown) {
   })
   if (c.op === 'create') {
     check(actor === 'secretary')
+    if (c.minutesVersion !== undefined)
+      ensure(
+        s.minutes?.some(
+          (v) =>
+            v.version === c.minutesVersion &&
+            v.meeting === c.meeting &&
+            v.date === c.date &&
+            v.audience === c.audience,
+        ),
+        'The selected minutes must match the meeting, date and audience.',
+      )
     ensure(c.date <= s.date, 'The meeting must have taken place.')
     ensure(!c.indicator, 'Indicator linking is unavailable for new records.')
     ensure(

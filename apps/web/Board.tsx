@@ -458,6 +458,8 @@ export default function Board(x: Screen) {
               <dt>Meeting</dt>
               <dd>
                 {dateLabel(current.date)} · {current.minute}
+                {current.minutesVersion &&
+                  " · Minutes v" + current.minutesVersion}
               </dd>
               <dt>Visibility</dt>
               <dd>{current.audience}</dd>
@@ -749,6 +751,9 @@ function Reopen({
 }
 function NewMatter({ x, save }: FormProps) {
   const [count, set] = useState(1);
+  const [sourceIndex, setSourceIndex] = useState("");
+  const minutes = x.state.minutes ?? [];
+  const source = sourceIndex === "" ? undefined : minutes[Number(sourceIndex)];
   const [captureNext, setCaptureNext] = useState(false);
   const pack = activePack(x.state);
   const field = (name: string, label: string, optional = false) => (
@@ -796,6 +801,7 @@ function NewMatter({ x, save }: FormProps) {
         const saved = await save(
           {
             op: "create",
+            ...(source && { minutesVersion: source.version }),
             ...values([
               "title",
               "origin",
@@ -823,6 +829,7 @@ function NewMatter({ x, save }: FormProps) {
         );
         if (saved && captureNext) {
           form.reset();
+          setSourceIndex("");
           set(1);
           for (const key of ["origin", "meeting", "date", "audience"]) {
             const field = form.elements.namedItem(key);
@@ -837,6 +844,34 @@ function NewMatter({ x, save }: FormProps) {
         }
       }}
     >
+      {minutes.length > 0 && (
+        <Field label="Source meeting minutes">
+          <select
+            value={sourceIndex}
+            onChange={(e) => {
+              const index = e.target.value;
+              setSourceIndex(index);
+              if (!index) return;
+              const source = minutes[Number(index)];
+              const form = e.currentTarget.form!;
+              for (const key of ["meeting", "date", "audience"] as const) {
+                const input = form.elements.namedItem(key) as
+                  HTMLInputElement | HTMLSelectElement;
+                input.value = source[key];
+              }
+            }}
+          >
+            <option value="">Enter meeting details manually</option>
+            {minutes
+              .map((m, i) => (
+                <option key={i} value={i}>
+                  {m.date} · {m.meeting} · {m.audience} · v{m.version}
+                </option>
+              ))
+              .reverse()}
+          </select>
+        </Field>
+      )}
       {field("title", pack.columnLabels.title + " title")}
       {choice("origin", "Originating body", origins)}
       {field("meeting", "Meeting")}
@@ -851,6 +886,10 @@ function NewMatter({ x, save }: FormProps) {
       <Field label="Expected outcome">
         <textarea name="expectation" required minLength={2} maxLength={600} />
       </Field>
+      <p>
+        Record the levels agreed by the Board or committee. If the minutes are
+        silent, confirm them with the Chair before recording the matter.
+      </p>
       {choice("risk", pack.columnLabels.risk, risks, pack.riskLabels)}
       {choice(
         "priority",

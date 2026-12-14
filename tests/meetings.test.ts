@@ -59,3 +59,35 @@ test('Secretariat captures current meeting values, with separate versions and au
   assert.deepEqual(pdf, await meetingPdf(first))
   assert.ok((await PDFDocument.load(pdf)).getPageCount() > 0)
 })
+
+test('Secretariat can send and revise minutes before resolutions are recorded', () => {
+  const state = seed()
+  const command = {
+    type: 'meetingMinutes',
+    meeting: 'Engineering review',
+    date: state.date,
+    audience: 'Board only',
+    text: 'Minute 4. Repair transmitter.',
+    document: '',
+  }
+  assert.throws(() => apply(state, 'manager', command))
+  assert.throws(() =>
+    apply(state, 'secretary', {
+      ...command,
+      text: '',
+      document: 'javascript:void(0)',
+    }),
+  )
+  const first = apply(state, 'secretary', command)
+  assert.throws(() => apply(first, 'secretary', command))
+  const revised = apply(first, 'secretary', {
+    ...command,
+    text: 'Minute 4. Repair both transmitters.',
+  })
+  assert.deepEqual(
+    project(revised, 'manager').minutes?.map((m) => m.version),
+    [1, 2],
+  )
+  assert.equal(project(revised, 'ebt-radio-manager').minutes, undefined)
+  assert.equal(revised.matters.length, state.matters.length)
+})

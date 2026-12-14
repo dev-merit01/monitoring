@@ -1,3 +1,4 @@
+import { readsMinutes, sendMinutes, type Minutes } from '../../modules/matters/minutes'
 import { departmentUpdate, reportingScope, type Reporting } from '../../modules/returns/workflow'
 import {
   captureMeetingPack,
@@ -28,6 +29,7 @@ export interface State {
   matters: Matter[]
   work: Automation
   configuration?: Configuration
+  minutes?: Minutes[]
   meetingPacks?: MeetingPack[]
   meetingDownloads?: {
     key: string
@@ -71,6 +73,7 @@ export function activeState(prior: State): State {
     ...(prior.reporting && { reporting: prior.reporting }),
     work: persistedWork(prior.work),
     ...(prior.configuration && { configuration: prior.configuration }),
+    ...(prior.minutes && { minutes: prior.minutes }),
     ...(prior.meetingPacks && { meetingPacks: prior.meetingPacks }),
     ...(prior.meetingDownloads && { meetingDownloads: prior.meetingDownloads }),
   }
@@ -91,12 +94,14 @@ export function project(prior: State, actor: string): State {
       actor,
       matters.map((m) => m.configVersion ?? 1),
     ),
+    ...(readsMinutes(actor) && state.minutes && { minutes: state.minutes }),
     meetingPacks: meetingPackScope(state, actor),
   })
 }
 
 const commands = {
   departmentUpdate,
+  meetingMinutes: sendMinutes,
   board: boardCommand,
   configuration: configure,
   meetingPack: captureMeetingPack,

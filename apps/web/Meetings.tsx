@@ -12,6 +12,8 @@ import {
   groupMeetings,
   type MeetingPack,
 } from '../../modules/matters/meetings'
+import MinutesInbox from './MinutesInbox'
+import { readsMinutes } from '../../modules/matters/minutes'
 import type { Screen } from './Workspace'
 
 export default function Meetings({ state, actor, busy, run }: Screen) {
@@ -93,6 +95,9 @@ export default function Meetings({ state, actor, busy, run }: Screen) {
         title="Meetings"
         subtitle="Review resolutions by meeting and capture the record for the Board."
       />
+      {readsMinutes(actor) && (
+        <MinutesInbox state={state} actor={actor} run={run} busy={busy} />
+      )}
       {!active ? (
         <Empty
           title="No meetings in your scope"
