@@ -4,13 +4,16 @@ import {
   activeState,
   Denied,
   identity,
-  canSubmitReturn,
-  isTechnicalChief,
-  isTechnicalManager,
+  isHead,
   type State,
 } from '../../packages/shared'
 import { dispatch } from '../../packages/shared/work'
-import { parseUpdate } from '../../modules/returns/workflow'
+import {
+  departmentHead,
+  delegates,
+  escalationContacts,
+  parseUpdate,
+} from '../../modules/returns/workflow'
 
 const handler = fileURLToPath(
   new URL('./department_returns.py', import.meta.url),
@@ -59,11 +62,20 @@ export async function applyDepartmentUpdate(
       date: state.date,
       command,
       item: item ?? null,
-      technicalChief: isTechnicalChief(actor),
-      managerDepartment: isTechnicalManager(actor)
-        ? identity(actor).dept
-        : null,
-      headDepartment: canSubmitReturn(actor) ? identity(actor).dept : null,
+      owner: item
+        ? departmentHead(item.department).id
+        : command.op === 'request'
+          ? departmentHead(command.department).id
+          : null,
+      delegates: item
+        ? Object.fromEntries(
+            delegates(item.department).map((p) => [p.id, p.name]),
+          )
+        : {},
+      contacts: item
+        ? escalationContacts(item.department).map((p) => p.id)
+        : [],
+      managerDepartment: isHead(actor) ? identity(actor).dept : null,
       sameSubmitter:
         !!submitter && identity(submitter).person === identity(actor).person,
       number:

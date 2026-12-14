@@ -219,9 +219,17 @@ test('ZBC technical chiefs submit through unit managers, directors see their por
       }
       if (i < 4) {
         await assert.rejects(
-          async () => update(state, manager, submission),
+          async () => update(state, observer, submission),
           Denied,
         )
+        state = await update(state, manager, {
+          type: 'departmentUpdate',
+          op: 'delegate',
+          id,
+          assignee: observer,
+          due: '2026-07-19',
+          instructions: 'Check the log.',
+        })
         state = await update(state, observer, submission)
         await assert.rejects(async () => update(state, 'reviewer', decision))
         await assert.rejects(
@@ -234,6 +242,14 @@ test('ZBC technical chiefs submit through unit managers, directors see their por
           Denied,
         )
         state = await update(state, manager, { ...decision, accept: false })
+        state = await update(state, manager, {
+          type: 'departmentUpdate',
+          op: 'delegate',
+          id,
+          assignee: observer,
+          due: '2026-07-19',
+          instructions: 'Check the log.',
+        })
         state = await update(state, observer, submission)
         state = await update(state, manager, decision)
       } else state = await update(state, manager, submission)
@@ -259,5 +275,71 @@ test('ZBC technical chiefs submit through unit managers, directors see their por
       project(state, 'oversea').reporting!.requests.map((r) => r.department),
       ['EBT Radio', 'EBT TV', 'EBT OB'],
     )
+  }
+})
+
+test('Split assignments require every reply, manager review, and independent verification', async () => {
+  const { applyDepartmentUpdate } =
+    await import('../apps/api/department-returns')
+  for (const handler of [apply, applyDepartmentUpdate]) {
+    let state = seed()
+    const act = async (actor: string, op: string, fields: object) => {
+      state = await handler(structuredClone(state), actor, {
+        type: 'departmentUpdate',
+        op,
+        ...fields,
+      })
+    }
+    const id = 'RET-1'
+    const decision = { id, accept: true, note: 'Matched signed records' }
+    const task = {
+      id,
+      assignee: 'ebt-radio-chief',
+      instructions: 'Check transmitter',
+      due: '2026-07-09',
+    }
+    const response = { id, results: 'Online', evidence: 'Log A' }
+    await act('manager', 'request', {
+      department: 'EBT Radio',
+      period: '2026-07',
+      due: '2026-07-12',
+      title: 'Readiness',
+      instructions: 'Check both sites',
+    })
+    await assert.rejects(
+      act('ebt-radio-manager', 'delegate', { ...task, assignee: 'it-chief' }),
+    )
+    await assert.rejects(
+      act('ebt-radio-manager', 'delegate', { ...task, due: '2026-07-13' }),
+    )
+    await act('ebt-radio-manager', 'delegate', task)
+    await act('ebt-radio-manager', 'delegate', {
+      ...task,
+      assignee: 'ebt-radio-owner',
+      instructions: 'Check second site',
+    })
+    await act('manager', 'escalate', {
+      id,
+      recipient: 'oversea',
+      note: 'Check before broadcast',
+    })
+    assert.equal(
+      project(state, 'oversea').reporting!.requests[0].escalations![0]
+        .recipient,
+      'oversea',
+    )
+    assert.equal(project(state, 'it-owner').reporting!.requests.length, 0)
+    await act('ebt-radio-owner', 'submit', response)
+    await assert.rejects(act('ebt-radio-owner', 'submit', response))
+    await assert.rejects(act('ebt-radio-manager', 'review', decision))
+    await act('ebt-radio-chief', 'submit', { ...response, evidence: 'Log B' })
+    await assert.rejects(act('manager', 'review', decision))
+    await act('ebt-radio-manager', 'review', decision)
+    await assert.rejects(act('manager', 'report', { period: '2026-07' }))
+    await act('manager', 'review', decision)
+    await act('manager', 'report', { period: '2026-07' })
+    const row = state.reporting!.reports[0].rows[0]
+    assert.match(row.evidence, /Log A/)
+    assert.match(row.evidence, /Log B/)
   }
 })

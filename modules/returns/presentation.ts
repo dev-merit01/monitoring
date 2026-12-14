@@ -16,10 +16,12 @@ export function presentationSeed(): State {
 
   state.date = '2026-07-06'
   issue('digital-head', 'submit', {id:'RET-2', results:'The public-service campaign reached 48,200 accounts across 12 posts.', evidence:'Fictional analytics export DIG-JUL-06, campaign summary.'})
+  issue('ebt-ob-manager','delegate',{id:'RET-3',assignee:'ebt-ob-chief',due:'2026-07-07',instructions:'Check both vehicles.'})
   issue('ebt-ob-chief', 'submit', {id:'RET-3', results:'Both OB vehicles completed inspection. The signed record for OB-02 is outstanding.', evidence:'Fleet register F-07 and signed inspection OB-01-0706.'})
   state.date = '2026-07-07'
   issue('reviewer','review',{id:'RET-2',accept:true,note:'Reconciled reach and post count with the campaign export.'})
   issue('ebt-ob-manager','review',{id:'RET-3',accept:false,note:'Please add the signed OB-02 inspection record before I forward this to M&E.'})
+  issue('ebt-ob-manager','delegate',{id:'RET-3',assignee:'ebt-ob-chief',due:'2026-07-08',instructions:'Supply the missing inspection.'})
   state.date = '2026-07-08'
   issue('manager','report',{period:'2026-07'})
   return state

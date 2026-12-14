@@ -3,9 +3,7 @@ import {
   departmentLabel,
   departments,
   identity,
-  canSubmitReturn,
-  isTechnicalChief,
-  isTechnicalManager,
+  isHead,
   readsBoardReports,
 } from '../../packages/shared'
 import {
@@ -16,11 +14,37 @@ import {
   PageTitle,
   Panel,
 } from '../../packages/ui'
-import { isME, type BoardReport } from '../../modules/returns/workflow'
+import {
+  activeAssignments,
+  canRespond,
+  delegates,
+  departmentHead,
+  escalationContacts,
+  openForReply,
+  isME,
+  type BoardReport,
+  type Update,
+} from '../../modules/returns/workflow'
 import type { Screen } from './Workspace'
 import RequestTemplates from './RequestTemplates'
 import './returns.css'
 
+function nextActors(item: Update) {
+  if (item.status === 'Verified') return 'Completed'
+  if (item.status === 'Submitted') return 'Pending · M&E verification'
+  const waiting = activeAssignments(item).filter((a) => !a.reply)
+  return (
+    'Pending · ' +
+    (waiting.length
+      ? waiting.map((a) => identity(a.assignee).name).join(', ')
+      : departmentHead(item.department).name)
+  )
+}
+function deadlineLabel(due: string, today: string) {
+  if (due < today) return 'Overdue since ' + due
+  if (due === today) return 'Due today'
+  return 'Due ' + due
+}
 function Report({ report }: { report: BoardReport }) {
   return (
     <article className="return-report stack">
@@ -77,7 +101,10 @@ function Report({ report }: { report: BoardReport }) {
   )
 }
 export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
-  const { requests, reports } = state.reporting ?? { requests: [], reports: [] }
+  const { requests, reports } = state.reporting ?? {
+    requests: [],
+    reports: [],
+  }
   const executive = readsBoardReports(actor)
   const months = [...new Set([...requests, ...reports].map((r) => r.period))]
     .sort()
@@ -126,6 +153,26 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
     .reverse()
   const report = snapshots.find((r) => r.id === reportId) ?? snapshots[0]
   const me = isME(actor)
+  const reminders = requests
+    .flatMap((r) => {
+      if (r.status === 'Submitted' || r.status === 'Verified') return []
+      const supervisor = departmentHead(r.department).id === actor || me
+      const tasks = activeAssignments(r).filter(
+        (a) => !a.reply && (supervisor || a.assignee === actor),
+      )
+      const deadlines = tasks.map((a) => ({
+        name: identity(a.assignee).name,
+        due: a.due,
+      }))
+      if (supervisor)
+        deadlines.push({ name: departmentHead(r.department).name, due: r.due })
+      const soon = new Date(state.date + 'T00:00:00Z')
+      soon.setUTCDate(soon.getUTCDate() + 2)
+      return deadlines
+        .filter((a) => a.due <= soon.toISOString().slice(0, 10))
+        .map((a) => ({ ...a, request: r }))
+    })
+    .sort((a, b) => a.due.localeCompare(b.due))
   async function submit(event: FormEvent<HTMLFormElement>, op: string) {
     event.preventDefault()
     const form = event.currentTarget
@@ -165,6 +212,62 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
               : departmentLabel(identity(actor).dept) + ' departmental updates'
         }
       />
+      {requests.some(
+        (r) =>
+          r.status !== 'Verified' &&
+          r.escalations?.some((e) => e.recipient === actor),
+      ) && (
+        <Panel title="Escalations for your attention">
+          <ul>
+            {requests
+              .filter(
+                (r) =>
+                  r.status !== 'Verified' &&
+                  r.escalations?.some((e) => e.recipient === actor),
+              )
+              .map((r) => (
+                <li key={r.id}>
+                  <button
+                    className="clickable"
+                    onClick={() => {
+                      setPeriod(r.period)
+                      filterBy('All statuses')
+                      select(r.id)
+                    }}
+                  >
+                    {r.title}
+                  </button>{' '}
+                  ·{' '}
+                  {
+                    r.escalations?.filter((e) => e.recipient === actor).at(-1)
+                      ?.note
+                  }
+                </li>
+              ))}
+          </ul>
+        </Panel>
+      )}
+      {reminders.length > 0 && (
+        <Panel title="Deadline reminders">
+          <ul>
+            {reminders.map(({ name, due, request }, i) => (
+              <li key={i}>
+                <button
+                  className="clickable"
+                  onClick={() => {
+                    setPeriod(request.period)
+                    filterBy('All statuses')
+                    select(request.id)
+                  }}
+                >
+                  {request.title}
+                </button>{' '}
+                · {name} · {deadlineLabel(due, state.date)}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
       <div className="spread">
         <Field label="Reporting month">
           <input
@@ -217,8 +320,9 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                 label: 'Overdue departmental responses',
                 items: scoped.filter(
                   (r) =>
-                    ['Requested', 'Returned'].includes(r.status) &&
-                    r.due < state.date,
+                    ['Requested', 'Returned', 'Manager review'].includes(
+                      r.status,
+                    ) && r.due < state.date,
                 ),
               },
               {
@@ -388,7 +492,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                   {departmentLabel(r.department)} · Due {r.due}
                 </span>
                 <Badge tone={r.status === 'Verified' ? 'good' : 'info'}>
-                  {r.status}
+                  {r.status} · {nextActors(r)}
                 </Badge>
               </button>
             ))}
@@ -406,6 +510,120 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                   <p id="return-detail" tabIndex={-1}>
                     {item.instructions}
                   </p>
+                  <p>
+                    <strong>Accountable manager</strong>{' '}
+                    {departmentHead(item.department).name}
+                    <br />
+                    {nextActors(item)}
+                  </p>
+                  {(item.assignments ?? []).map((a, i) => (
+                    <section className="return-attempt" key={i}>
+                      <strong>{identity(a.assignee).name}</strong> ·{' '}
+                      {a.reply
+                        ? 'Replied ' + a.reply.date
+                        : deadlineLabel(a.due, state.date)}
+                      <p>{a.instructions}</p>
+                      {a.reply && (
+                        <>
+                          <p>{a.reply.results}</p>
+                          <p>Evidence · {a.reply.evidence}</p>
+                        </>
+                      )}
+                    </section>
+                  ))}
+                  {item.escalations?.map((a, i) => (
+                    <p key={i}>
+                      <strong>Escalated to {identity(a.recipient).role}</strong>{' '}
+                      · {a.date}
+                      <br />
+                      {a.note}
+                    </p>
+                  ))}
+                  {actor === 'manager' &&
+                    item.status !== 'Verified' &&
+                    escalationContacts(item.department).length > 0 && (
+                      <details>
+                        <summary>Escalate request</summary>
+                        <form
+                          className="stack"
+                          onSubmit={(e) => submit(e, 'escalate')}
+                        >
+                          <Field label="Escalate to">
+                            <select name="recipient">
+                              {escalationContacts(item.department).map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.role} · {p.name}
+                                </option>
+                              ))}
+                            </select>
+                          </Field>
+                          <Field label="Reason for escalation">
+                            <textarea name="note" required maxLength={4000} />
+                          </Field>
+                          <Button type="submit" disabled={busy}>
+                            Send escalation
+                          </Button>
+                        </form>
+                      </details>
+                    )}
+                  {departmentHead(item.department).id === actor &&
+                    openForReply(item) &&
+                    delegates(item.department).some(
+                      (p) =>
+                        !activeAssignments(item).some(
+                          (a) => a.assignee === p.id,
+                        ),
+                    ) && (
+                      <details>
+                        <summary>
+                          {activeAssignments(item).length
+                            ? 'Assign another part'
+                            : 'Delegate work'}
+                        </summary>
+                        <form
+                          className="stack"
+                          onSubmit={(e) => submit(e, 'delegate')}
+                        >
+                          <Field label="Assign to">
+                            <select name="assignee">
+                              {delegates(item.department)
+                                .filter(
+                                  (p) =>
+                                    !activeAssignments(item).some(
+                                      (a) => a.assignee === p.id,
+                                    ),
+                                )
+                                .map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.role} · {p.name}
+                                  </option>
+                                ))}
+                            </select>
+                          </Field>
+                          <Field label="Task instructions">
+                            <textarea
+                              name="instructions"
+                              required
+                              maxLength={4000}
+                            />
+                          </Field>
+                          <Field label="Internal deadline">
+                            <input
+                              name="due"
+                              type="date"
+                              min={state.date}
+                              max={
+                                item.due < state.date ? state.date : item.due
+                              }
+                              required
+                            />
+                          </Field>
+                          <Button type="submit" disabled={busy}>
+                            Assign task
+                          </Button>
+                        </form>
+                      </details>
+                    )}
                   {item.followUps?.map((note, i) => (
                     <p key={i}>
                       <strong>M&E follow-up · {note.date}</strong>
@@ -437,7 +655,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                         Requested:
                           'Next step · Assigned department representative submits results and evidence.',
                         Returned:
-                          'Next step · Submitting officer addresses the review findings and resubmits.',
+                          'Next step · Department manager coordinates the correction.',
                         Submitted:
                           'Next step · M&E reviews the results and supporting evidence.',
                         Verified: 'Ready for the monthly board report.',
@@ -449,8 +667,21 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                   <section className="return-attempt" key={i}>
                     <h3>Submission {i + 1}</h3>
                     <small>
-                      {identity(a.by).name} · {a.date}
+                      {(item.assignments ?? [])
+                        .filter((task) => task.round === i)
+                        .map((task) => identity(task.assignee).name)
+                        .join(', ') || identity(a.by).name}{' '}
+                      · {a.date}
                     </small>
+                    {(a.managerReview?.accept ||
+                      (!a.managerReview && isHead(a.by))) && (
+                      <p>
+                        Sent to M&E on {a.managerReview?.date ?? a.date} ·{' '}
+                        {(a.managerReview?.date ?? a.date) > item.due
+                          ? 'Late'
+                          : 'On time'}
+                      </p>
+                    )}
                     <p>{a.results}</p>
                     <p>
                       <strong>Evidence</strong> {a.evidence}
@@ -481,42 +712,36 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                     )}
                   </section>
                 ))}
-                {canSubmitReturn(actor) &&
-                  (item.status === 'Requested' ||
-                    item.status === 'Returned') && (
-                    <form
-                      className="stack"
-                      onSubmit={(e) => submit(e, 'submit')}
+                {canRespond(item, actor) && (
+                  <form className="stack" onSubmit={(e) => submit(e, 'submit')}>
+                    <Field label="Departmental results">
+                      <textarea
+                        name="results"
+                        defaultValue={item.attempts.at(-1)?.results}
+                        maxLength={4000}
+                        required
+                      />
+                    </Field>
+                    <Field
+                      label="Supporting evidence"
+                      hint="Enter evidence details, a document reference or a link to the supporting record."
                     >
-                      <Field label="Departmental results">
-                        <textarea
-                          name="results"
-                          defaultValue={item.attempts.at(-1)?.results}
-                          maxLength={4000}
-                          required
-                        />
-                      </Field>
-                      <Field
-                        label="Supporting evidence"
-                        hint="Enter evidence details, a document reference or a link to the supporting record."
-                      >
-                        <textarea
-                          name="evidence"
-                          defaultValue={item.attempts.at(-1)?.evidence}
-                          maxLength={4000}
-                          required
-                        />
-                      </Field>
-                      <Button type="submit" variant="primary" disabled={busy}>
-                        {isTechnicalChief(actor)
-                          ? 'Submit for manager review'
-                          : 'Submit for verification'}
-                      </Button>
-                    </form>
-                  )}
+                      <textarea
+                        name="evidence"
+                        defaultValue={item.attempts.at(-1)?.evidence}
+                        maxLength={4000}
+                        required
+                      />
+                    </Field>
+                    <Button type="submit" variant="primary" disabled={busy}>
+                      {!isHead(actor)
+                        ? 'Submit for manager review'
+                        : 'Submit for verification'}
+                    </Button>
+                  </form>
+                )}
                 {((me && item.status === 'Submitted') ||
-                  (isTechnicalManager(actor) &&
-                    item.status === 'Manager review')) && (
+                  (isHead(actor) && item.status === 'Manager review')) && (
                   <form className="stack" onSubmit={(e) => submit(e, 'review')}>
                     <Field
                       label={me ? 'Verification findings' : 'Manager findings'}

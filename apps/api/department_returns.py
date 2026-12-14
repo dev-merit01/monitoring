@@ -56,7 +56,7 @@ def execute(payload):
         require(command["due"] >= date, "Choose a deadline on or after the workspace date.")
         fields = {k: command[k] for k in ("department", "title", "instructions", "period", "due")}
         return dict(fields, id=f"RET-{payload['number']}", by=actor, date=date,
-                    status="Requested", attempts=[])
+                    owner=payload["owner"], status="Requested", attempts=[])
     if op == "report":
         authorize(me)
         return board_report(payload["requests"], command["period"], actor, date, payload["number"])
@@ -67,15 +67,36 @@ def execute(payload):
         authorize(actor == "manager")
         require(item["status"] != "Verified", "This update has already been verified.")
         item.setdefault("followUps", []).append(dict(by=actor, date=date, note=command["note"]))
-    elif op == "submit":
-        authorize(payload["headDepartment"] == item["department"])
-        require(item["status"] in ("Requested", "Returned"),
-                "This request is no longer open for submission.")
-        item["attempts"].append(dict(results=command["results"], evidence=command["evidence"],
-                                     by=actor, date=date))
-        item["status"] = "Manager review" if payload["technicalChief"] else "Submitted"
+    elif op == "escalate":
+        authorize(actor == "manager" and command["recipient"] in payload["contacts"])
+        require(item["status"] != "Verified", "This request is complete.")
+        item.setdefault("escalations", []).append(dict(recipient=command["recipient"], by=actor, date=date, note=command["note"]))
+    elif op in ("delegate", "submit"):
+        tasks = [a for a in item.get("assignments", []) if a["round"] == len(item["attempts"])]
+        if op == "delegate":
+            assignee = command["assignee"]
+            authorize(actor == payload["owner"] and assignee in payload["delegates"])
+            require(item["status"] in ("Requested", "Returned"), "This request is no longer open for delegation.")
+            require(date <= command["due"] <= max(item["due"], date), "Choose an internal deadline within the remaining response period.")
+            require(all(a["assignee"] != assignee for a in tasks), "This person already has a task for this response.")
+            item.setdefault("assignments", []).append(dict(assignee=assignee, by=actor, date=date, due=command["due"],
+                instructions=command["instructions"], round=len(item["attempts"])))
+            return item
+        task = next((a for a in tasks if a["assignee"] == actor and "reply" not in a), None)
+        authorize(item["status"] in ("Requested", "Returned") and (task or (not tasks and actor == payload["owner"])))
+        results, evidence = command["results"], command["evidence"]
+        if task:
+            task["reply"] = dict(results=results, evidence=evidence, date=date)
+            if any("reply" not in a for a in tasks):
+                return item
+            if len(tasks) > 1:
+                def combined(field):
+                    return "\n".join(payload["delegates"][a["assignee"]] + " · " + a["reply"][field] for a in tasks)
+                results, evidence = combined("results"), combined("evidence")
+        item["attempts"].append(dict(results=results, evidence=evidence, by=actor, date=date))
+        item["status"] = "Manager review" if task else "Submitted"
     elif op == "review" and payload["managerDepartment"]:
-        authorize(payload["managerDepartment"] == item["department"])
+        authorize(payload["managerDepartment"] == item["department"] and item["status"] == "Manager review")
         require(item["status"] == "Manager review" and item["attempts"],
                 "Select a submission awaiting manager review.")
         last = item["attempts"][-1]

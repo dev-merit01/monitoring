@@ -5,9 +5,9 @@ import {
   ensure,
   identity,
   isHead,
-  canSubmitReturn,
+  roster,
+  isOwner,
   isTechnicalChief,
-  isTechnicalManager,
   engineeringUnits,
   observesDepartment,
   readsBoardReports,
@@ -26,6 +26,21 @@ const templateSchema = z.strictObject({
 })
 export type RequestTemplate = z.infer<typeof templateSchema>
 const schema = z.discriminatedUnion('op', [
+  z.strictObject({
+    ...base,
+    op: z.literal('delegate'),
+    id: short,
+    assignee: short,
+    due: z.iso.date(),
+    instructions: narrative,
+  }),
+  z.strictObject({
+    ...base,
+    op: z.literal('escalate'),
+    id: short,
+    recipient: short,
+    note: narrative,
+  }),
   z.strictObject({
     ...base,
     op: z.literal('followUp'),
@@ -87,6 +102,17 @@ export interface Update {
   by: string
   date: string
   status: 'Requested' | 'Manager review' | 'Submitted' | 'Returned' | 'Verified'
+  owner?: string
+  assignments?: {
+    assignee: string
+    by: string
+    due: string
+    instructions: string
+    date: string
+    round: number
+    reply?: { results: string; evidence: string; date: string }
+  }[]
+  escalations?: { recipient: string; by: string; date: string; note: string }[]
   followUps?: { by: string; date: string; note: string }[]
   attempts: Attempt[]
 }
@@ -104,18 +130,46 @@ export interface BoardReport {
     reviewer: string
     note: string
   }[]
-  outstanding: { department: string; title: string; status: Update['status'] }[]
+  outstanding: {
+    department: string
+    title: string
+    status: Update['status']
+  }[]
 }
 export interface Reporting {
   templates?: RequestTemplate[]
   requests: Update[]
   reports: BoardReport[]
 }
+export const departmentHead = (dept: string) =>
+  Object.values(roster).find((p) => p.dept === dept && isHead(p.id))!
+export const delegates = (dept: string) =>
+  Object.values(roster).filter(
+    (p) => p.dept === dept && (isOwner(p.id) || isTechnicalChief(p.id)),
+  )
+export const escalationContacts = (dept: string) =>
+  Object.values(roster).filter(
+    (p) =>
+      (p.dept === dept && p.id.startsWith('director-')) ||
+      (engineeringUnits.some((d) => d === dept) && p.id === 'oversea'),
+  )
+export const activeAssignments = (item: Update) =>
+  (item.assignments ?? []).filter((a) => a.round === item.attempts.length)
+export const openForReply = (item: Update) =>
+  item.status === 'Requested' || item.status === 'Returned'
+export function canRespond(item: Update, actor: string) {
+  if (!openForReply(item)) return false
+  const tasks = activeAssignments(item)
+  return tasks.length
+    ? tasks.some((a) => a.assignee === actor && !a.reply)
+    : departmentHead(item.department).id === actor
+}
 export const isME = (actor: string) =>
   actor === 'manager' || actor === 'reviewer'
 export const canUseReturns = (actor: string) =>
   isME(actor) ||
   isHead(actor) ||
+  isOwner(actor) ||
   observesDepartment(actor) ||
   readsBoardReports(actor) ||
   actor === 'oversea'
@@ -136,7 +190,9 @@ export function reportingScope(state: State, actor: string): Reporting {
         ? data.requests.filter(
             (item) => item.department === identity(actor).dept,
           )
-        : [],
+        : data.requests.filter((r) =>
+            r.assignments?.some((a) => a.assignee === actor),
+          ),
     reports: readsBoardReports(actor) ? data.reports : [],
   }
 }
@@ -172,6 +228,7 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
       due,
       by: actor,
       date: state.date,
+      owner: departmentHead(department).id,
       status: 'Requested',
       attempts: [],
     })
@@ -219,25 +276,70 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
     ;(item.followUps ??= []).push({ by: actor, date: state.date, note: c.note })
     return
   }
-  if (c.op === 'submit') {
+  check(item)
+  if (c.op === 'escalate') {
     check(
-      item &&
-        canSubmitReturn(actor) &&
-        item.department === identity(actor).dept,
+      actor === 'manager' &&
+        escalationContacts(item.department).some((p) => p.id === c.recipient),
     )
-    ensure(
-      item.status === 'Requested' || item.status === 'Returned',
-      'This request is no longer open for submission.',
-    )
-    item.attempts.push({
-      results: c.results,
-      evidence: c.evidence,
+    ensure(item.status !== 'Verified', 'This request is complete.')
+    ;(item.escalations ??= []).push({
+      recipient: c.recipient,
       by: actor,
       date: state.date,
+      note: c.note,
     })
-    item.status = isTechnicalChief(actor) ? 'Manager review' : 'Submitted'
-  } else if (isTechnicalManager(actor)) {
-    check(item && item.department === identity(actor).dept)
+    return
+  }
+  if (c.op === 'delegate') {
+    check(
+      actor === departmentHead(item.department).id &&
+        delegates(item.department).some((p) => p.id === c.assignee),
+    )
+    ensure(openForReply(item), 'This request is no longer open for delegation.')
+    ensure(
+      c.due >= state.date &&
+        c.due <= (item.due < state.date ? state.date : item.due),
+      'Choose an internal deadline within the remaining response period.',
+    )
+    ensure(
+      !activeAssignments(item).some((a) => a.assignee === c.assignee),
+      'This person already has a task for this response.',
+    )
+    ;(item.assignments ??= []).push({
+      assignee: c.assignee,
+      by: actor,
+      date: state.date,
+      due: c.due,
+      instructions: c.instructions,
+      round: item.attempts.length,
+    })
+    return
+  }
+  if (c.op === 'submit') {
+    check(canRespond(item, actor))
+    const tasks = activeAssignments(item)
+    const task = tasks.find((a) => a.assignee === actor)
+    let { results, evidence } = c
+    if (task) {
+      task.reply = { results, evidence, date: state.date }
+      if (tasks.some((a) => !a.reply)) return
+      if (tasks.length > 1) {
+        results = tasks
+          .map((a) => identity(a.assignee).name + ' · ' + a.reply!.results)
+          .join('\n')
+        evidence = tasks
+          .map((a) => identity(a.assignee).name + ' · ' + a.reply!.evidence)
+          .join('\n')
+      }
+    }
+    item.attempts.push({ results, evidence, by: actor, date: state.date })
+    item.status = task ? 'Manager review' : 'Submitted'
+  } else if (isHead(actor)) {
+    check(
+      item.department === identity(actor).dept &&
+        item.status === 'Manager review',
+    )
     const last = item.attempts.at(-1)
     ensure(
       item.status === 'Manager review' && last && !last.managerReview,
