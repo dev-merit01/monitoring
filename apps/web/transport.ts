@@ -12,6 +12,7 @@ export type Endpoint = 'state' | 'login' | 'logout' | 'switch' | 'command'
 export type Body = {
   actor?: string
   password?: string
+  username?: string
   otp?: string
   revision?: number
   command?: unknown
@@ -26,6 +27,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public testLogin = false,
   ) {
     super(message)
   }
@@ -46,6 +48,7 @@ export const remote: Transport = {
       throw new ApiError(
         json?.error || 'The service could not complete this request.',
         result.status,
+        json?.testLogin === true,
       )
     return json
   },

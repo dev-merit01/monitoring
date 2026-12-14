@@ -96,12 +96,12 @@ function Brand() {
         <path stroke="#43dbc2" d="M27 31V5M35 24V12"/>
       </g>
     </svg>
-    <span>Meridian</span>
+    <span>ZBC M&amp;E Hub</span>
   </div>
 }
 
-export function Login({onLogin,busy=false,error}: {
-  onLogin:(password:string,otp:string)=>void;busy?:boolean;error?:string
+export function Login({onLogin,busy=false,error,testLogin=false}: {
+  testLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
 }) {
   return <main className="signin">
     <div className="signin-aside">
@@ -122,17 +122,18 @@ export function Login({onLogin,busy=false,error}: {
         event.preventDefault()
         if(busy) return
         const form=new FormData(event.currentTarget)
-        onLogin(String(form.get('password')??''),String(form.get('otp')??'').trim())
+        onLogin(String(form.get('password')??''),testLogin ? undefined : String(form.get('otp')??'').trim(),testLogin ? String(form.get('username')??'').trim() : undefined)
       }}>
-        <div><Badge tone="info">Local demonstration</Badge></div>
+        <div><Badge tone="info">ZBC demonstration</Badge></div>
         <div>
           <h1>Presenter sign in</h1>
-          <p className="muted">Use the credentials for this local workspace.</p>
+          <p className="muted">{testLogin ? 'Enter your demo username and password.' : 'Enter your password and authenticator code.'}</p>
         </div>
+        {testLogin && <Field label="Username"><input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={64}/></Field>}
         <Field label="Password"><input type="password" name="password" autoComplete="current-password" required maxLength={256}/></Field>
-        <Field label="One-time code" hint="Enter six digits from your authenticator.">
+        {!testLogin && <Field label="One-time code" hint="Enter six digits from your authenticator.">
           <input type="text" name="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required/>
-        </Field>
+        </Field>}
         {error && <div className="error" role="alert">{error}</div>}
         <Button variant="primary" type="submit" disabled={busy}>{busy?'Signing in…':'Sign in'}</Button>
         <div className="signin-note small muted"><LockKeyhole aria-hidden="true" size={16}/>Use fictional records only. No external correspondence.</div>

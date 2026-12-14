@@ -29,6 +29,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   const [error, fail] = useState(''),
     [message, announce] = useState(''),
     [page, show] = useState('')
+  const [testLogin,setTestLogin]=useState(false)
   const busy = phase !== 'idle',
     inFlight = useRef(false)
   const go = (p: string) => {
@@ -53,7 +54,7 @@ export function Workspace({ transport }: { transport: Transport }) {
       if (e instanceof ApiError && e.status === 401) {
         set(null)
         show('')
-        if (path === 'state') return false
+        if (path === 'state') {setTestLogin(e.testLogin);return false}
       }
       if (e instanceof ApiError && e.status === 409) {
         try {
@@ -84,7 +85,8 @@ export function Workspace({ transport }: { transport: Transport }) {
   if (!view)
     return (
       <Login
-        onLogin={(password, otp) => void request('login', { password, otp })}
+        testLogin={testLogin}
+        onLogin={(password, otp, username) => void request('login', { password, otp, username })}
         error={error}
         busy={busy}
       />

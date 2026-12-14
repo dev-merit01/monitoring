@@ -14,6 +14,8 @@ const ttl=60*60*1000
 const tokenKey=(token:string)=>createHash('sha256').update(token).digest('hex')
 export class PresenterAuth {
  private sessions=new Map<string,Session>()
+ private tester?: {username:string;hash:Buffer}
+ get testLoginEnabled(){return !!this.tester}
  private failures=0
  private retryAfter=0
  private lastCounter=-1
@@ -26,25 +28,34 @@ export class PresenterAuth {
   const url=new URL(env.API_ORIGIN||'http://localhost:3000')
   if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))throw new Error('Use a loopback or HTTPS browser origin.')
   const salt=randomBytes(24)
-  return new PresenterAuth(await derive(pass,salt),salt,new TOTP({secret}),url.origin,now)
+  const auth=new PresenterAuth(await derive(pass,salt),salt,new TOTP({secret}),url.origin,now)
+  if(env.DEMO_TEST_USERNAME || env.DEMO_TEST_PASSWORD){
+    const username=env.DEMO_TEST_USERNAME, password=env.DEMO_TEST_PASSWORD
+    if(!username || !password || password.length<12 || password.length>256)throw new Error('Invalid test account configuration.')
+    auth.tester={username,hash:await derive(password,salt)}
+  }
+  return auth
  }
  private get options(){
    return {httpOnly:true,sameSite:'strict' as const,secure:this.origin.startsWith('https:'),path:'/api'}
  }
- async login(password:string,code:string,res:Response){
+ async login(password:string,code:string|undefined,res:Response,username?:string){
    if(this.busy||this.now()<this.retryAfter)return 'busy'
    this.busy=true
    try{
      const result=await derive(password,this.salt)
      const timestamp=this.now()
-     const match=this.otp.validate({timestamp,token:code,window:1})
+     const match=code ? this.otp.validate({timestamp,token:code,window:1}) : null
      const counter=Math.floor(timestamp/30000)+(match??0)
-     if(!timingSafeEqual(result,this.hash)||match===null||counter<=this.lastCounter){
+     const valid = username !== undefined
+       ? !!this.tester && timingSafeEqual(result,this.tester.hash) && username===this.tester.username
+       : timingSafeEqual(result,this.hash) && match!==null && counter>this.lastCounter
+     if(!valid){
        this.failures++
        if(this.failures>=3)this.retryAfter=timestamp+Math.min(60000,1000*2**(this.failures-3))
        return 'invalid'
      }
-     this.lastCounter=counter
+     if(username===undefined)this.lastCounter=counter
      this.failures=0
      this.retryAfter=0
      for(const [id,s] of this.sessions)if(s.expires<=timestamp)this.sessions.delete(id)
