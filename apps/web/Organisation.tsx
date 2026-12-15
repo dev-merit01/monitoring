@@ -69,7 +69,7 @@ export default function Organisation() {
     }))
     .filter((g) => g.units.length)
   return (
-    <div className="stack">
+    <div className="stack directory">
       <PageTitle
         title="ZBC organisation"
         subtitle="Presentation directory · Fictional staff and demonstration assignments"
@@ -77,20 +77,22 @@ export default function Organisation() {
       <Field label="Find a team, role or person">
         <input
           type="search"
+          placeholder="Search by name, role or team"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       </Field>
       {groups.map((group) => (
         <Panel key={group.name} title={group.name}>
-          <div className="cols2">
+          <div className="team-grid">
             {group.units.map((unit) => (
-              <section className="stack" key={unit.label}>
+              <section className="team-card" key={unit.label}>
                 <h3>{unit.label}</h3>
                 <ul>
                   {unit.staff.map((p) => (
                     <li key={p.id}>
-                      <strong>{p.role}</strong> · {p.name}
+                      <span className="staff-initials" aria-hidden>{p.name.split(' ').slice(0, 2).map(part => part[0]).join('')}</span>
+                      <span><strong>{p.name}</strong><small>{p.role}</small></span>
                     </li>
                   ))}
                 </ul>

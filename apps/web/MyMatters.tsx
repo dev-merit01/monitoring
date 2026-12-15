@@ -1,8 +1,11 @@
+import { useState } from 'react'
+import { ArrowUpRight, ListChecks } from 'lucide-react'
 import { Badge, Button, Empty, PageTitle, Panel } from '../../packages/ui'
 import type { Screen } from './Workspace'
 import { openMatter } from './module-links'
 
 export default function MyMatters({ state, actor, go }: Screen) {
+  const [overdueOnly, setOverdueOnly] = useState(false)
   const assignments = state.work.tasks
     .filter((t) => t.kind === 'board' && t.owner === actor)
     .flatMap((t) => {
@@ -13,20 +16,26 @@ export default function MyMatters({ state, actor, go }: Screen) {
       )
       return rec ? [{ ...t, matter: rec }] : []
     })
+  const late = assignments.filter((a) => a.due < state.date)
+  const visible = overdueOnly ? late : assignments
   return (
     <div className="stack">
       <PageTitle
         title="My work"
+        actions={<Button onClick={() => go('board')}>Open register <ArrowUpRight size={15} aria-hidden /></Button>}
         subtitle="Your assigned actions, verification requests and decisions."
       />
       <Panel
         title="Assigned to me"
-        actions={<Badge>{assignments.length}</Badge>}
       >
-        {!assignments.length ? (
+        <div className="work-switch" role="group" aria-label="Assignment filters">
+          <button aria-pressed={!overdueOnly} onClick={() => setOverdueOnly(false)}>All assignments <span>{assignments.length}</span></button>
+          <button aria-pressed={overdueOnly} onClick={() => setOverdueOnly(true)}>Overdue <span>{late.length}</span></button>
+        </div>
+        {!visible.length ? (
           <Empty
-            title="You’re up to date"
-            detail="New assignments will appear here."
+            title={<><ListChecks size={22} aria-hidden /> {overdueOnly ? 'No overdue assignments' : 'You’re up to date'}</>}
+            detail={overdueOnly ? undefined : 'New assignments will appear here.'}
           />
         ) : (
           <div className="table-wrap">
@@ -39,7 +48,7 @@ export default function MyMatters({ state, actor, go }: Screen) {
                 </tr>
               </thead>
               <tbody>
-                {assignments.map((a) => (
+                {visible.map((a) => (
                   <tr key={a.id}>
                     <td>
                       <button
@@ -63,9 +72,7 @@ export default function MyMatters({ state, actor, go }: Screen) {
           </div>
         )}
       </Panel>
-      <div>
-        <Button onClick={() => go('board')}>Open register</Button>
-      </div>
+
     </div>
   )
 }
