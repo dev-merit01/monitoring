@@ -1,3 +1,4 @@
+import { ArrowDown, ClipboardList, CircleCheck, Clock3, Inbox, Plus, SlidersHorizontal } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import {
   departmentLabel,
@@ -159,6 +160,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
     (r) => filter === 'All statuses' || r.status === filter,
   )
   const item = visible.find((r) => r.id === selected) ?? visible[0]
+  const verified = scoped.filter(r => r.status === 'Verified')
   const snapshots = reports
     .filter((r) => r.period === period)
     .slice()
@@ -217,6 +219,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
   }
   return (
     <div className="stack returns-workspace">
+      <header className="returns-header">
       <PageTitle
         title={
           actor === 'manager'
@@ -233,54 +236,6 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
               : departmentLabel(identity(actor).dept) + ' departmental updates'
         }
       />
-      {requests.some(
-        (r) =>
-          r.status !== 'Verified' &&
-          r.escalations?.some((e) => e.recipient === actor),
-      ) && (
-        <Panel title="Escalations for your attention">
-          <ul>
-            {requests
-              .filter(
-                (r) =>
-                  r.status !== 'Verified' &&
-                  r.escalations?.some((e) => e.recipient === actor),
-              )
-              .map((r) => (
-                <li key={r.id}>
-                  <button
-                    className="clickable"
-                    onClick={() => openRequest(r, true)}
-                  >
-                    {r.title}
-                  </button>{' '}
-                  ·{' '}
-                  {
-                    r.escalations?.filter((e) => e.recipient === actor).at(-1)
-                      ?.note
-                  }
-                </li>
-              ))}
-          </ul>
-        </Panel>
-      )}
-      {reminders.length > 0 && (
-        <Panel title="Deadline reminders">
-          <ul>
-            {reminders.map(({ name, due, request }, i) => (
-              <li key={i}>
-                <button
-                  className="clickable"
-                  onClick={() => openRequest(request, true)}
-                >
-                  {request.title}
-                </button>{' '}
-                · {name} · {deadlineLabel(due, state.date)}
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
       <div className="reporting-toolbar">
         <Field label="Reporting month">
           <input
@@ -303,6 +258,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
               create(false)
             }}
           >
+            <SlidersHorizontal size={15} aria-hidden />
             {editing ? 'Close templates' : 'Manage templates'}
           </Button>
         )}
@@ -316,18 +272,38 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
               chooseTemplate('')
             }}
           >
+            <Plus size={16} aria-hidden />
             {creating ? 'Cancel request' : 'Request an update'}
           </Button>
         )}
       </div>
+      </header>
+      {!executive && (
+        <section className="cycle-overview" aria-label="Reporting cycle overview">
+          <div className="cycle-total">
+            <ClipboardList size={20} aria-hidden />
+            <strong>{scoped.length}</strong><span>Requested updates</span>
+          </div>
+          <div className="cycle-stats">
+            <div className="cycle-caption"><strong>Verification progress</strong><span>{verified.length} of {scoped.length} verified</span></div>
+            <progress aria-label="Verified updates this month" value={verified.length} max={scoped.length || 1}/>
+            <div className="cycle-legend">
+              <span><CircleCheck size={15} aria-hidden /> {verified.length} verified</span>
+              <span><Inbox size={15} aria-hidden /> {scoped.filter(r => r.status === 'Submitted').length} awaiting verification</span>
+            </div>
+          </div>
+          <button className="queue-jump" onClick={() => revealHeading('requests-heading')}>View requests <ArrowDown size={15} aria-hidden /></button>
+        </section>
+      )}
       {actor === 'manager' && !creating && !editing && (
         <Panel
+          className="attention-board"
           title="Work needing attention"
           subtitle={
             'Reporting month ' + period + ' · Workspace date ' + state.date
           }
         >
-          <div className="cols2">
+          <div className="attention-lanes">
             {[
               {
                 label: 'Overdue departmental responses',
@@ -375,6 +351,54 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
               </section>
             ))}
           </div>
+        </Panel>
+      )}
+      {requests.some(
+        (r) =>
+          r.status !== 'Verified' &&
+          r.escalations?.some((e) => e.recipient === actor),
+      ) && (
+        <Panel title="Escalations for your attention">
+          <ul>
+            {requests
+              .filter(
+                (r) =>
+                  r.status !== 'Verified' &&
+                  r.escalations?.some((e) => e.recipient === actor),
+              )
+              .map((r) => (
+                <li key={r.id}>
+                  <button
+                    className="clickable"
+                    onClick={() => openRequest(r, true)}
+                  >
+                    {r.title}
+                  </button>{' '}
+                  ·{' '}
+                  {
+                    r.escalations?.filter((e) => e.recipient === actor).at(-1)
+                      ?.note
+                  }
+                </li>
+              ))}
+          </ul>
+        </Panel>
+      )}
+      {reminders.length > 0 && (
+        <Panel className="deadline-feed" title={<><Clock3 size={17} aria-hidden /> Deadline reminders</>}>
+          <ul>
+            {reminders.map(({ name, due, request }, i) => (
+              <li key={i}>
+                <button
+                  className="clickable"
+                  onClick={() => openRequest(request, true)}
+                >
+                  {request.title}
+                </button>{' '}
+                · {name} · {deadlineLabel(due, state.date)}
+              </li>
+            ))}
+          </ul>
         </Panel>
       )}
       {editing && (
@@ -458,7 +482,8 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
       {!executive && (
         <div className="cols2 request-split">
           <Panel
-            title="Departmental requests"
+            className="request-inbox"
+            title={<span id="requests-heading" tabIndex={-1}>Departmental requests</span>}
             subtitle={
               scoped.length
                 ? scoped.length +
@@ -507,6 +532,8 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
           {item && (
             <Panel
               key={item.id}
+              className="request-dossier"
+              actions={<Badge tone={item.status === 'Verified' ? 'good' : 'info'}>{item.status}</Badge>}
               title={
                 <span id="return-detail" tabIndex={-1}>
                   {item.title}
@@ -722,7 +749,8 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
                   </section>
                 ))}
                 {canRespond(item, actor) && (
-                  <form className="stack" onSubmit={(e) => submit(e, 'submit')}>
+                  <form className="stack response-sheet" onSubmit={(e) => submit(e, 'submit')}>
+                    <h3>Submit departmental results</h3>
                     {!offline && <EvidenceInput/>}
                     <Field label="Departmental results">
                       <textarea
@@ -780,6 +808,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
       )}
       {(me || executive) && (
         <Panel
+          className="snapshot-library"
           title="Board reports"
           actions={
             me && (
