@@ -24,6 +24,8 @@ jobs:
       - run: npm install -g pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --audit-level high
+      - name: Install meeting document readers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils antiword
       - run: pnpm typecheck && pnpm test
       - run: pnpm build && pnpm portable
       - name: Verify isolated Compose startup and tenant persistence
