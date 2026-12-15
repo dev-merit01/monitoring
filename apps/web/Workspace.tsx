@@ -20,7 +20,8 @@ export interface Screen extends View {
   requestError?:string
   busy: boolean
   run: Run
-  go: (page: string) => void
+  go: (page: string, returnId?: string) => void
+  returnId?: string
   page: string
   offline: boolean
 }
@@ -33,7 +34,9 @@ export function Workspace({ transport }: { transport: Transport }) {
   const [testLogin,setTestLogin]=useState(false)
   const busy = phase !== 'idle',
     inFlight = useRef(false)
-  const go = (p: string) => {
+  const [returnId, setReturnId] = useState<string>()
+  const go = (p: string, id?: string) => {
+    setReturnId(id)
     show(p)
     fail('')
     announce('')
@@ -81,6 +84,30 @@ export function Workspace({ transport }: { transport: Transport }) {
     const t = setTimeout(() => announce(''), 4300)
     return () => clearTimeout(t)
   }, [message])
+  useEffect(() => {
+    if (page !== 'my-work' || transport.offline) return
+    let active = true
+    let reading = false
+    async function refresh() {
+      if (reading || inFlight.current || document.hidden) return
+      reading = true
+      try {
+        const latest = await transport.send('state')
+        if (active && !inFlight.current) {
+          set(current => current && latest?.actor === current.actor && latest.revision >= current.revision ? latest : current)
+        }
+      } catch (e) {
+        if (active && !inFlight.current) {
+          if (e instanceof ApiError && e.status === 401) { set(null); setTestLogin(e.testLogin) }
+          else fail('Could not refresh assignments. The last loaded list is shown.')
+        }
+      } finally { reading = false }
+    }
+    void refresh()
+    window.addEventListener('focus', refresh)
+    const timer = window.setInterval(refresh, 30000)
+    return () => { active = false; window.removeEventListener('focus', refresh); window.clearInterval(timer) }
+  }, [page, transport])
   if (phase === 'starting')
     return <main className="loading">Opening the workspace…</main>
   if (!view)
@@ -108,6 +135,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     requestError:error,
     page: active,
     go,
+    returnId,
     run,
     busy,
     offline: transport.offline,

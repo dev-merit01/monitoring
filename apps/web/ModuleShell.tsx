@@ -74,6 +74,7 @@ export function menuEntries(
         ]
       : []),
     ...(returns ? [{ id: 'returns', label: 'Returns & Verification', icon: FileCheck2 }] : []),
+    ...(!board && returns ? [{ id: 'my-work', label: 'My work', icon: ListChecks }] : []),
     { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
     ...modules
       .filter((m) => !m.available)

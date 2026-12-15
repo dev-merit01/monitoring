@@ -1,5 +1,5 @@
 import { ArrowDown, ClipboardList, CircleCheck, Clock3, Inbox, Plus, SlidersHorizontal } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   departmentLabel,
   departments,
@@ -113,7 +113,7 @@ function Report({ report }: { report: BoardReport }) {
     </article>
   )
 }
-export default function DepartmentReturns({ state, actor, busy, run, offline }: Screen) {
+export default function DepartmentReturns({ state, actor, busy, run, offline, returnId }: Screen) {
   const { requests, reports } = state.reporting ?? {
     requests: [],
     reports: [],
@@ -122,12 +122,14 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
   const months = [...new Set([...requests, ...reports].map((r) => r.period))]
     .sort()
     .reverse()
+  const linked = requests.find(r => r.id === returnId)
   const [period, setPeriod] = useState(
-    actor === 'manager'
+    linked?.period ?? (actor === 'manager'
       ? state.date.slice(0, 7)
-      : (months[0] ?? state.date.slice(0, 7)),
+      : (months[0] ?? state.date.slice(0, 7))),
   )
-  const [selected, select] = useState('')
+  const [selected, select] = useState(linked?.id ?? '')
+  useEffect(() => { if (returnId) revealHeading('return-detail') }, [returnId])
   const [reportId, selectReport] = useState('')
   const [creating, create] = useState(false)
   const templates = state.reporting?.templates ?? []
@@ -146,6 +148,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
   ]
   const preferenceKey = 'meridian.returns.status.' + actor
   const [filter, filterBy] = useState(() => {
+    if (linked) return 'All statuses'
     try {
       const saved = localStorage.getItem(preferenceKey)
       if (saved && filters.includes(saved)) return saved

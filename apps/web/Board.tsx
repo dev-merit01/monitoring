@@ -159,7 +159,8 @@ export default function Board(x: Screen) {
       );
       if (id) {
         choose(matters.some((m) => m.id === id) ? id : "");
-        setAction("");
+        const action = new URLSearchParams(window.location.hash.slice(1)).get("action");
+        setAction(matters.find(m => m.id === id)?.actions.find(a => a.id === action)?.id ?? "");
         setFailed(false);
       }
     }
