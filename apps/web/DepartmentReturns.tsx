@@ -281,7 +281,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
           </ul>
         </Panel>
       )}
-      <div className="spread">
+      <div className="reporting-toolbar">
         <Field label="Reporting month">
           <input
             list="request-months"
@@ -456,7 +456,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline }: 
         </Panel>
       )}
       {!executive && (
-        <div className="cols2">
+        <div className="cols2 request-split">
           <Panel
             title="Departmental requests"
             subtitle={

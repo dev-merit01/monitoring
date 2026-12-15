@@ -105,7 +105,7 @@ export default function Meetings({ state, actor, busy, run, offline }: Screen) {
         />
       ) : (
         <>
-          <Field label="Meeting">
+          <Field label="Meeting" className="meeting-picker">
             <select
               value={active.key}
               onChange={(e) => {
@@ -128,6 +128,7 @@ export default function Meetings({ state, actor, busy, run, offline }: Screen) {
             </select>
           </Field>
           <Panel
+            className="meeting-record"
             title={active.name}
             subtitle={active.date + ' · ' + active.audience}
             actions={
@@ -160,7 +161,7 @@ export default function Meetings({ state, actor, busy, run, offline }: Screen) {
                 <tbody>
                   {active.items.map((m) => (
                     <tr key={m.id}>
-                      <td>{m.id}</td>
+                      <td><span className="record-ref">{m.id}</span></td>
                       <td>{m.matter ?? ('Earlier record title · ' + m.title)}</td>
                       <td>{m.resolution}</td>
                       <td>{m.minute}</td>
