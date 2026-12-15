@@ -36,6 +36,17 @@ export const remote: Transport = {
   offline: false,
   async send(path, body) {
     const upload = path==='command' ? body?.command as {type?:string;file?:File;meeting?:string;date?:string;audience?:string} : undefined
+    const submission = body?.command as {type?: string; op?: string; file?: File} | undefined
+    if (path === 'command' && submission?.op === 'submit' && submission.file instanceof File && submission.file.size) {
+      const {file, ...command} = submission
+      const form = new FormData()
+      form.append('file', file)
+      form.append('envelope', JSON.stringify({...body, command}))
+      const res = await fetch('/api/evidence', {method:'POST', credentials:'same-origin', body:form})
+      const result = await res.json().catch(() => null)
+      if (!res.ok) throw new ApiError(result?.error || 'Upload failed. Please try again.', res.status)
+      return result
+    }
     const file=upload?.type==='uploadMinutes' ? upload.file : undefined
     const endpoint=file && upload ? 'minutes-file?'+new URLSearchParams({
       meeting:upload.meeting ?? '',date:upload.date ?? '',audience:upload.audience ?? '',name:file.name,revision:String(body?.revision)

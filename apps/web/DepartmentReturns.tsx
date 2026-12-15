@@ -26,6 +26,7 @@ import {
   type Update,
 } from '../../modules/returns/workflow'
 import type { Screen } from './Workspace'
+import {EvidenceInput, EvidenceLink} from './Evidence'
 import RequestTemplates from './RequestTemplates'
 import './returns.css'
 
@@ -79,6 +80,8 @@ function Report({ report }: { report: BoardReport }) {
           <dd>{report.outstanding.length}</dd>
         </div>
       </dl>
+      {report.outstanding.some(r=>r.due && r.due<report.date) && <section><h3>Management attention</h3>
+        {report.outstanding.filter(r=>r.due && r.due<report.date).map(r=><p key={r.department+r.title}>{r.title} · {departmentLabel(r.department)} · overdue since {r.due}</p>)}</section>}
       {report.rows.map((row) => (
         <section key={row.id}>
           <h3>
@@ -100,7 +103,7 @@ function Report({ report }: { report: BoardReport }) {
           <ul>
             {report.outstanding.map((row, i) => (
               <li key={i}>
-                {departmentLabel(row.department)} · {row.title} ({row.status})
+                {departmentLabel(row.department)} · {row.title} ({row.status}) {row.owner && <>· {identity(row.owner).name} </>}{row.due && <>· Due {row.due}{row.due < report.date && " · Overdue"}</>}
               </li>
             ))}
           </ul>
@@ -109,7 +112,7 @@ function Report({ report }: { report: BoardReport }) {
     </article>
   )
 }
-export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
+export default function DepartmentReturns({ state, actor, busy, run, offline }: Screen) {
   const { requests, reports } = state.reporting ?? {
     requests: [],
     reports: [],
@@ -192,6 +195,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
     event.preventDefault()
     const form = event.currentTarget
     const fields = Object.fromEntries(new FormData(form))
+    if(fields.file instanceof File && !fields.file.size)delete fields.file
     const button = (event.nativeEvent as SubmitEvent)
       .submitter as HTMLButtonElement | null
     const extra =
@@ -531,7 +535,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                       {a.reply && (
                         <>
                           <p>{a.reply.results}</p>
-                          <p>Evidence · {a.reply.evidence}</p>
+                          <p>Evidence · {a.reply.evidence}</p><EvidenceLink file={a.reply.file}/>
                         </>
                       )}
                     </section>
@@ -689,7 +693,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                     )}
                     <p>{a.results}</p>
                     <p>
-                      <strong>Evidence</strong> {a.evidence}
+                      <strong>Evidence</strong> {a.evidence}<EvidenceLink file={a.file}/>
                     </p>
                     {a.managerReview && (
                       <p>
@@ -719,6 +723,7 @@ export default function DepartmentReturns({ state, actor, busy, run }: Screen) {
                 ))}
                 {canRespond(item, actor) && (
                   <form className="stack" onSubmit={(e) => submit(e, 'submit')}>
+                    {!offline && <EvidenceInput/>}
                     <Field label="Departmental results">
                       <textarea
                         name="results"

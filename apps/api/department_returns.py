@@ -36,7 +36,8 @@ def board_report(requests, period, actor, date, number):
                 "reviewer": last["review"]["by"], "note": last["review"]["note"],
             })
         else:
-            outstanding.append({k: item[k] for k in ("department", "title", "status")})
+            outstanding.append({k: item[k] for k in ("department", "title", "status", "due")})
+            outstanding[-1]["owner"] = item.get("owner")
     require(rows, "Verify at least one result for this period first.")
     return dict(id=f"BR-{number}", period=period, by=actor, date=date,
                 rows=rows, outstanding=outstanding)

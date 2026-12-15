@@ -27,6 +27,9 @@ export const audiences = [
 export const risks = ['Low', 'Medium', 'High'] as const
 export const priorities = ['Routine', 'Important', 'Urgent'] as const
 type History = {
+  at?: string
+  file?: import('../../packages/shared/evidence').EvidenceFile
+  progress?: number
   date: string
   by: string
   event: string
@@ -36,6 +39,7 @@ type History = {
   revisedDue?: string
 }
 export type BoardAction = {
+  progress?: number
   id: string
   title: string
   owner: string
@@ -187,7 +191,7 @@ const schema = z.discriminatedUnion('op', [
     actions: z.array(assignment).min(1).max(8),
   }),
   z.strictObject({ ...key, op: z.literal('close'), note: detail }),
-  z.strictObject({ ...step, op: z.literal('progress') }),
+  z.strictObject({ ...step, op: z.literal('progress'), progress: z.int().min(0).max(99).optional() }),
   z.strictObject({ ...step, op: z.literal('submit'), evidence: detail }),
   z.strictObject({ ...step, op: z.literal('verify'), accept: z.boolean() }),
   z.strictObject({ ...step, op: z.literal('defer'), due: day }),
@@ -220,6 +224,7 @@ export function boardCommand(s: State, actor: string, raw: unknown) {
     note,
     by: actor,
     date: s.date,
+    at: new Date().toISOString(),
   })
   if (c.op === 'create') {
     check(actor === 'secretary')
@@ -316,7 +321,8 @@ export function boardCommand(s: State, actor: string, raw: unknown) {
   switch (c.op) {
     case 'progress':
       ensure(editable, 'Only outstanding work can receive updates.')
-      a.history.push(stamp('Management update', c.note))
+      if (c.progress !== undefined) a.progress = c.progress
+      a.history.push({ ...stamp('Management update', c.note), ...(c.progress !== undefined && {progress: c.progress}) })
       a.status = 'In progress'
       break
     case 'submit':

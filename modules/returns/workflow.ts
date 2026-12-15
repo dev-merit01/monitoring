@@ -85,6 +85,7 @@ const schema = z.discriminatedUnion('op', [
   z.strictObject({ ...base, op: z.literal('report'), period }),
 ])
 type Attempt = {
+  file?: import('../../packages/shared/evidence').EvidenceFile
   results: string
   evidence: string
   by: string
@@ -110,7 +111,7 @@ export interface Update {
     instructions: string
     date: string
     round: number
-    reply?: { results: string; evidence: string; date: string }
+    reply?: { file?: import('../../packages/shared/evidence').EvidenceFile; results: string; evidence: string; date: string }
   }[]
   escalations?: { recipient: string; by: string; date: string; note: string }[]
   followUps?: { by: string; date: string; note: string }[]
@@ -134,6 +135,8 @@ export interface BoardReport {
     department: string
     title: string
     status: Update['status']
+    owner?: string
+    due?: string
   }[]
 }
 export interface Reporting {
@@ -256,6 +259,8 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
           department: item.department,
           title: item.title,
           status: item.status,
+          owner: item.owner ?? departmentHead(item.department).id,
+          due: item.due,
         })
     }
     ensure(rows.length, 'Verify at least one result for this period first.')

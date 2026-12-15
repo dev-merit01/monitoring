@@ -23,6 +23,7 @@ import {
 } from "../../modules/matters/config";
 import "./board.css";
 import { minuteDrafts } from "../../modules/matters/minute-drafts";
+import { EvidenceInput, EvidenceLink } from "./Evidence";
 import MinutesInbox from "./MinutesInbox";
 import {
   Badge,
@@ -42,6 +43,7 @@ import {
   type Matter,
   type BoardAction,
 } from "../../modules/matters/board";
+import { departmentHead } from "../../modules/returns/workflow";
 import type { Screen } from "./Workspace";
 
 const owners = Object.values(roster).filter((u) => isOwner(u.id));
@@ -49,6 +51,7 @@ const ownerName = (id: string) => roster[id].name + " · " + roster[id].dept;
 const tabs = [
   { id: "Register", icon: List },
   { id: "Board", icon: Columns3 },
+  { id: "Verified & completed", icon: Check },
   { id: "Decision queue", icon: Gavel },
   { id: "Carry forward", icon: RotateCw },
 ] as const;
@@ -63,6 +66,12 @@ const shortDate = new Intl.DateTimeFormat("en-GB", {
 });
 function dateLabel(date: string) {
   return date ? shortDate.format(new Date(date + "T00:00:00Z")) : "—";
+}
+function Progress({ action }: { action: BoardAction }) {
+  const value = action.status === "Closed" || action.status === "Pending verification" ? 100 :
+    action.progress ?? (action.status === "Open" ? 0 : undefined);
+  return value === undefined ? <small>Progress not reported</small> :
+    <span className="action-progress"><progress aria-label={action.title+" progress"} value={value} max={100}/>{value}%</span>;
 }
 function earliestDue(m: Matter) {
   return (
@@ -189,8 +198,12 @@ export default function Board(x: Screen) {
     action = current?.actions.find((a) => a.id === actionId);
   const historical = current ? recordPack(x.state, current) : pack;
   const matchFilter = query.trim().toLowerCase();
+  const verifiedReturns = (x.state.reporting?.requests ?? []).filter(r =>
+    r.status === "Verified" && [r.id,r.title,r.department].join(" ").toLowerCase().includes(matchFilter)
+  );
   const visible = matters
     .filter((m) => {
+      if (tab === "Verified & completed" && !verifiedCount(m)) return false;
       if (tab === "Decision queue" && m.status !== "Awaiting closure")
         return false;
       if (tab === "Carry forward" && m.status === "Closed") return false;
@@ -252,7 +265,7 @@ export default function Board(x: Screen) {
       return (
         <>
           <Status m={m} pack={pack} />
-          <div>Action · {pack.actionLabels[action.status]}</div>
+          <div>{pack.actionLabels[action.status]}</div><Progress action={action}/>
         </>
       );
     if (c === "due")
@@ -283,9 +296,17 @@ export default function Board(x: Screen) {
           )
         }
       />
+      <dl className="register-summary" aria-label="Actions in your workspace">
+        {[
+          ["Open actions", matters.flatMap(m => m.actions).filter(a => a.status !== "Closed").length],
+          ["Overdue actions", matters.flatMap(m => m.actions).filter(a => overdue(a,date)).length],
+          ["Awaiting verification", matters.flatMap(m => m.actions).filter(a => a.status === "Pending verification").length],
+          ["Verified actions", matters.reduce((sum,m) => sum + verifiedCount(m),0)],
+        ].map(([name,total]) => <div key={name}><dt>{name}</dt><dd>{total}</dd></div>)}
+      </dl>
       <div className="matter-views" role="group" aria-label="Register view">
         {tabs.map(({ id, icon: Icon }) => (
-          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+          <button key={id} aria-pressed={tab === id} onClick={() => {setTab(id); setFilters([])}}>
             <Icon size={15} aria-hidden />
             {id}
           </button>
@@ -302,7 +323,7 @@ export default function Board(x: Screen) {
             onChange={(e) => search(e.target.value)}
           />
         </label>
-        <div className="matter-filters" role="group" aria-label="Quick filters">
+        {tab !== "Verified & completed" && <div className="matter-filters" role="group" aria-label="Quick filters">
           {(
             [
               "My items",
@@ -332,7 +353,7 @@ export default function Board(x: Screen) {
               </button>
             );
           })}
-        </div>
+        </div>}
         {tab !== "Board" && (
           <button
             className="matter-density"
@@ -345,7 +366,15 @@ export default function Board(x: Screen) {
           </button>
         )}
       </div>
-      {visible.length === 0 ? (
+      {tab === "Verified & completed" && verifiedReturns.length > 0 && (
+        <section className="completed-returns"><h2>Verified departmental returns</h2>
+          <div className="table-wrap matter-table"><table><thead><tr><th>Return</th><th>Owner</th><th>Verified by</th><th>Verified on</th></tr></thead>
+          <tbody>{verifiedReturns.map(r => {
+            const review = r.attempts.at(-1)?.review;
+            return <tr key={r.id}><td>{r.title}</td><td>{ownerName(r.owner ?? departmentHead(r.department).id)}</td><td>{review && roster[review.by].name}</td><td>{dateLabel(review?.date ?? "")}</td></tr>
+          })}</tbody></table></div></section>
+      )}
+      {visible.length === 0 && tab === "Verified & completed" && verifiedReturns.length ? null : visible.length === 0 ? (
         <Empty
           title="No matching records"
           detail={
@@ -365,6 +394,15 @@ export default function Board(x: Screen) {
             </Button>
           )}
         </Empty>
+      ) : tab === "Verified & completed" ? (
+        <div className="table-wrap matter-table"><table><thead><tr>
+          {["Verified action","Matter","Owner","Submitted","Verified by","Verified on"].map(h=><th key={h}>{h}</th>)}
+        </tr></thead><tbody>{visible.flatMap(m=>m.actions.filter(a=>a.status==="Closed").map(a=>{
+          const verified=a.history.slice().reverse().find(h=>h.event==="Verified"), submitted=a.history.slice().reverse().find(h=>h.event==="Proof submitted");
+          return <tr key={a.id}><td><button className="matter-link" onClick={()=>{open(m.id);setAction(a.id)}}>{a.title}</button></td>
+          <td>{m.matter || m.title}</td><td>{ownerName(a.owner)}</td><td>{dateLabel(submitted?.date || "")}</td>
+          <td>{verified ? roster[verified.by].name : "Unrecorded"}</td><td>{dateLabel(verified?.date || "")}</td></tr>
+        }))}</tbody></table></div>
       ) : tab === "Board" ? (
         <div className="matter-columns">
           {(Object.keys(pack.statusLabels) as Matter["status"][]).map(
@@ -562,6 +600,7 @@ export default function Board(x: Screen) {
                 <p>
                   {ownerName(a.owner)} · Due {dateLabel(a.due)}
                 </p>
+                <Progress action={a}/>
                 <p>
                   <b>Means of verification</b> · {a.means}
                 </p>
@@ -594,10 +633,10 @@ export default function Board(x: Screen) {
                   .join(" · ")}
               </p>
             ) : null}
-            {current.history.length > 0 && (
+            {(current.history.length > 0 || current.actions.some(a=>a.history.length)) && (
               <details>
-                <summary>Resolution history</summary>
-                <History title="Recorded decisions" events={current.history} />
+                <summary>Activity timeline</summary>
+                <History title="Recorded actions and decisions" events={[...current.history,...current.actions.flatMap(a=>a.history.map(h=>({...h,event:a.title+" · "+h.event})))].sort((a,b)=>(a.at ?? a.date).localeCompare(b.at ?? b.date))} />
               </details>
             )}
             {error}
@@ -621,10 +660,10 @@ function History({
         .slice()
         .reverse()
         .map((e, i) => (
-          <div className="record small" key={i}>
-            <strong>{e.event}</strong> · {roster[e.by].name} · {e.date}
+          <div className="record small activity-event" key={i}>
+            <strong>{e.event}</strong> · {roster[e.by].name} · {e.at ? new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Harare",dateStyle:"medium",timeStyle:"short"}).format(new Date(e.at))+" CAT" : dateLabel(e.date)}
             <p>{e.note}</p>
-            {e.evidence && <p>Evidence · {e.evidence}</p>}
+            {e.progress !== undefined && <small>{e.progress}% reported</small>}{e.evidence && <p>Evidence · {e.evidence}</p>}<EvidenceLink file={e.file}/>
             {e.revisedDue && (
               <p>
                 {e.previousDue} → {e.revisedDue}
@@ -643,7 +682,7 @@ type FormProps = {
   ) => Promise<boolean>;
 };
 function Decision({
-  x: { actor, busy, state },
+  x: { actor, busy, state, offline },
   m,
   a,
   save,
@@ -652,6 +691,8 @@ function Decision({
     [proof, setProof] = useState(""),
     [due, setDue] = useState(""),
     [owner, setOwner] = useState("");
+  const [percentage, setPercentage] = useState(String(a.progress ?? 0));
+  const [file,setFile] = useState<File>();
   const editable = a.status === "Open" || a.status === "In progress";
   const comment = (label: string) => (
     <Field label={label}>
@@ -669,6 +710,10 @@ function Decision({
     return (
       <>
         {comment("Management comment")}
+        <Field label="Progress (%)" hint="Record 0–99% while work is underway. Submitting proof marks the action 100% pending verification.">
+          <input type="number" min={0} max={99} step={1} value={percentage} onChange={e=>setPercentage(e.target.value)}/>
+        </Field>
+        {!offline && <EvidenceInput onChange={setFile}/>}
         <Field label="Evidence reference">
           <input
             maxLength={600}
@@ -677,13 +722,13 @@ function Decision({
           />
         </Field>
         <div className="row">
-          <Button disabled={disabled} onClick={() => step("progress")}>
+          <Button disabled={disabled || !/^\d{1,2}$/.test(percentage)} onClick={() => step("progress",{progress:Number(percentage)})}>
             Save progress
           </Button>
           <Button
             variant="primary"
-            disabled={disabled || proof.trim().length < 2}
-            onClick={() => step("submit", { evidence: proof })}
+            disabled={disabled || (!file && proof.trim().length < 2)}
+            onClick={() => step("submit", { evidence: proof.trim() || file?.name, ...(file && {file}) })}
           >
             Submit proof
           </Button>

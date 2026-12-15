@@ -1,3 +1,4 @@
+import {visibleEvidence} from '../../packages/shared/evidence'
 import {createHash} from 'node:crypto'
 import {readMinutes} from './minutes-reader'
 import {readsMinutes,sendMinutes} from '../../modules/matters/minutes'
@@ -109,6 +110,54 @@ class Commands{
      res.attachment(file.name).send(Buffer.from(bytes))
    })
  }
+ @Post('evidence')
+ async evidence(@Req() req:Request,@Res() res:Response){
+   return this.withSession(req,res,async session=>{
+     let form: FormData
+     try {
+       const request = new globalThis.Request('http://localhost/',{method:'POST',headers:{'Content-Type':req.get('content-type')!},body:new Uint8Array(req.body)})
+       form = await request.formData()
+     } catch {return fault(res,400,'Invalid file upload.')}
+     const file=form.get('file')
+     if(!file || typeof file==='string' || !file.size || file.size>8*1024*1024 || file.name.length>180 ||
+       !/\.(pdf|docx|xlsx|jpg|jpeg|png)$/i.test(file.name) || /[\x00-\x1f/\\]/.test(file.name)) return fault(res,422,'Choose a PDF, DOCX, XLSX, JPEG or PNG up to 8 MB.')
+     let envelope
+     try {envelope=changeBody.parse(JSON.parse(String(form.get('envelope'))))} catch{return fault(res,400,'Invalid submission.')}
+     const {actor,revision,command}=envelope
+     if(actor!==session.actor || command.op!=='submit' || !['board','departmentUpdate'].includes(String(command.type))) return fault(res,403,'Unavailable submission.')
+     const bytes=Buffer.from(await file.arrayBuffer())
+     const digest=createHash('sha256').update(bytes).digest('hex')
+     const attachment={digest,name:file.name,size:file.size}
+     const result=await this.store.change(revision,actor,'submitEvidence',async prior=>{
+       try {
+         const round=prior.reporting?.requests.find(r=>r.id===command.id)?.attempts.length ?? 0
+         const updated=command.type==='board' ? apply(prior,actor,command) : await applyDepartmentUpdate(prior,actor,command)
+         if(command.type==='board'){
+           const history=updated.matters.find(m=>m.id===command.id)!.actions.find(a=>a.id===command.action)!.history
+           history[history.length-1].file=attachment
+         } else {
+           const item=updated.reporting!.requests.find(r=>r.id===command.id)!
+           const task=item.assignments?.find(a=>a.round===round && a.assignee===actor)
+           if(task?.reply)task.reply.file=attachment
+           if(item.attempts.length>round && !task)item.attempts[item.attempts.length-1].file=attachment
+         }
+         return updated
+       } catch(error){if(error instanceof Error && error.constructor===Error) throw new UserInputError(error.message);throw error}
+     },'presenter',{digest,bytes})
+     res.json(view(result,actor))
+   })
+ }
+ @Get('evidence/:digest')
+ async downloadEvidence(@Req() req:Request,@Res() res:Response){
+   return this.withSession(req,res,async session=>{
+     const digest=String(req.params.digest)
+     const file=visibleEvidence(project((await this.store.read()).state,session.actor),digest)
+     if(!file)return fault(res,404,'Evidence not available.')
+     const bytes=await this.store.minutesFile(digest)
+     if(!bytes)return fault(res,404,'Evidence not available.')
+     res.attachment(file.name).type('application/octet-stream').send(Buffer.from(bytes))
+   })
+ }
  @Post('command')
  @HttpCode(200)
  async command(@Req() req:Request,@Res() res:Response){
@@ -145,6 +194,11 @@ export async function createService(env:NodeJS.ProcessEnv,now=Date.now){
    res.set({'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'",'Referrer-Policy':'no-referrer'})
    if(!req.headers.host||!hosts.has(req.headers.host))return fault(res,403,'Unrecognised host.')
    if((req.method!=='GET'||req.headers.origin)&&req.headers.origin!==auth.origin)return fault(res,403,'Use the configured application origin.')
+   if(req.method==='POST' && req.path==='/api/evidence'){
+     if(!auth.get(req))return fault(res,401,'Sign in to upload evidence.')
+     if(!req.is('multipart/form-data'))return fault(res,415,'Choose an evidence file.')
+     return next()
+   }
    if(req.method==='POST' && req.path==='/api/minutes-file'){
      if(auth.get(req)?.actor!=='secretary')return fault(res,403,'Only the Secretariat can upload minutes.')
      if(!req.is('application/octet-stream'))return fault(res,415,'Send a document.')
@@ -153,6 +207,7 @@ export async function createService(env:NodeJS.ProcessEnv,now=Date.now){
    if(req.method==='POST'&&!req.is('application/json'))return fault(res,415,'Send a JSON body.')
    next()
  })
+ server.use('/api/evidence',express.raw({type:'multipart/form-data',limit:'9mb',inflate:false}))
  server.use('/api/minutes-file',express.raw({type:'application/octet-stream',limit:'8mb',inflate:false}))
  server.use(express.json({limit:'96kb',inflate:false,strict:true}))
  server.use((err:{status?:number},_req:Request,res:Response,_next:NextFunction)=>fault(res,err.status===413?413:400,'Invalid or oversized request.'))
