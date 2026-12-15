@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { ArrowUpRight, ListChecks } from 'lucide-react'
 import { Badge, Button, Empty, PageTitle, Panel } from '../../packages/ui'
 import type { Screen } from './Workspace'
+import { returnAssignments } from '../../modules/returns/my-work'
+import { canBoard } from '../../modules/matters/board'
 import { openMatter } from './module-links'
 
 export default function MyMatters({ state, actor, go }: Screen) {
   const [overdueOnly, setOverdueOnly] = useState(false)
-  const assignments = state.work.tasks
+  const board = state.work.tasks
     .filter((t) => t.kind === 'board' && t.owner === actor)
     .flatMap((t) => {
       const rec = state.matters.find(
@@ -14,15 +16,17 @@ export default function MyMatters({ state, actor, go }: Screen) {
           'board:' + m.id === t.id ||
           m.actions.some((a) => 'board:' + a.id === t.id),
       )
-      return rec ? [{ ...t, matter: rec }] : []
+      return rec ? [{ ...t, reference: rec.id, action: rec.actions.find(a => 'board:' + a.id === t.id)?.id, task: 'Board resolution', page: 'board' as const }] : []
     })
+  const assignments = [...board, ...returnAssignments(state.reporting?.requests ?? [], actor, state.date)]
+    .sort((a, b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title))
   const late = assignments.filter((a) => a.due < state.date)
   const visible = overdueOnly ? late : assignments
   return (
     <div className="stack">
       <PageTitle
         title="My work"
-        actions={<Button onClick={() => go('board')}>Open register <ArrowUpRight size={15} aria-hidden /></Button>}
+        actions={canBoard(actor) && <Button onClick={() => go('board')}>Open register <ArrowUpRight size={15} aria-hidden /></Button>}
         subtitle="Your assigned actions, verification requests and decisions."
       />
       <Panel
@@ -43,7 +47,7 @@ export default function MyMatters({ state, actor, go }: Screen) {
               <thead>
                 <tr>
                   <th>Assignment</th>
-                  <th>Resolution</th>
+                  <th>Reference</th>
                   <th>Due</th>
                 </tr>
               </thead>
@@ -53,12 +57,13 @@ export default function MyMatters({ state, actor, go }: Screen) {
                     <td>
                       <button
                         className="clickable"
-                        onClick={() => openMatter(a.matter.id, go)}
+                        onClick={() => a.page === 'board' ? openMatter(a.reference, go, a.action) : go('returns', a.id)}
                       >
                         {a.title}
                       </button>
+                      <div className="small muted">{a.task}</div>
                     </td>
-                    <td>{a.matter.id}</td>
+                    <td>{a.reference}</td>
                     <td>
                       {a.due}{' '}
                       {a.due < state.date && (
