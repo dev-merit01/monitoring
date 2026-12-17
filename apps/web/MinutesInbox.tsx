@@ -1,4 +1,11 @@
 import { useState } from 'react'
+import {
+  BookOpen,
+  ChevronDown,
+  Download,
+  ExternalLink,
+  FileText,
+} from 'lucide-react'
 import { audiences } from '../../modules/matters/board'
 import { Field, Panel, Button } from '../../packages/ui'
 import type { Screen } from './Workspace'
@@ -11,7 +18,10 @@ export default function MinutesInbox({
   offline,
   requestError,
   onRecord,
-}: Pick<Screen, 'state' | 'actor' | 'run' | 'busy' | 'offline' | 'requestError'> & {
+}: Pick<
+  Screen,
+  'state' | 'actor' | 'run' | 'busy' | 'offline' | 'requestError'
+> & {
   onRecord?: (index: number) => void
 }) {
   const [file, setFile] = useState<File>()
@@ -22,7 +32,12 @@ export default function MinutesInbox({
   const records = (state.minutes ?? []).slice().reverse()
   return (
     <Panel
-      title="Meeting minutes"
+      className="minutes-inbox"
+      title={
+        <>
+          <BookOpen size={20} aria-hidden="true" /> Meeting minutes
+        </>
+      }
       subtitle="Official minutes sent by the Board Secretariat to M&E."
     >
       {actor === 'secretary' && (
@@ -150,7 +165,9 @@ export default function MinutesInbox({
                 />
               </Field>
             )}
-            {(error || sendError) && <p role="alert">{error || requestError || sendError}</p>}
+            {(error || sendError) && (
+              <p role="alert">{error || requestError || sendError}</p>
+            )}
             <Button type="submit" disabled={busy || reading || !!error}>
               {onRecord ? 'Send minutes and record a matter' : 'Send to M&E'}
             </Button>
@@ -158,32 +175,59 @@ export default function MinutesInbox({
         </details>
       )}
       {records.length === 0 && <p>No minutes have been sent to M&E yet.</p>}
-      {records.map((m, i) => (
-        <details key={i}>
-          <summary>
-            {m.date} · {m.meeting} · Version {m.version}
-          </summary>
-          <p>
-            {m.audience} · Sent by Board Secretariat on {m.sent}
-          </p>
-          {onRecord && (
-            <Button onClick={() => onRecord(records.length - 1 - i)}>
-              Record a matter from these minutes
-            </Button>
-          )}
-          {m.text && <p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p>}
-          {m.attachment && (
-            <a href={'/api/minutes-file/' + m.attachment.digest} download>
-              Download {m.attachment.name}
-            </a>
-          )}
-          {m.document && (
-            <a href={m.document} target="_blank" rel="noopener noreferrer">
-              Open original minutes
-            </a>
-          )}
-        </details>
-      ))}
+      <div className="minutes-grid">
+        {records.map((m, i) => (
+          <details className="minutes-card" key={records.length - 1 - i}>
+            <summary>
+              <span className="minutes-icon">
+                <FileText size={21} aria-hidden="true" />
+              </span>
+              <span className="minutes-label">
+                <strong>{m.meeting}</strong>
+                <span>
+                  <time dateTime={m.date}>{m.date}</time> · {m.audience} ·
+                  Version {m.version}
+                </span>
+              </span>
+              <ChevronDown
+                className="minutes-chevron"
+                size={17}
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="minutes-body">
+              <p className="muted small">
+                Sent by Board Secretariat on {m.sent}
+              </p>
+              {onRecord && (
+                <Button onClick={() => onRecord(records.length - 1 - i)}>
+                  Record a matter from these minutes
+                </Button>
+              )}
+              {m.text && (
+                <p
+                  className="minutes-transcript"
+                  style={{ whiteSpace: 'pre-wrap' }}
+                >
+                  {m.text}
+                </p>
+              )}
+              {m.attachment && (
+                <a href={'/api/minutes-file/' + m.attachment.digest} download>
+                  <Download size={16} aria-hidden="true" /> Download{' '}
+                  {m.attachment.name}
+                </a>
+              )}
+              {m.document && (
+                <a href={m.document} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink size={16} aria-hidden="true" /> Open original
+                  minutes
+                </a>
+              )}
+            </div>
+          </details>
+        ))}
+      </div>
     </Panel>
   )
 }

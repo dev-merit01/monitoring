@@ -1,17 +1,12 @@
 import { useMemo, useState } from 'react'
-import {
-  Badge,
-  Button,
-  Empty,
-  Field,
-  PageTitle,
-  Panel,
-} from '../../packages/ui'
+import { Badge, Button, Empty, Field, Panel } from '../../packages/ui'
 import {
   canReadMeetingPacks,
   groupMeetings,
   type MeetingPack,
 } from '../../modules/matters/meetings'
+import { Archive, CalendarDays, ListChecks } from 'lucide-react'
+import './meetings.css'
 import MinutesInbox from './MinutesInbox'
 import { readsMinutes } from '../../modules/matters/minutes'
 import type { Screen } from './Workspace'
@@ -90,21 +85,16 @@ export default function Meetings({ state, actor, busy, run, offline }: Screen) {
     }
   }
   return (
-    <div className="stack">
-      <PageTitle
-        title="Meetings"
-        subtitle="Review resolutions by meeting and capture the record for the Board."
-      />
-      {readsMinutes(actor) && (
-        <MinutesInbox offline={offline} state={state} actor={actor} run={run} busy={busy} />
-      )}
-      {!active ? (
-        <Empty
-          title="No meetings in your scope"
-          detail="A recorded resolution appears under its meeting."
-        />
-      ) : (
-        <>
+    <div className="stack meetings-workspace">
+      <header className="meetings-hero">
+        <div>
+          <CalendarDays size={26} aria-hidden="true" />
+          <h1>Meetings</h1>
+          <p>
+            Review resolutions by meeting and capture the record for the Board.
+          </p>
+        </div>
+        {active && (
           <Field label="Meeting" className="meeting-picker">
             <select
               value={active.key}
@@ -127,9 +117,31 @@ export default function Meetings({ state, actor, busy, run, offline }: Screen) {
               ))}
             </select>
           </Field>
+        )}
+      </header>
+      {readsMinutes(actor) && (
+        <MinutesInbox
+          offline={offline}
+          state={state}
+          actor={actor}
+          run={run}
+          busy={busy}
+        />
+      )}
+      {!active ? (
+        <Empty
+          title="No meetings in your scope"
+          detail="A recorded resolution appears under its meeting."
+        />
+      ) : (
+        <>
           <Panel
             className="meeting-record"
-            title={active.name}
+            title={
+              <>
+                <ListChecks size={21} aria-hidden="true" /> {active.name}
+              </>
+            }
             subtitle={active.date + ' · ' + active.audience}
             actions={
               actor === 'secretary' ? (
@@ -159,24 +171,46 @@ export default function Meetings({ state, actor, busy, run, offline }: Screen) {
                   </tr>
                 </thead>
                 <tbody>
-                  {active.items.map((m) => (
-                    <tr key={m.id}>
-                      <td><span className="record-ref">{m.id}</span></td>
-                      <td>{m.matter ?? ('Earlier record title · ' + m.title)}</td>
-                      <td>{m.resolution}</td>
-                      <td>{m.minute}</td>
-                      <td>
-                        {m.actions.filter((a) => a.status === 'Closed').length}{' '}
-                        of {m.actions.length}
-                      </td>
-                    </tr>
-                  ))}
+                  {active.items.map((m) => {
+                    const closed = m.actions.filter(
+                      (a) => a.status === 'Closed',
+                    ).length
+                    return (
+                      <tr key={m.id}>
+                        <td>
+                          <span className="record-ref">{m.id}</span>
+                        </td>
+                        <td>
+                          {m.matter ?? 'Earlier record title · ' + m.title}
+                        </td>
+                        <td>{m.resolution}</td>
+                        <td>{m.minute}</td>
+                        <td>
+                          <span className="meeting-progress">
+                            {closed} of {m.actions.length}
+                            {m.actions.length > 0 && (
+                              <progress
+                                value={closed}
+                                max={m.actions.length}
+                                aria-label={`Verified actions for ${m.id}`}
+                              />
+                            )}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
           </Panel>
           <Panel
-            title="Meeting snapshots"
+            className="meeting-archive"
+            title={
+              <>
+                <Archive size={20} aria-hidden="true" /> Meeting snapshots
+              </>
+            }
             subtitle="Each version preserves the register values visible on its capture date."
           >
             {!chosen ? (
