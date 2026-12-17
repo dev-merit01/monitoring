@@ -1,0 +1,146 @@
+.meetings-workspace {
+  container-type: inline-size;
+}
+
+.meetings-hero {
+  display: grid;
+  align-items: center;
+  gap: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  border-radius: 16px;
+  color: white;
+  background:
+    radial-gradient(ellipse at top right, #247873, transparent 62%),
+    linear-gradient(115deg, #112d40, #114f53);
+}
+
+.meetings-hero > div > svg {
+  color: #9ae2cd;
+}
+.meetings-hero h1 {
+  margin: 0.4rem 0;
+  color: white;
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+.meetings-hero p {
+  color: #e2f2ed;
+  max-width: 48ch;
+}
+
+.meetings-hero .meeting-picker {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #70a7a3;
+  border-radius: 10px;
+  background: #174a50;
+}
+.meetings-hero .meeting-picker label {
+  color: white;
+}
+.meetings-hero .meeting-picker select {
+  width: 100%;
+  min-width: 0;
+  background-color: white;
+  color: var(--ink);
+}
+
+.meetings-workspace .panel {
+  border-radius: 12px;
+}
+.meetings-workspace h2 svg,
+.minutes-inbox h2 svg {
+  color: var(--accent);
+  margin-right: 0.3rem;
+}
+.minutes-grid {
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
+}
+.minutes-inbox > details {
+  margin-bottom: 1rem;
+}
+.minutes-card {
+  min-width: 0;
+  background: #f2f7f5;
+  border: 1px solid #ccdfd9;
+  border-radius: 10px;
+}
+.minutes-card > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: inherit;
+  list-style: none;
+}
+.minutes-card > summary::-webkit-details-marker {
+  display: none;
+}
+.minutes-card > summary:hover {
+  background: #e6f1ec;
+}
+.minutes-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.8rem;
+  background: #d6eae1;
+  color: #215c4e;
+  border-radius: 6px;
+}
+.minutes-label {
+  display: grid;
+  gap: 0.3rem;
+}
+.minutes-label > span {
+  color: #465d59;
+  font-size: 0.8rem;
+}
+.minutes-card[open] .minutes-chevron {
+  transform: rotate(180deg);
+}
+.minutes-body {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  border-top: 1px solid #ccdfd9;
+  background: white;
+  border-radius: 0 0 10px 10px;
+}
+.minutes-body .minutes-transcript {
+  margin: 0;
+  line-height: 1.65;
+}
+.minutes-body a {
+  font-weight: 600;
+}
+.meeting-record .table-wrap thead th {
+  background: #e6f1ed;
+  color: #234e46;
+}
+.meeting-progress {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+.meeting-progress progress {
+  width: 5rem;
+  height: 0.45rem;
+  accent-color: var(--accent);
+}
+.meeting-archive .empty {
+  background: #f0f4f8;
+  border: 1px dashed #a9bac9;
+  border-radius: 8px;
+}
+
+@container (min-width: 46rem) {
+  .meetings-hero {
+    grid-template-columns: 1.1fr minmax(0, 0.9fr);
+  }
+  .meetings-workspace .minutes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
