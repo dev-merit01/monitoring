@@ -72,3 +72,6 @@
 .rag {border:0;border-radius:2rem;padding:.35rem .7rem;font:inherit;font-size:.8rem;font-weight:650;cursor:pointer}
 .rag.green{background:#d5eee3;color:#124f35}.rag.red{background:#fae1e2;color:#841f2c}.rag.amber{background:#ffedc3;color:#694500}.rag.neutral{background:#e4e8ee;color:#273443}
 .pf-skeleton {height:5rem;width:min(26rem,80vw);margin:1rem auto;border-radius:.5rem;background:linear-gradient(#87939c33 0 25%,transparent 25% 40%,#87939c22 40% 65%,transparent 65% 80%,#87939c22 80%)}
+.pf-dashboard-links{display:flex;flex-wrap:wrap;gap:.65rem;margin-bottom:1rem}
+.pf-dashboard-links a{display:flex;align-items:center;gap:1rem;text-decoration:none;color:inherit;border:1px solid #8993a359;border-radius:.5rem;padding:.6rem .85rem}
+.pf-dashboard-links strong{font-variant-numeric:tabular-nums}
