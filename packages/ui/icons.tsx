@@ -1,8 +1,6 @@
 import type { SVGProps } from 'react'
 import {
   type IconDefinition,
-  faAnglesLeft,
-  faAnglesRight,
   faArrowDown,
   faArrowUp,
   faArrowUpRightFromSquare,
@@ -91,9 +89,7 @@ export const CircleCheck = solid(faCircleCheck)
 export const CircleDashed = solid(faCircleDot)
 export const ClipboardList = solid(faClipboardList)
 export const Clock3 = solid(faClock)
-export const Collapse = solid(faAnglesLeft)
 export const Columns3 = solid(faTableColumns)
-export const Expand = solid(faAnglesRight)
 export const Eye = solid(faEye)
 export const EyeOff = solid(faEyeSlash)
 export const FileCheck2 = solid(faClipboardCheck)
@@ -124,3 +120,21 @@ export const User = solid(faUser)
 export const UserRound = solid(faUser)
 export const UsersRound = solid(faSitemap)
 export const X = solid(faXmark)
+
+export function SidebarPanel() {
+  return (
+    <svg
+      width="20"
+      height="18"
+      viewBox="0 0 20 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="0.9" y="1" width="18.2" height="16" rx="3.5" />
+      <path d="M7 1v16" />
+    </svg>
+  )
+}
