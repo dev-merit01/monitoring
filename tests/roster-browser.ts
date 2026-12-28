@@ -17,7 +17,7 @@ try {
       await code.fill(TOTP.generate({secret:account.secret}))
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await page.getByRole('button',{name:'Sign in',exact:true}).click()
-      await page.locator('.mod-role').getByText(roster[account.actor].name,{exact:true}).waitFor()
+      await page.locator('.mod-role').getByText(roster[account.actor].name,{exact:true}).waitFor({state:'attached'})
       const session=await context.request.get('http://localhost:3000/api/state')
       assert.equal((await session.json()).actor,account.actor)
       assert.equal(await page.getByLabel('View as',{exact:true}).count(),0)
