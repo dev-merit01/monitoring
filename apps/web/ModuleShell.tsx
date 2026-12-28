@@ -95,7 +95,7 @@ interface Props extends View {
   active: string
   busy: boolean
   offline: boolean
-  go: (id: string) => void
+  go: (id: string, record?:string) => void
   switchTo?: (id: string) => void
   reset?: () => void
   logout: () => void
@@ -395,13 +395,13 @@ export default function ModuleShell({
       {dialog === 'search' && (
         <Drawer title="Search workspace" onClose={() => setDialog(null)}>
           <label className="field">
-            Search pages and resolutions
+            Search pages, projects and matters
             <input
               autoFocus
               type="search"
               value={query}
               onChange={(e) => search(e.target.value)}
-              placeholder="Reference, meeting or resolution"
+              placeholder="Search by title, reference or owner"
             />
           </label>
           <h3>Pages</h3>
@@ -412,6 +412,15 @@ export default function ModuleShell({
                 {p.label}
               </Button>
             ))}
+          {q && pages.some(p=>p.id==='projects') && <>
+            <h3>Projects and arising matters</h3>
+            {[...(state.portfolio?.projects??[]),...(state.portfolio?.issues??[])].filter(r=>
+              [r.id,r.title,roster[r.owner]?.name].some(v=>v?.toLowerCase().includes(q))
+            ).slice(0,25).map(r=><button key={r.id} className="mod-hit" onClick={()=>{
+              setDialog(null)
+              go('budget' in r?'projects':'issues',r.id)
+            }}><small>{r.id}</small> {r.title}</button>)}
+          </>}
           <h3>Resolutions</h3>
           {hits.length ? (
             hits.map((m) => (
