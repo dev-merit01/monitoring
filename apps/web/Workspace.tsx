@@ -39,7 +39,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     inFlight = useRef(false)
   const [returnId, setReturnId] = useState<string>()
   const restoreLocation = () => {
-    const params=new URLSearchParams(location.search)
+    const params=new URLSearchParams(location.protocol==='file:' && location.hash.startsWith('#?') ? location.hash.slice(2) : location.search)
     const tab=params.get('tab')
     show(tab==='projects'?'projects':tab==='matters'?'issues':params.get('view')??'')
     setReturnId(params.get('record')??undefined)
@@ -57,6 +57,11 @@ export function Workspace({ transport }: { transport: Transport }) {
     if(p==='projects'||p==='issues') url.searchParams.set('tab',p==='projects'?'projects':'matters')
     else if(p) url.searchParams.set('view',p)
     if(id) url.searchParams.set('record',id)
+    if(url.protocol==='file:'){
+      const query=url.search
+      url.search=''
+      if(query || url.hash.startsWith('#?')) url.hash=query
+    }
     if(url.href!==location.href) history.pushState(null,'',url)
     setReturnId(id)
     show(p)
