@@ -218,7 +218,7 @@ export default function ModuleShell({
         >
           <PanelLeft size={18} />
         </button>
-        {mobile && <Dialog.Close className="mod-icon" aria-label="Close navigation"><X size={18}/></Dialog.Close>}
+        {mobile && <button className="mod-icon" aria-label="Close navigation" onClick={()=>setMobile(false)}><X size={18}/></button>}
       </div>
       <nav aria-label="Primary">
 
