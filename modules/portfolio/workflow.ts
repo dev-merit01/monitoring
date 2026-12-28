@@ -34,7 +34,7 @@ type Event = {
   note: string
   file?: EvidenceFile
 }
-type RecordBase = { id: string; title: string; owner: string; history: Event[] }
+type RecordBase = { id: string; title: string; owner: string; contact?:string; history: Event[] }
 export interface Issue extends RecordBase {
   directorate?:string; category?:string; site?:string; cause?:string; plan?:string
   source: (typeof sources)[number]
@@ -154,7 +154,7 @@ const schema = z.discriminatedUnion('op', [
     ...base,
     op: z.literal('issue'),
     title,
-    directorate:title.optional(), category:title.optional(), site:title.optional(), cause:z.string().trim().max(1000).optional(), plan:str.optional(),
+    contact:z.string().trim().max(150).optional(), directorate:title.optional(), category:title.optional(), site:title.optional(), cause:z.string().trim().max(1000).optional(), plan:str.optional(),
     description: str,
     source: z.enum(sources),
     reference: z.string().trim().max(150),
@@ -185,7 +185,7 @@ const schema = z.discriminatedUnion('op', [
     start: date,
     end: date,
     currency: z.enum(['USD', 'ZWG']),
-    budget: money, pillar:title.optional(), province:title.optional(), sites:z.string().trim().max(1000).optional(),
+    contact:z.string().trim().max(150).optional(), budget: money, pillar:title.optional(), province:title.optional(), sites:z.string().trim().max(1000).optional(),
     indicator: title,
     unit: title,
     baseline: num,
@@ -213,6 +213,7 @@ const schema = z.discriminatedUnion('op', [
     note: str,
   }),
   z.strictObject({...key,op:z.literal('health'),health:z.enum(['On Track','Delayed','Critical']),progress:z.number().int().min(0).max(100),note:str}),
+  z.strictObject({...key,op:z.literal('incidentPlan'),cause:str,plan:str,note:str}),
   z.strictObject({...key,op:z.literal('severity'),priority:z.enum(priorities),note:str}),
   z.strictObject({ ...key, op: z.literal('spend'), value: money, note: str }),
   z.strictObject({ ...key, op: z.literal('measure'), value: num, note: str }),
@@ -250,7 +251,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
     d.issues.push({
       id: 'MA-' + String(d.issues.length + 1).padStart(4, '0'),
       title: c.title,
-      directorate:c.directorate,category:c.category,site:c.site,cause:c.cause,plan:c.plan,
+      contact:c.contact,directorate:c.directorate,category:c.category,site:c.site,cause:c.cause,plan:c.plan,
       description: c.description,
       source: c.source,
       reference: c.reference,
@@ -309,7 +310,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
     return
   }
   if (
-    ['start', 'submit', 'resolve', 'return', 'reopen', 'escalate','severity'].includes(
+    ['start', 'submit', 'resolve', 'return', 'reopen', 'escalate','severity','incidentPlan'].includes(
       c.op,
     )
   ) {
@@ -320,6 +321,8 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
         supervises(a, i.owner) &&
         identity(a).person !== identity(i.owner).person
     switch (c.op) {
+      case 'incidentPlan':
+        check(owner || review);ensure(i.status!=='Resolved','Reopen before updating mitigation.');i.cause=c.cause;i.plan=c.plan;break
       case 'severity':
         check(owner || review);ensure(i.status!=='Resolved','Reopen before changing severity.');i.priority=c.priority;break
       case 'start':
@@ -364,7 +367,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
       default:
         throw Error('Unknown matter operation.')
     }
-    i.history.push(stamp(c.op, c.note))
+    i.history.push(stamp(c.op, c.op==='escalate' ? identity(c.recipient).name+' · '+c.note : c.op==='severity' ? c.priority+' · '+c.note : c.note))
     return
   }
   const p = d.projects.find((p) => p.id === c.id && visibleProject(p, a))
@@ -446,7 +449,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
   p.history.push(
     stamp(
       c.op,
-      'milestone' in c
+      c.op==='health' ? c.health+' · '+c.progress+'% · '+c.note : 'milestone' in c
         ? c.milestone + ' · ' + c.note
         : 'value' in c
           ? c.value + ' · ' + c.note
