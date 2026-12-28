@@ -56,7 +56,6 @@ export function menuEntries(
   portfolio: boolean, overview: boolean,
 ): PageEntry[] {
   return [
-    ...(portfolio ? [{id:'projects',label:'Activities and Issues',icon:ClipboardList}] : []),
     ...(board
       ? [
           { id: 'board', label: name === 'Matters Arising' ? 'Board register' : name, icon: LayoutList },
@@ -77,6 +76,7 @@ export function menuEntries(
       : []),
     ...(returns ? [{ id: 'returns', label: 'Returns & Verification', icon: FileCheck2 }] : []),
     ...(!board && returns ? [{ id: 'my-work', label: 'My work', icon: ListChecks }] : []),
+    ...(portfolio ? [{id:'projects',label:'Activities and Issues',icon:ClipboardList}] : []),
     ...(portfolio && !board && !returns ? [{id:'my-work',label:'My work',icon:ListChecks}] : []),
     ...(overview ? [{id:'work-overview',label:'Work management overview',icon:ChartNoAxesColumn}] : []),
     { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
@@ -221,7 +221,7 @@ export default function ModuleShell({
       </div>
       <nav aria-label="Primary">
         <div className="mod-group">{!folded && 'Workspace'}</div>
-        {pages
+        {[...pages.filter(p=>p.id==='projects'), ...pages.filter(p=>p.id!=='projects')]
           .filter((p) => !p.planned && p.id !== 'configuration' && p.id !== 'board')
           .map(navButton)}
         <button
