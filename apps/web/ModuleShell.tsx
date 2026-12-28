@@ -76,7 +76,7 @@ export function menuEntries(
       : []),
     ...(returns ? [{ id: 'returns', label: 'Returns & Verification', icon: FileCheck2 }] : []),
     ...(!board && returns ? [{ id: 'my-work', label: 'My work', icon: ListChecks }] : []),
-    ...(portfolio ? [{id:'issues',label:'Operational matters',icon:ClipboardList},{id:'projects',label:'Projects',icon:Target}] : []),
+    ...(portfolio ? [{id:'projects',label:'Activities & Issues',icon:ClipboardList}] : []),
     ...(portfolio && !board && !returns ? [{id:'my-work',label:'My work',icon:ListChecks}] : []),
     ...(overview ? [{id:'work-overview',label:'Work management overview',icon:ChartNoAxesColumn}] : []),
     { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
