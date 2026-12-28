@@ -122,4 +122,4 @@
 .pf-workspace .pf-filters{background:transparent;border:0;padding:4px 0}
 .pf-workspace .pf-filters :is(input,select){background:#fff;border:1px solid #e5e5e5;border-radius:9px}
 .pf-workspace .pf-record h3{display:flex;align-items:center;gap:.7rem}
-.pf-monogram{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;color:#44454a;background:#f0f0f1;font-size:.7rem;font-weight:650}
+.pf-monogram{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;color:#111;background:#eef0f3;font-size:.7rem;font-weight:650}
