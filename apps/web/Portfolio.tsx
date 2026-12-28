@@ -389,6 +389,8 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
   )
 }
 function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
+  const [linkedBoard,setLinkedBoard]=useState('')
+  const linkedMatter=x.state.matters.find(m=>m.id===linkedBoard)
   const [adding,setAdding]=useState(false)
   const d = x.state.portfolio ?? emptyPortfolio(),
     active = p.status === 'Active',
@@ -548,10 +550,11 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
         </Button>
       ))}
       {links.map((l) => (
-        <Button key={l.matter} onClick={() => openMatter(l.matter, x.go)}>
+        <Button key={l.matter} onClick={() => setLinkedBoard(l.matter)}>
           {l.matter} · {x.state.matters.find((m) => m.id === l.matter)?.title}
         </Button>
       ))}
+      {linkedMatter && <Drawer title={linkedMatter.title} onClose={()=>setLinkedBoard('')}><p>{linkedMatter.id}</p><p>{linkedMatter.resolution}</p></Drawer>}
       <History record={p} />
     </>
   )
@@ -658,12 +661,18 @@ export default function PortfolioScreen(x: Screen) {
       </div>
     )
   return (
-    <section className="stack">
+    <section className="stack pf-workspace">
       <PageTitle
-        title="Activities & Issues" subtitle="Strategic RBM projects and executive escalations"
+        title="Activities and Issues" subtitle="Strategic RBM projects and executive escalations"
         actions={canWork(x.actor)&&<Button variant="primary" onClick={()=>select('new')}>{projects?'+ Create New Project':'+ Log Arising Matter'}</Button>}
       />
-      <nav className="pf-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><button key={id} aria-current={id===x.page?'page':undefined} onClick={()=>x.go(String(id))}>{title} <b>({count})</b></button>)}</nav>
+      <Stats values={projects ? [
+        ['Portfolio projects',d.projects.length],
+        ['On track',d.projects.filter(p=>health(p)==='On Track').length],
+        ['Delayed or critical',d.projects.filter(p=>['Delayed','Critical'].includes(health(p))).length],
+        ['Completed',d.projects.filter(p=>p.status==='Completed').length],
+      ] : issueStats.slice(0,4)}/>
+      <nav className="pf-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><a key={id} href={(x.offline?'#?':'?')+'tab='+(id==='projects'?'projects':'matters')} aria-current={id===x.page?'page':undefined} onClick={e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();x.go(String(id))}}>{title} <b>({count})</b></a>)}</nav>
       {!projects && <div className="pf-alerts"><strong>Executive escalations</strong>{['Critical','Amber'].map(v=><button key={v} className={'rag '+colour(v)} onClick={()=>setAlerts(v)}>{d.issues.filter(i=>severity(i)===v).length} {v}</button>)}</div>}
       <div className="pf-filters"><InputSearch value={query} change={search}/>
         <Filter label={projects?'Strategic pillar':'Severity'} value={first} onChange={setFirst} options={projects?pillars:['Critical','Amber','Resolved']}/>
