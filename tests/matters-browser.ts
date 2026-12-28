@@ -514,7 +514,7 @@ try {
   await page
     .getByRole('heading', { level: 1, name: 'Matters Arising' })
     .waitFor()
-  await btn('Activities & Issues').click()
+  await page.getByRole('link',{name:'Activities & Issues',exact:true}).click()
   assert.equal(new URLSearchParams(portable ? new URL(page.url()).hash.slice(2) : new URL(page.url()).search).get('tab'),'projects')
   await checkLayout('activities project cards')
   await page.getByLabel('Strategic pillar',{exact:true}).selectOption('Transmission Infrastructure')
