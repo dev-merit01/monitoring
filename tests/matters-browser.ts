@@ -527,7 +527,7 @@ try {
   await dialog.getByLabel('Reason for update').fill('Grid connection confirmed during rehearsal')
   await finish('Save status')
   await page.getByText('Physical completion · 55%').waitFor()
-  await page.getByRole('button',{name:/^Arising Matters [0-9]+$/}).click()
+  await page.getByRole('button',{name:/^Arising Matters \([0-9]+\)$/}).click()
   assert.equal(new URLSearchParams(portable ? new URL(page.url()).hash.slice(2) : new URL(page.url()).search).get('tab'),'matters')
   await page.goBack()
   await btn('+ Create New Project').waitFor()
