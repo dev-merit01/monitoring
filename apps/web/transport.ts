@@ -1,3 +1,4 @@
+import {seedActivities} from '../../modules/portfolio/demo'
 import {presentationSeed} from '../../modules/returns/presentation'
 import {
   activeState,
@@ -95,7 +96,7 @@ export function portable(): Transport {
         'Invalid saved revision.',
       )
       identity(prior.actor)
-      const state = activeState(prior.state)
+      const state = seedActivities(activeState(prior.state))
       project(state, prior.actor)
       saved = { revision: prior.revision, actor: prior.actor, state }
     }
