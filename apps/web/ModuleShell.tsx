@@ -92,7 +92,7 @@ interface Props extends View {
   busy: boolean
   offline: boolean
   go: (id: string) => void
-  switchTo: (id: string) => void
+  switchTo?: (id: string) => void
   reset?: () => void
   logout: () => void
   children: ReactNode
@@ -336,10 +336,10 @@ export default function ModuleShell({
                 .join('')}
             </span>
             <span className="mod-role">
-              <small>Demo · view as</small>
+              <small>{switchTo ? 'Demo · view as' : roster[actor].name}</small>
               <b>{roster[actor].role}</b>
             </span>
-            <ChevronsUpDown size={13} />
+            {switchTo && <><ChevronsUpDown size={13} />
             <select
               aria-label="View as"
               value={actor}
@@ -359,7 +359,7 @@ export default function ModuleShell({
                   {Object.values(roster).filter(p => departmentLabel(p.dept) === unit).map(p => <option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}
                 </optgroup>
               ))}
-            </select>
+            </select></>}
           </label>
         </div>
       </header>
