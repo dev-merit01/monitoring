@@ -242,9 +242,9 @@ export default function ModuleShell({
         {planned && pages.filter((p) => p.planned).map(navButton)}
       </nav>
       <div className="shell-profile">
-        <button aria-label={roster[actor].name+' · '+roster[actor].role+' · Account options'} onClick={()=>{setMobile(false);setDialog('account')}}>
-          <span className="mod-avatar">{roster[actor].name.split(' ').slice(0,2).map(n=>n[0]).join('')}</span>
-          <span className="mod-role"><b>{roster[actor].name}</b><small>{roster[actor].role}</small></span>
+        <button title="Account options" onClick={()=>{setMobile(false);setDialog('account')}}>
+          <span className="mod-avatar" aria-hidden="true">{roster[actor].name.split(' ').slice(0,2).map(n=>n[0]).join('')}</span>
+          <span className="mod-role"><b>{roster[actor].name}</b><small>{roster[actor].role}</small></span><span className="sr-only">Account options</span>
         </button>
         {switchTo && <label className="mod-persona shell-switch">            <ChevronsUpDown size={13} />
             <select
