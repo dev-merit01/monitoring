@@ -36,6 +36,7 @@ type Event = {
 }
 type RecordBase = { id: string; title: string; owner: string; history: Event[] }
 export interface Issue extends RecordBase {
+  directorate?:string; category?:string; site?:string; cause?:string; plan?:string
   source: (typeof sources)[number]
   priority: (typeof priorities)[number]
   reference: string
@@ -51,6 +52,7 @@ export interface Issue extends RecordBase {
   reopens: number
 }
 export interface Project extends RecordBase {
+  pillar?:string; province?:string; sites?:string; progress?:number; health?:string
   sponsor: string
   author: string
   scope: string
@@ -73,11 +75,13 @@ export interface Project extends RecordBase {
     title: string
     owner: string
     due: string
+    phase?:string
     status: 'Assigned' | 'Submitted' | 'Verified'
     evidence?: string
   }[]
 }
 export interface Portfolio {
+  activitiesSeeded?:boolean
   issues: Issue[]
   projects: Project[]
   boardLinks: { matter: string; project: string }[]
@@ -150,6 +154,7 @@ const schema = z.discriminatedUnion('op', [
     ...base,
     op: z.literal('issue'),
     title,
+    directorate:title.optional(), category:title.optional(), site:title.optional(), cause:z.string().trim().max(1000).optional(), plan:str.optional(),
     description: str,
     source: z.enum(sources),
     reference: z.string().trim().max(150),
@@ -180,7 +185,7 @@ const schema = z.discriminatedUnion('op', [
     start: date,
     end: date,
     currency: z.enum(['USD', 'ZWG']),
-    budget: money,
+    budget: money, pillar:title.optional(), province:title.optional(), sites:z.string().trim().max(1000).optional(),
     indicator: title,
     unit: title,
     baseline: num,
@@ -207,6 +212,8 @@ const schema = z.discriminatedUnion('op', [
     milestone: title,
     note: str,
   }),
+  z.strictObject({...key,op:z.literal('health'),health:z.enum(['On Track','Delayed','Critical']),progress:z.number().int().min(0).max(100),note:str}),
+  z.strictObject({...key,op:z.literal('severity'),priority:z.enum(priorities),note:str}),
   z.strictObject({ ...key, op: z.literal('spend'), value: money, note: str }),
   z.strictObject({ ...key, op: z.literal('measure'), value: num, note: str }),
 ])
@@ -243,6 +250,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
     d.issues.push({
       id: 'MA-' + String(d.issues.length + 1).padStart(4, '0'),
       title: c.title,
+      directorate:c.directorate,category:c.category,site:c.site,cause:c.cause,plan:c.plan,
       description: c.description,
       source: c.source,
       reference: c.reference,
@@ -301,7 +309,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
     return
   }
   if (
-    ['start', 'submit', 'resolve', 'return', 'reopen', 'escalate'].includes(
+    ['start', 'submit', 'resolve', 'return', 'reopen', 'escalate','severity'].includes(
       c.op,
     )
   ) {
@@ -312,6 +320,8 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
         supervises(a, i.owner) &&
         identity(a).person !== identity(i.owner).person
     switch (c.op) {
+      case 'severity':
+        check(owner || review);ensure(i.status!=='Resolved','Reopen before changing severity.');i.priority=c.priority;break
       case 'start':
         check(owner)
         ensure(i.status === 'Open', 'Matter must be open.')
@@ -348,7 +358,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
       case 'escalate':
         check(owner || i.reporter === a || supervises(a, i.owner))
         ensure(i.status !== 'Resolved', 'Matter is resolved.')
-        check(supervises(c.recipient, i.owner) && c.recipient !== a)
+        check((supervises(c.recipient, i.owner) || ['ceo','chair'].includes(c.recipient)) && c.recipient !== a)
         i.escalatedTo = c.recipient
         break
       default:
@@ -360,6 +370,8 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
   const p = d.projects.find((p) => p.id === c.id && visibleProject(p, a))
   check(p)
   switch (c.op) {
+    case 'health':
+      check(a===p.owner || supervises(a,p.owner));ensure(p.status==='Active','Project must be active.');p.health=c.health;p.progress=c.progress;break
     case 'approve':
     case 'reject':
       check(a === p.sponsor)
