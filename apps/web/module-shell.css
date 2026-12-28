@@ -234,7 +234,15 @@
   .mod-app:not(.mod-compact) .shell-profile { min-width: 220px; }
   .mod-app:not(.mod-compact) .mod-sidebar { overflow-x: clip; }
   .mod-app:not(.mod-compact) .shell-account { width: 100%; }
-  .mod-compact .shell-toggle { position: relative; width: 44px; height: 44px; }
+  .shell-toggle {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    color: #808080;
+    background: #efefef;
+  }
+  .mod-compact .shell-toggle { background: transparent; }
+  .shell-toggle:is(:hover, :focus-visible) { background: #efefef; }
   .shell-toggle img { width: 44px; height: 44px; object-fit: contain; }
   .mod-compact .shell-toggle svg { position: absolute; opacity: 0; }
   .mod-compact .shell-toggle:is(:hover, :focus-visible) img { opacity: 0; }

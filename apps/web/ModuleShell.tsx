@@ -2,8 +2,7 @@
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  Collapse,
-  Expand,
+  SidebarPanel,
   Briefcase,
   Layers,
   Menu,
@@ -268,7 +267,8 @@ export default function ModuleShell({
         ) : (
           <button className="mod-icon shell-toggle" title={folded ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label="Toggle sidebar" aria-expanded={!collapsed} aria-controls="workspace-sidebar" onClick={toggle}>
-            {folded ? <><img src="/zbc-login.svg" alt="" /><Expand /></> : <Collapse />}
+            {folded && <img src="/zbc-login.svg" alt="" />}
+            <SidebarPanel />
           </button>
         )}
       </div>
