@@ -75,3 +75,7 @@
 .pf-dashboard-links{display:flex;flex-wrap:wrap;gap:.65rem;margin-bottom:1rem}
 .pf-dashboard-links a{display:flex;align-items:center;gap:1rem;text-decoration:none;color:inherit;border:1px solid #8993a359;border-radius:.5rem;padding:.6rem .85rem}
 .pf-dashboard-links strong{font-variant-numeric:tabular-nums}
+.pf-nav-link{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 9px;border-radius:4px;color:inherit;line-height:1.3;text-decoration:none}
+.pf-nav-link[aria-current=page]{background:#e2f0ec;box-shadow:inset 3px 0 #087567;color:#095d51;font-weight:650}
+.pf-nav-link:hover{background:#e9efee;color:#193f37}
+@media (prefers-color-scheme:dark){.pf-filters select,.pf-filters input{background:Field;color:FieldText}.pf-alerts,.pf-record{border-color:#83939f88}}
