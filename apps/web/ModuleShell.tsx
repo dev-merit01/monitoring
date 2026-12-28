@@ -78,7 +78,7 @@ export function menuEntries(
     ...(!board && returns ? [{ id: 'my-work', label: 'My work', icon: ListChecks }] : []),
     ...(portfolio ? [{id:'projects',label:'Activities and Issues',icon:ClipboardList}] : []),
     ...(portfolio && !board && !returns ? [{id:'my-work',label:'My work',icon:ListChecks}] : []),
-    ...(overview ? [{id:'work-overview',label:'Work management overview',icon:ChartNoAxesColumn}] : []),
+    ...(overview ? [{id:'work-overview',label:'Work overview',icon:ChartNoAxesColumn}] : []),
     { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
     ...modules
       .filter((m) => !m.available)
@@ -221,6 +221,7 @@ export default function ModuleShell({
         {mobile && <button className="mod-icon" aria-label="Close navigation" onClick={()=>setMobile(false)}><X size={18}/></button>}
       </div>
       <nav aria-label="Primary">
+        {!folded && <div className="shell-nav-heading">Workspace</div>}
 
         {[...pages.filter(p=>p.id==='projects'), ...pages.filter(p=>p.id!=='projects')]
           .filter((p) => !p.planned && p.id !== 'configuration' && p.id !== 'board')
@@ -242,9 +243,11 @@ export default function ModuleShell({
         {planned && pages.filter((p) => p.planned).map(navButton)}
       </nav>
       <div className="shell-profile">
-        <button title="Account options" onClick={()=>{setMobile(false);setDialog('account')}}>
+        <button title="Account options" aria-haspopup="dialog" onClick={()=>{setMobile(false);setDialog('account')}}>
           <span className="mod-avatar" aria-hidden="true">{roster[actor].name.split(' ').slice(0,2).map(n=>n[0]).join('')}</span>
-          <span className="mod-role"><b>{roster[actor].name}</b><small>{roster[actor].role}</small></span><span className="sr-only">Account options</span>
+          <span className="mod-role"><b>{roster[actor].name}</b><small>{roster[actor].role}</small></span>
+          <ChevronDown className="shell-account-chevron" size={15} aria-hidden="true" />
+          <span className="sr-only">Account options</span>
         </button>
         {switchTo && <label className="mod-persona shell-switch">            <ChevronsUpDown size={13} />
             <select
