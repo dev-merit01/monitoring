@@ -1,10 +1,10 @@
 "use client"
 
-import { cloneElement, useId, useRef, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   AlertTriangle, CheckCircle2, CircleAlert, CircleDashed, Info,
-  LockKeyhole, X, type LucideIcon
+  LockKeyhole, User, Eye, EyeOff, KeyRound, X, type LucideIcon
 } from 'lucide-react'
 
 export type Tone = 'neutral' | 'good' | 'warning' | 'danger' | 'info'
@@ -100,44 +100,27 @@ function Brand() {
   </div>
 }
 
-export function Login({onLogin,busy=false,error,testLogin=false}: {
-  testLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
+export function Login({onLogin,busy=false,error,rosterLogin=false,testLogin=false}: {
+  rosterLogin?:boolean;testLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
 }) {
-  return <main className="signin">
-    <div className="signin-aside">
-      <Brand/>
-      <div className="signin-words">
-        <div className="signin-label">Demo Broadcasting Corporation</div>
-        <div className="signin-title">Monitoring &amp; Evaluation</div>
-        <p>Track Board resolutions from assignment through verified closure.</p>
-      </div>
-      <svg className="signal" aria-hidden="true" viewBox="0 0 640 340" fill="none" preserveAspectRatio="xMidYMax slice">
-        {Array.from({length:30},(_,i)=><path key={i}
-          d={`M-10 ${120+i*8} C 240 ${320+i*3}, 315 ${-120+i*7}, 660 ${120+i*9}`}
-          stroke="#59dfcf" opacity={0.14+i*0.009} strokeWidth="1.2"/>)}
-      </svg>
-    </div>
-    <div className="signin-content">
-      <form className="signin-form stack" aria-busy={busy} onSubmit={event=>{
-        event.preventDefault()
-        if(busy) return
-        const form=new FormData(event.currentTarget)
-        onLogin(String(form.get('password')??''),testLogin ? undefined : String(form.get('otp')??'').trim(),testLogin ? String(form.get('username')??'').trim() : undefined)
-      }}>
-        <div><Badge tone="info">ZBC demonstration</Badge></div>
-        <div>
-          <h1>Presenter sign in</h1>
-          <p className="muted">{testLogin ? 'Enter your demo username and password.' : 'Enter your password and authenticator code.'}</p>
-        </div>
-        {testLogin && <Field label="Username"><input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={64}/></Field>}
-        <Field label="Password"><input type="password" name="password" autoComplete="current-password" required maxLength={256}/></Field>
-        {!testLogin && <Field label="One-time code" hint="Enter six digits from your authenticator.">
-          <input type="text" name="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required/>
-        </Field>}
-        {error && <div className="error" role="alert">{error}</div>}
-        <Button variant="primary" type="submit" disabled={busy}>{busy?'Signing in…':'Sign in'}</Button>
-        <div className="signin-note small muted"><LockKeyhole aria-hidden="true" size={16}/>Use fictional records only. No external correspondence.</div>
-      </form>
-    </div>
+  const [visible, setVisible] = useState(false)
+  return <main className="zbc-access">
+    <form aria-label="Sign in" aria-busy={busy} onSubmit={event=>{
+      event.preventDefault()
+      if (busy) return
+      const data = new FormData(event.currentTarget)
+      onLogin(String(data.get('password')), testLogin ? undefined : String(data.get('otp')).trim(),
+        (rosterLogin || testLogin) ? String(data.get('username')).trim() : undefined)
+    }}>
+      <img src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation"/>
+      {(rosterLogin || testLogin) && <label><User aria-hidden="true"/><input aria-label="Username" name="username" placeholder="Username" autoComplete="username" autoCapitalize="none" maxLength={64} required/></label>}
+      <label><LockKeyhole aria-hidden="true"/><input aria-label="Password" type={visible?'text':'password'} name="password" placeholder="Password" autoComplete="current-password" maxLength={256} required/>
+        <button type="button" aria-label={visible?'Hide password':'Show password'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button>
+      </label>
+      {!testLogin && <label><KeyRound aria-hidden="true"/><input aria-label="One-time code" name="otp" placeholder="Six-digit authenticator code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required/></label>}
+      {error && <div className="error" role="alert">{error}</div>}
+      <button className="zbc-submit" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
+      <details><summary>Forgot password?</summary>Contact your system administrator to recover access.</details>
+    </form>
   </main>
 }

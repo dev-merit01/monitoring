@@ -28,6 +28,7 @@ export class ApiError extends Error {
     message: string,
     public status: number,
     public testLogin = false,
+    public rosterLogin = false,
   ) {
     super(message)
   }
@@ -65,6 +66,7 @@ export const remote: Transport = {
         json?.error || 'The service could not complete this request.',
         result.status,
         json?.testLogin === true,
+        json?.rosterLogin === true,
       )
     return json
   },

@@ -31,6 +31,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   const [error, fail] = useState(''),
     [message, announce] = useState(''),
     [page, show] = useState('')
+  const [rosterLogin,setRosterLogin]=useState(false)
   const [testLogin,setTestLogin]=useState(false)
   const busy = phase !== 'idle',
     inFlight = useRef(false)
@@ -50,6 +51,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     announce('')
     try {
       const data = await transport.send(path, body)
+      if (data && 'rosterLogin' in data) setRosterLogin(data.rosterLogin === true)
       set(data)
       if (path !== 'command') go('')
       if (done) announce(done)
@@ -58,7 +60,7 @@ export function Workspace({ transport }: { transport: Transport }) {
       if (e instanceof ApiError && e.status === 401) {
         set(null)
         show('')
-        if (path === 'state') {setTestLogin(e.testLogin);return false}
+        if (path === 'state') {setRosterLogin(e.rosterLogin);setTestLogin(e.testLogin);return false}
       }
       if (e instanceof ApiError && e.status === 409) {
         try {
@@ -98,7 +100,7 @@ export function Workspace({ transport }: { transport: Transport }) {
         }
       } catch (e) {
         if (active && !inFlight.current) {
-          if (e instanceof ApiError && e.status === 401) { set(null); setTestLogin(e.testLogin) }
+          if (e instanceof ApiError && e.status === 401) { set(null); setRosterLogin(e.rosterLogin);setTestLogin(e.testLogin) }
           else fail('Could not refresh assignments. The last loaded list is shown.')
         }
       } finally { reading = false }
@@ -113,7 +115,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   if (!view)
     return (
       <Login
-        testLogin={testLogin}
+        rosterLogin={rosterLogin} testLogin={testLogin}
         onLogin={(password, otp, username) => void request('login', { password, otp, username })}
         error={error}
         busy={busy}
@@ -148,7 +150,7 @@ export function Workspace({ transport }: { transport: Transport }) {
       busy={busy}
       offline={transport.offline}
       go={go}
-      switchTo={(actor) => void request('switch', { actor })}
+      switchTo={rosterLogin ? undefined : (actor) => void request('switch', { actor })}
       logout={() => void request('logout')}
       reset={() => {
         transport.reset?.()

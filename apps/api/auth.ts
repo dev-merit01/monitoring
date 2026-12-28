@@ -1,7 +1,7 @@
 import {argon2,createHash,randomBytes,timingSafeEqual} from 'node:crypto'
 import {TOTP} from 'otpauth'
 import type {Request,Response} from 'express'
-import {initialActor} from '../../packages/shared/index.ts'
+import {initialActor,roster} from '../../packages/shared/index.ts'
 import {checkDemo} from './dispatch.ts'
 
 function derive(password:string,salt:Buffer){
@@ -16,6 +16,8 @@ export class PresenterAuth {
  private sessions=new Map<string,Session>()
  private tester?: {username:string;hash:Buffer}
  get testLoginEnabled(){return !!this.tester}
+ private accounts=new Map<string,{hash:Buffer;otp:TOTP;counter:number}>()
+ get rosterLogin(){return this.accounts.size>0}
  private failures=0
  private retryAfter=0
  private lastCounter=-1
@@ -34,6 +36,14 @@ export class PresenterAuth {
     if(!username || !password || password.length<8 || password.length>256)throw new Error('Invalid test account configuration.')
     auth.tester={username,hash:await derive(password,salt)}
   }
+  if(env.DEMO_ROSTER_ACCOUNTS !== undefined){
+    const entries=JSON.parse(env.DEMO_ROSTER_ACCOUNTS)
+    if(!Array.isArray(entries)||!entries.length) throw Error('Missing demo accounts.')
+    for(const {actor,password,secret} of entries){
+      if(!Object.hasOwn(roster,actor)||auth.accounts.has(actor)||typeof password!=='string'||password.length<12||password.length>256||typeof secret!=='string'||!/^[A-Z2-7]{32,128}$/.test(secret)) throw Error('Invalid demo account.')
+      auth.accounts.set(actor,{hash:await derive(password,salt),otp:new TOTP({secret}),counter:-1})
+    }
+  }
   return auth
  }
  private get options(){
@@ -45,9 +55,10 @@ export class PresenterAuth {
    try{
      const result=await derive(password,this.salt)
      const timestamp=this.now()
-     const match=code ? this.otp.validate({timestamp,token:code,window:1}) : null
+     const account=username ? this.accounts.get(username) : undefined
+     const match=code ? (account?.otp ?? this.otp).validate({timestamp,token:code,window:1}) : null
      const counter=Math.floor(timestamp/30000)+(match??0)
-     const valid = username !== undefined
+     const valid = this.rosterLogin ? !!account && timingSafeEqual(result,account.hash) && match!==null && counter>account.counter : username !== undefined
        ? !!this.tester && timingSafeEqual(result,this.tester.hash) && username===this.tester.username
        : timingSafeEqual(result,this.hash) && match!==null && counter>this.lastCounter
      if(!valid){
@@ -55,13 +66,14 @@ export class PresenterAuth {
        if(this.failures>=3)this.retryAfter=timestamp+Math.min(60000,1000*2**(this.failures-3))
        return 'invalid'
      }
-     if(username===undefined)this.lastCounter=counter
+     if(account)account.counter=counter
+     else if(username===undefined)this.lastCounter=counter
      this.failures=0
      this.retryAfter=0
      for(const [id,s] of this.sessions)if(s.expires<=timestamp)this.sessions.delete(id)
      const token=randomBytes(32).toString('hex')
      const key=tokenKey(token)
-     const session:Session={key,actor:initialActor,expires:timestamp+ttl,busy:false}
+     const session:Session={key,actor:account ? username! : initialActor,expires:timestamp+ttl,busy:false}
      this.sessions.set(key,session)
      res.cookie('meridian_session',token,{...this.options,maxAge:ttl})
      return session
