@@ -1,4 +1,4 @@
-import {Paperclip} from 'lucide-react'
+import {Paperclip} from '../../packages/ui/icons'
 import {Field} from '../../packages/ui'
 import type {EvidenceFile} from '../../packages/shared/evidence'
 

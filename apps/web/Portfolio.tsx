@@ -1,4 +1,4 @@
-import {FolderKanban, CircleCheck, Clock3, Flag} from 'lucide-react'
+import {FolderKanban, CircleCheck, Clock3, Flag, Plus} from '../../packages/ui/icons'
 import { useState, type ReactNode, type FormEvent } from 'react'
 import {
   Badge,
@@ -667,7 +667,7 @@ export default function PortfolioScreen(x: Screen) {
     <section className="stack pf-workspace">
       <PageTitle
         title="Activities and Issues" subtitle="Strategic RBM projects and executive escalations"
-        actions={canWork(x.actor)&&<Button variant="primary" onClick={()=>select('new')}>{projects?'+ Create New Project':'+ Log Arising Matter'}</Button>}
+        actions={canWork(x.actor)&&<Button variant="primary" onClick={()=>select('new')}><Plus size={16}/>{projects?'Create New Project':'Log Arising Matter'}</Button>}
       />
       <Stats values={projects ? [
         ['Portfolio projects',d.projects.length],
