@@ -52,6 +52,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   },[])
   const go = (p: string, id?: string) => {
     const url=new URL(location.href)
+    if(p!=='board') url.hash=''
     url.searchParams.delete('tab')
     url.searchParams.delete('view')
     url.searchParams.delete('record')
