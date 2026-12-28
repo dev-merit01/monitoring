@@ -98,3 +98,17 @@
 .pf-workspace .pf-record>.spread:first-child{grid-column:1/-1}
 .pf-workspace .pf-record>.spread:last-child{grid-column:1/-1;padding-top:.35rem}}
 @media(max-width:740px){.pf-workspace .pf-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pf-workspace .pf-record{padding:14px}}
+
+@media(min-width:1200px){
+ .pf-workspace .pf-record{grid-template-columns:minmax(0,1.8fr) minmax(150px,1fr) minmax(120px,.75fr);column-gap:24px}
+ .pf-workspace .pf-record>.spread:first-child{display:contents}
+ .pf-record>.spread:first-child small{grid-area:1/1;color:#62646d}
+ .pf-record>.spread:first-child .rag{grid-area:1/3;justify-self:end}
+ .pf-workspace .pf-record>h3{grid-area:2/1}
+ .pf-workspace .pf-record>p:first-of-type{grid-area:3/1;color:#595d65;font-size:.82rem}
+ .pf-workspace .pf-record>label{grid-area:2/2;font-size:.8rem}
+ .pf-workspace .pf-record>p:nth-of-type(2){grid-area:3/2;font-size:.78rem;font-variant-numeric:tabular-nums}
+ .pf-workspace .pf-record>.spread:last-child{display:contents}
+ .pf-record>.spread:last-child small{grid-area:1/2;color:#595d65}
+ .pf-record>.spread:last-child .btn{grid-area:2/3/4;justify-self:end}
+}
