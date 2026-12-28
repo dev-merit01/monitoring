@@ -233,6 +233,7 @@ try {
   await page.getByLabel('Report snapshot').selectOption('BR-1')
   assert.deepEqual(await counts(), ['3','1','2'])
   await switchTo('manager')
+  await page.getByRole('button',{name:/Account options$/}).click()
   await btn('Board register').click()
   await page
     .getByRole('heading', { level: 1, name: 'Matters Arising', exact: true })
@@ -327,8 +328,10 @@ try {
   await btn('ZBC organisation').click()
   await page.getByRole('heading', {name:'ZBC organisation'}).waitFor()
   await switchTo('manager')
+  await page.getByRole('button',{name:/Account options$/}).click()
   await btn('Board register').click()
   await checkView('register')
+  await page.getByRole('button',{name:/Account options$/}).click()
   await btn('Help').click()
   await dialog.getByText('Try a resolution from start to finish').waitFor()
   await dialog.getByText(/Nyasha Muchena/).first().waitFor()
@@ -510,6 +513,7 @@ try {
     await page.getByText('Version history', { exact: true }).click()
   await restore.click()
   await switchTo('manager')
+  await page.getByRole('button',{name:/Account options$/}).click()
   await btn('Board register').click()
   await page
     .getByRole('heading', { level: 1, name: 'Matters Arising' })
