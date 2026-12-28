@@ -1,3 +1,4 @@
+import {seedActivities} from '../portfolio/demo'
 import { seed, type State } from '../../packages/shared'
 import { departmentUpdate } from './workflow'
 
@@ -24,5 +25,5 @@ export function presentationSeed(): State {
   issue('ebt-ob-manager','delegate',{id:'RET-3',assignee:'ebt-ob-chief',due:'2026-07-08',instructions:'Supply the missing inspection.'})
   state.date = '2026-07-08'
   issue('manager','report',{period:'2026-07'})
-  return state
+  return seedActivities(state)
 }

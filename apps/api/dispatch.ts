@@ -1,3 +1,4 @@
+import {seedActivities} from '../../modules/portfolio/demo'
 import {presentationSeed} from '../../modules/returns/presentation'
 import {connect, migrate,Store,type DBConfig} from '../../packages/db/index.ts'
 import {apply,type State} from '../../packages/shared/index.ts'
@@ -18,6 +19,7 @@ export async function openStore(env:NodeJS.ProcessEnv){
    const store=new Store<State>(db)
    await store.seed(presentationSeed)
    if(!await store.verify())throw new Error('Audit verification failed.')
+   if(!(await store.read()).state.portfolio?.activitiesSeeded) await store.change(null,'worker','activities-demo-seed',seedActivities,'scheduler')
    return {store,db}
  }catch(e){await db.close();throw e}
 }

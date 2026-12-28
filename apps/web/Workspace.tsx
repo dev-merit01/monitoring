@@ -38,7 +38,33 @@ export function Workspace({ transport }: { transport: Transport }) {
   const busy = phase !== 'idle',
     inFlight = useRef(false)
   const [returnId, setReturnId] = useState<string>()
+  const restoreLocation = () => {
+    const params=new URLSearchParams(location.protocol==='file:' && location.hash.startsWith('#?') ? location.hash.slice(2) : location.search)
+    const tab=params.get('tab')
+    if(location.hash.startsWith('#matter=')){show('board');setReturnId(undefined);return}
+    show(tab==='projects'?'projects':tab==='matters'?'issues':params.get('view')??'')
+    setReturnId(params.get('record')??undefined)
+  }
+  useEffect(()=>{
+    restoreLocation()
+    window.addEventListener('popstate',restoreLocation)
+    return ()=>window.removeEventListener('popstate',restoreLocation)
+  },[])
   const go = (p: string, id?: string) => {
+    const url=new URL(location.href)
+    if(p!=='board') url.hash=''
+    url.searchParams.delete('tab')
+    url.searchParams.delete('view')
+    url.searchParams.delete('record')
+    if(p==='projects'||p==='issues') url.searchParams.set('tab',p==='projects'?'projects':'matters')
+    else if(p) url.searchParams.set('view',p)
+    if(id) url.searchParams.set('record',id)
+    if(url.protocol==='file:'){
+      const query=url.search
+      url.search=''
+      if(query || url.hash.startsWith('#?')) url.hash=query
+    }
+    if(url.href!==location.href) history.pushState(null,'',url)
     setReturnId(id)
     show(p)
     fail('')
@@ -55,7 +81,8 @@ export function Workspace({ transport }: { transport: Transport }) {
       const data = await transport.send(path, body)
       if (data && 'rosterLogin' in data) setRosterLogin(data.rosterLogin === true)
       set(data)
-      if (path !== 'command') go('')
+      if(path==='state'||path==='login') restoreLocation()
+      else if(path!=='command') go('')
       if (done) announce(done)
       return true
     } catch (e) {
@@ -113,7 +140,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     return () => { active = false; window.removeEventListener('focus', refresh); window.clearInterval(timer) }
   }, [page, transport])
   if (phase === 'starting')
-    return <main className="loading">Opening the workspace…</main>
+    return <main className="loading" aria-busy="true"><span>Opening the workspace…</span><div className="pf-skeleton" aria-hidden="true"/></main>
   if (!view)
     return (
       <Login
@@ -132,7 +159,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     canUseReturns(actor),
     participates(actor),oversight(actor),
   )
-  const active = pages.find((x) => x.id === page)?.id || (actor === 'manager' ? 'returns' : pages[0].id)
+  const active = (page==='issues' && pages.some(x=>x.id==='projects') ? 'issues' : pages.find((x) => x.id === page)?.id) || (actor === 'manager' ? 'returns' : pages[0].id)
   const run: Run = (command, text = 'Changes saved.') =>
     request('command', { command, revision, actor }, text)
   const screen: Screen = {
@@ -149,7 +176,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     <ModuleShell
       {...view}
       pages={pages}
-      active={active}
+      active={active==='issues'?'projects':active}
       busy={busy}
       offline={transport.offline}
       go={go}
@@ -182,7 +209,20 @@ export function Workspace({ transport }: { transport: Transport }) {
 function Content(x: Screen) {
   if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page+(x.returnId??'')} {...x}/>
   if (x.page === 'organisation') return <Organisation />
-  if (x.page === 'returns') return <DepartmentReturns {...x} />
+  if (x.page === 'returns') return <>
+    {participates(x.actor) && <nav className="pf-dashboard-links" aria-label="Activities and issues shortcuts">
+      {(['projects','matters'] as const).map(tab=>{
+        const projects=tab==='projects'
+        return <a key={tab} href={x.offline?'#?tab='+tab:'?tab='+tab} onClick={e=>{
+          if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+          e.preventDefault()
+          x.go(projects?'projects':'issues')
+        }}><span>{projects?'Strategic projects':'Arising matters'}</span>
+        <strong>{(projects?x.state.portfolio?.projects:x.state.portfolio?.issues)?.length??0}</strong></a>
+      })}
+    </nav>}
+    <DepartmentReturns {...x} />
+  </>
   if (x.page === 'board') return <Board {...x} />
   if (x.page === 'my-work') return <MyMatters {...x} />
   if (x.page === 'meetings') return <Meetings {...x} />
