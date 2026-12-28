@@ -1,15 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, mkdir } from "node:fs/promises";
+import { readFile, mkdir, writeFile, rename, rm } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+import {join} from "node:path";
 import { Conflict } from "../shared/index.ts";
 
+import type { Portfolio } from '../../modules/portfolio/workflow'
 export const TENANT = 'demo-broadcasting';
 export type Query = <T>(sql:string, args?:unknown[])=>Promise<T[]>;
 type Transaction = <T>(fn:(query:Query)=>Promise<T>)=>Promise<T>
 export interface Engine { transaction:Transaction; close:()=>Promise<void> }
-export interface DBConfig {url?:string; dir?:string}
-export async function connect({url,dir='.demo/db'}:DBConfig):Promise<Engine> {
+export interface DBConfig {url?:string; dir?:string; backupDir?:string}
+export async function connect({url,dir='.demo/db',backupDir}:DBConfig):Promise<Engine> {
  if(url){
    const pool = new pg.Pool({connectionString:url,max:5,connectionTimeoutMillis:5000})
    return { transaction: async fn=>{
@@ -27,6 +29,22 @@ export async function connect({url,dir='.demo/db'}:DBConfig):Promise<Engine> {
  }
  if(dir!=='memory://') await mkdir(dir,{recursive:true,mode:0o700})
  const local=await PGlite.create(dir)
+ if(backupDir){
+   try{
+     const {rows}=await local.query<{needed:boolean}>("SELECT to_regclass('meridian.head') IS NOT NULL AND to_regclass('meridian.project') IS NULL AS needed")
+     if(rows[0].needed){
+       await mkdir(backupDir,{recursive:true,mode:0o700})
+       const path=join(backupDir,'before-work-management.tar.gz')
+       const pending=path+'.'+randomUUID()
+       try{
+         const archive=await local.dumpDataDir('gzip')
+         await writeFile(pending,Buffer.from(await archive.arrayBuffer()),{mode:0o600,flag:'wx',flush:true})
+         await rename(pending,path)
+         console.log('Saved pre-migration Work Management database backup.')
+       }finally{await rm(pending,{force:true})}
+     }
+   }catch(error){await local.close();throw error}
+ }
  return {transaction:fn=>local.transaction(tx=>fn(async <T>(sql:string,args?:unknown[])=>{
     // Only the static migration contains more than one statement.
     if(sql.startsWith('-- Run once')){await tx.exec(sql);return []}
@@ -41,6 +59,8 @@ export async function migrate(engine:Engine){
     const [existing]=await q<{found:boolean}>("SELECT to_regclass('meridian.head') IS NOT NULL AS found")
     if(!existing.found)await q(sql)
     const [files]=await q<{found:boolean}>("SELECT to_regclass('meridian.minutes_file') IS NOT NULL AS found")
+    const [portfolio]=await q<{found:boolean}>("SELECT to_regclass('meridian.project') IS NOT NULL AS found")
+    if(!portfolio.found)await q(await readFile(new URL('./prisma/migrations/0003_portfolio/migration.sql',import.meta.url),'utf8'))
     if(!files.found)await q(await readFile(new URL('./prisma/migrations/0002_minutes/migration.sql',import.meta.url),'utf8'))
  })
 }
@@ -102,6 +122,18 @@ export class Store<S>{
      check(v,head)
      const state=await transform(structuredClone(v.data))
      if(action!=='switch'&&canonical(v.data)===canonical(state))return {revision:head.revision,state:v.data}
+     if(action==='portfolio'){
+       const next=(state as {portfolio:Portfolio}).portfolio
+       const prior=(v.data as {portfolio?:Portfolio}).portfolio
+       for(const project of next.projects){
+         if(canonical(prior?.projects.find(p=>p.id===project.id))!==canonical(project))
+           await q('INSERT INTO meridian.project(tenant,id,record) VALUES ($1,$2,$3) ON CONFLICT(tenant,id) DO UPDATE SET record=excluded.record',[this.tenant,project.id,JSON.stringify(project)])
+       }
+       for(const issue of next.issues){
+         if(canonical(prior?.issues.find(i=>i.id===issue.id))!==canonical(issue))
+           await q('INSERT INTO meridian.operational_matter(tenant,id,project_id,record) VALUES ($1,$2,$3,$4) ON CONFLICT(tenant,id) DO UPDATE SET project_id=excluded.project_id,record=excluded.record',[this.tenant,issue.id,issue.projectId??null,JSON.stringify(issue)])
+       }
+     }
      if(file)await q('INSERT INTO meridian.minutes_file(tenant,digest,contents) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[this.tenant,file.digest,file.bytes])
      return this.append(q,head,state,{actor,action,presenter})
    })

@@ -63,8 +63,8 @@ test('sample committee records observe membership and an awaiting matter can clo
   }
   assert.throws(() => apply(s, 'member', cmd))
   assert.equal(
-    apply(s, 'chair', cmd).matters.find((m) => m.id === 'MA-005')?.status,
-    'Closed',
+    apply(s, 'chair', cmd).matters.find((m) => m.id === 'MA-005')?.closureApproval,
+    true,
   )
   assert.equal(
     s.matters.find((m) => m.id === 'MA-005')?.status,

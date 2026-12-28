@@ -125,15 +125,20 @@ class Commands{
      let envelope
      try {envelope=changeBody.parse(JSON.parse(String(form.get('envelope'))))} catch{return fault(res,400,'Invalid submission.')}
      const {actor,revision,command}=envelope
-     if(actor!==session.actor || command.op!=='submit' || !['board','departmentUpdate'].includes(String(command.type))) return fault(res,403,'Unavailable submission.')
+     const portfolioUpload=command.type==='portfolio' && ['submit','deliver','measure'].includes(String(command.op))
+     if(actor!==session.actor || !(portfolioUpload || command.op==='submit' && ['board','departmentUpdate'].includes(String(command.type)))) return fault(res,403,'Unavailable submission.')
      const bytes=Buffer.from(await file.arrayBuffer())
      const digest=createHash('sha256').update(bytes).digest('hex')
      const attachment={digest,name:file.name,size:file.size}
-     const result=await this.store.change(revision,actor,'submitEvidence',async prior=>{
+     const result=await this.store.change(revision,actor,portfolioUpload?'portfolio':'submitEvidence',async prior=>{
        try {
          const round=prior.reporting?.requests.find(r=>r.id===command.id)?.attempts.length ?? 0
-         const updated=command.type==='board' ? apply(prior,actor,command) : await applyDepartmentUpdate(prior,actor,command)
-         if(command.type==='board'){
+         const updated=command.type==='board'||portfolioUpload ? apply(prior,actor,command) : await applyDepartmentUpdate(prior,actor,command)
+         if(portfolioUpload){
+           const data=updated.portfolio!
+           const record=command.op==='submit'?data.issues.find(i=>i.id===command.id):data.projects.find(p=>p.id===command.id)
+           record!.history.at(-1)!.file=attachment
+         } else if(command.type==='board'){
            const history=updated.matters.find(m=>m.id===command.id)!.actions.find(a=>a.id===command.action)!.history
            history[history.length-1].file=attachment
          } else {

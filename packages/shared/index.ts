@@ -1,3 +1,4 @@
+import {portfolioCommand,portfolioScope,type Portfolio} from '../../modules/portfolio/workflow'
 import { readsMinutes, sendMinutes, type Minutes } from '../../modules/matters/minutes'
 import { departmentUpdate, reportingScope, type Reporting } from '../../modules/returns/workflow'
 import {
@@ -23,6 +24,7 @@ import {
 
 export * from './identity'
 export interface State {
+  portfolio?: Portfolio
   reporting?: Reporting
   schemaVersion: 1
   date: string
@@ -70,6 +72,7 @@ export function activeState(prior: State): State {
     schemaVersion: 1,
     date: prior.date,
     matters: prior.matters,
+    ...(prior.portfolio && {portfolio:prior.portfolio}),
     ...(prior.reporting && { reporting: prior.reporting }),
     work: persistedWork(prior.work),
     ...(prior.configuration && { configuration: prior.configuration }),
@@ -87,6 +90,7 @@ export function project(prior: State, actor: string): State {
     schemaVersion: 1,
     date: state.date,
     matters,
+    ...(state.portfolio && {portfolio:portfolioScope(state,actor)}),
     reporting: reportingScope(state, actor),
     work: workScope(state, actor),
     configuration: configScope(
@@ -100,6 +104,7 @@ export function project(prior: State, actor: string): State {
 }
 
 const commands = {
+  portfolio:portfolioCommand,
   departmentUpdate,
   meetingMinutes: sendMinutes,
   board: boardCommand,

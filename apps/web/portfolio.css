@@ -1,0 +1,57 @@
+.pf-form,
+.pf-list,
+.pf-list button,
+.pf-facts,
+.pf-item {
+  display: grid;
+  gap: 0.75rem;
+}
+.pf-form {
+  margin-block: 1rem;
+}
+.pf-form input,
+.pf-form select {
+  width: 100%;
+  min-width: 0;
+}
+.pf-form button {
+  justify-self: start;
+}
+.pf-list {
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+.pf-list button,
+.pf-item {
+  width: 100%;
+  padding: 1rem;
+  text-align: left;
+  background: var(--surface, #fff);
+  color: inherit;
+  border: 1px solid var(--border, #cdd5dc);
+  border-radius: 0.65rem;
+}
+.pf-list button {
+  cursor: pointer;
+}
+.pf-list .badge {
+  justify-self: start;
+}
+.pf-list strong {
+  font-size: 1.1rem;
+}
+.pf-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+.pf-facts dt {
+  font-size: 0.8rem;
+}
+.pf-facts dd {
+  margin: 0.2rem 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+.pf-stats {
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+}

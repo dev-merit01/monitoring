@@ -1,3 +1,5 @@
+import {participates} from '../../modules/portfolio/workflow'
+import {BoardProjectLinks} from './Portfolio'
 import { useEffect, useState } from "react";
 import {
   ArrowDown,
@@ -283,8 +285,9 @@ export default function Board(x: Screen) {
       <PageTitle
         title={pack.name}
         subtitle="Board and committee resolutions"
-        actions={
-          x.actor === "secretary" && (
+        actions={<>
+          {participates(x.actor) && <Button onClick={()=>x.go('issues')}>View operational matters</Button>}
+          {x.actor === "secretary" && (
             <>
               <Button onClick={() => open("upload")}>
                 Upload meeting minutes
@@ -294,7 +297,7 @@ export default function Board(x: Screen) {
                 {"Record " + pack.singular.toLowerCase()}
               </Button>
             </>
-          )
+          )}</>
         }
       />
       <dl className="register-summary" aria-label="Actions in your workspace">
@@ -535,6 +538,7 @@ export default function Board(x: Screen) {
       )}
       {current && (
         <Drawer title={current.title} onClose={() => open("")}>
+          <BoardProjectLinks x={x} id={current.id}/>
           <div className="matter-detail">
             <div className="matter-ref">
               {current.id} <Status m={current} pack={historical} />
@@ -572,7 +576,7 @@ export default function Board(x: Screen) {
                 {current.status === "Closed"
                   ? "Closure recorded"
                   : current.status === "Awaiting closure"
-                    ? "Chair decision required"
+                    ? (current.closureApproval?"Secretariat minute required":"Chair decision required")
                     : "What blocks closure"}
               </b>
               <p>
@@ -581,10 +585,18 @@ export default function Board(x: Screen) {
                     ? `${current.actions.length - verifiedCount(current)} of ${current.actions.length} visible actions require verified evidence.`
                     : "Other actions or decisions are outstanding."
                   : current.status === "Awaiting closure"
-                    ? "All required actions are verified. Record the Chair’s decision to close."
-                    : "The Chair recorded the decision."}
+                    ? (current.closureApproval?"Chair approval recorded. The Secretariat can now enter the closing meeting reference.":"All required actions are verified. Record the Chair’s decision to close.")
+                    : (current.closureMinute?"Recorded against "+current.closureMinute:"The Chair recorded the decision.")}
               </p>
             </div>
+            {current.closureApproval && x.actor==='secretary' && <form className="pf-form" onSubmit={e=>{
+              e.preventDefault();const data=new FormData(e.currentTarget)
+              void save({op:'recordClosure',id:current.id,reference:data.get('reference'),note:data.get('note')})
+            }}>
+              <Field label="Closing meeting and minute reference"><input name="reference" required/></Field>
+              <Field label="Minuted closure decision"><textarea name="note" required/></Field>
+              <Button type="submit" disabled={x.busy}>Record formal closure</Button>
+            </form>}
             <h3>Actions and evidence</h3>
             {current.actions.map((a) => (
               <div className="matter-action" key={a.id}>
@@ -798,7 +810,7 @@ function Decision({
   if (a.status === "Closed")
     return (
       <>
-        {m.status === "Awaiting closure" && (
+        {m.status === "Awaiting closure" && !m.closureApproval && (
           <>
             {comment("Closure decision")}
             <Button
@@ -806,7 +818,7 @@ function Decision({
               disabled={disabled}
               onClick={() => save({ op: "close", id: m.id, note })}
             >
-              Close resolution
+              Approve closure
             </Button>
           </>
         )}

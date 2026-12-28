@@ -31,3 +31,19 @@ Use PGlite in a private data directory for one local API process or PostgreSQL o
 - Separate migration and runtime credentials permanently. The local setup account can create tables and provision the constrained role. This privilege arrangement is unsuitable for a shared environment. Add a protected external audit checkpoint, retention policy and independently tested backup and restoration.
 - Replace the presenter switch with named principals and server-resolved memberships, revocation, short-lived delegation and step-up checks. Add TLS and a distributed session and throttling store before adding replicas. Neither API credentials nor a shared browser rehearsal constitutes production identity.
 - Benchmark connection limits, lock contention, audit volume and dispatch lag with representative synthetic data before sizing capacity. Full version snapshots are intentionally bounded to a small demo cohort.
+
+### Work Management upgrade and recovery
+
+The Railway demo writes a checkpointed PGlite archive to
+`/data/backups/before-work-management.tar.gz` before upgrading an existing
+volume. The application creates the two registers and their tenant policies
+in one migration transaction. Current project and operational matter rows
+are written in the same transaction as their audited revision.
+
+For recovery, stop writes and keep the current volume. Copy the archive to a
+separate recovery location. With the repository's pinned PGlite version,
+open a new empty directory using `PGlite.create({dataDir, loadDataDir: new Blob([archiveBytes])})`
+and close it after loading. Run the service against this recovered directory
+in isolation and verify the audit chain, Board register and a sample evidence
+download before switching traffic. This archive is on the service volume;
+volume-loss recovery requires a separately stored copy.
