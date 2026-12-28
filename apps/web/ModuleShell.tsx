@@ -339,7 +339,7 @@ export default function ModuleShell({
             aria-keyshortcuts="Control+K Meta+K"
           >
             <Search size={15} />
-            <span>Search workspace</span><kbd>⌘ / Ctrl K</kbd>
+            <span>Search workspace</span>
           </button>
           <label className="mod-persona">
             <span className="mod-avatar">
