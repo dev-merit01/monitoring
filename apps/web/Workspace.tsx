@@ -41,6 +41,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   const restoreLocation = () => {
     const params=new URLSearchParams(location.protocol==='file:' && location.hash.startsWith('#?') ? location.hash.slice(2) : location.search)
     const tab=params.get('tab')
+    if(location.hash.startsWith('#matter=')){show('board');setReturnId(undefined);return}
     show(tab==='projects'?'projects':tab==='matters'?'issues':params.get('view')??'')
     setReturnId(params.get('record')??undefined)
   }
@@ -207,7 +208,20 @@ export function Workspace({ transport }: { transport: Transport }) {
 function Content(x: Screen) {
   if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page+(x.returnId??'')} {...x}/>
   if (x.page === 'organisation') return <Organisation />
-  if (x.page === 'returns') return <DepartmentReturns {...x} />
+  if (x.page === 'returns') return <>
+    {participates(x.actor) && <nav className="pf-dashboard-links" aria-label="Activities and issues shortcuts">
+      {(['projects','matters'] as const).map(tab=>{
+        const projects=tab==='projects'
+        return <a key={tab} href={x.offline?'#?tab='+tab:'?tab='+tab} onClick={e=>{
+          if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+          e.preventDefault()
+          x.go(projects?'projects':'issues')
+        }}><span>{projects?'Strategic projects':'Arising matters'}</span>
+        <strong>{(projects?x.state.portfolio?.projects:x.state.portfolio?.issues)?.length??0}</strong></a>
+      })}
+    </nav>}
+    <DepartmentReturns {...x} />
+  </>
   if (x.page === 'board') return <Board {...x} />
   if (x.page === 'my-work') return <MyMatters {...x} />
   if (x.page === 'meetings') return <Meetings {...x} />
