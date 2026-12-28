@@ -32,7 +32,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     [message, announce] = useState(''),
     [page, show] = useState('')
   const [rosterLogin,setRosterLogin]=useState(false)
-  const [testLogin,setTestLogin]=useState(false)
+  const [passwordOnlyLogin,setPasswordOnlyLogin]=useState(false)
   const busy = phase !== 'idle',
     inFlight = useRef(false)
   const [returnId, setReturnId] = useState<string>()
@@ -60,7 +60,7 @@ export function Workspace({ transport }: { transport: Transport }) {
       if (e instanceof ApiError && e.status === 401) {
         set(null)
         show('')
-        if (path === 'state') {setRosterLogin(e.rosterLogin);setTestLogin(e.testLogin);return false}
+        if (path === 'state') {setRosterLogin(e.rosterLogin);setPasswordOnlyLogin(e.passwordOnlyLogin);return false}
       }
       if (e instanceof ApiError && e.status === 409) {
         try {
@@ -100,7 +100,7 @@ export function Workspace({ transport }: { transport: Transport }) {
         }
       } catch (e) {
         if (active && !inFlight.current) {
-          if (e instanceof ApiError && e.status === 401) { set(null); setRosterLogin(e.rosterLogin);setTestLogin(e.testLogin) }
+          if (e instanceof ApiError && e.status === 401) { set(null); setRosterLogin(e.rosterLogin);setPasswordOnlyLogin(e.passwordOnlyLogin) }
           else fail('Could not refresh assignments. The last loaded list is shown.')
         }
       } finally { reading = false }
@@ -115,7 +115,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   if (!view)
     return (
       <Login
-        rosterLogin={rosterLogin} testLogin={testLogin}
+        rosterLogin={rosterLogin} passwordOnlyLogin={passwordOnlyLogin}
         onLogin={(password, otp, username) => void request('login', { password, otp, username })}
         error={error}
         busy={busy}

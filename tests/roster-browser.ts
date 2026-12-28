@@ -10,11 +10,20 @@ try {
     const context=await browser.newContext({viewport:{width,height:900}})
     try {
       const page=await context.newPage()
+      if(index === 0){
+        const passwordOnly = process.env.DEMO_REQUIRE_ROSTER_TOTP === 'false'
+        const invalid = await context.request.post('http://localhost:3000/api/login',{
+          headers:{Origin:'http://localhost:3000'},
+          data:{username:account.actor,password:passwordOnly ? 'incorrect-password' : account.password}
+        })
+        assert.equal(invalid.status(),401)
+      }
       await page.goto('http://localhost:3000')
       await page.getByLabel('Username',{exact:true}).fill(account.actor)
       await page.getByLabel('Password',{exact:true}).fill(account.password)
       const code=page.getByLabel('One-time code',{exact:true})
-      await code.fill(TOTP.generate({secret:account.secret}))
+      if(process.env.DEMO_REQUIRE_ROSTER_TOTP === 'false') assert.equal(await code.count(),0)
+      else await code.fill(TOTP.generate({secret:account.secret}))
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await page.getByRole('button',{name:'Sign in',exact:true}).click()
       await page.locator('.mod-role').getByText(roster[account.actor].name,{exact:true}).waitFor({state:'attached'})

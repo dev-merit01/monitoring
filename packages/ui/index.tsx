@@ -100,8 +100,8 @@ function Brand() {
   </div>
 }
 
-export function Login({onLogin,busy=false,error,rosterLogin=false,testLogin=false}: {
-  rosterLogin?:boolean;testLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
+export function Login({onLogin,busy=false,error,rosterLogin=false,passwordOnlyLogin=false}: {
+  rosterLogin?:boolean;passwordOnlyLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
 }) {
   const [visible, setVisible] = useState(false)
   return <main className="zbc-access">
@@ -109,15 +109,15 @@ export function Login({onLogin,busy=false,error,rosterLogin=false,testLogin=fals
       event.preventDefault()
       if (busy) return
       const data = new FormData(event.currentTarget)
-      onLogin(String(data.get('password')), testLogin ? undefined : String(data.get('otp')).trim(),
-        (rosterLogin || testLogin) ? String(data.get('username')).trim() : undefined)
+      onLogin(String(data.get('password')), passwordOnlyLogin ? undefined : String(data.get('otp')).trim(),
+        (rosterLogin || passwordOnlyLogin) ? String(data.get('username')).trim() : undefined)
     }}>
       <img src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation"/>
-      {(rosterLogin || testLogin) && <label><User aria-hidden="true"/><input aria-label="Username" name="username" placeholder="Username" autoComplete="username" autoCapitalize="none" maxLength={64} required/></label>}
+      {(rosterLogin || passwordOnlyLogin) && <label><User aria-hidden="true"/><input aria-label="Username" name="username" placeholder="Username" autoComplete="username" autoCapitalize="none" maxLength={64} required/></label>}
       <label><LockKeyhole aria-hidden="true"/><input aria-label="Password" type={visible?'text':'password'} name="password" placeholder="Password" autoComplete="current-password" maxLength={256} required/>
         <button type="button" aria-label={visible?'Hide password':'Show password'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button>
       </label>
-      {!testLogin && <label><KeyRound aria-hidden="true"/><input aria-label="One-time code" name="otp" placeholder="Six-digit authenticator code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required/></label>}
+      {!passwordOnlyLogin && <label><KeyRound aria-hidden="true"/><input aria-label="One-time code" name="otp" placeholder="Six-digit authenticator code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required/></label>}
       {error && <div className="error" role="alert">{error}</div>}
       <button className="zbc-submit" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
       <details><summary>Forgot password?</summary>Contact your system administrator to recover access.</details>

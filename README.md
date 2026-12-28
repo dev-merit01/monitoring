@@ -50,3 +50,5 @@ The service test starts a disposable database and exercises the authenticated ap
 ## Development
 
 Use `main` as the base for new changes. Add future modules through the [catalogue](modules/catalog/index.json), with their own command and access tests. To scaffold a planned entry, run `pnpm gen:module "Module name"`. Keep local enrolment credentials, database directories and real evidence outside Git.
+
+For username-and-password sign-in during roster development, set `DEMO_REQUIRE_ROSTER_TOTP=false` on the demo service and redeploy. Set it to `true` (or remove it) and redeploy to require each account’s existing authenticator again.

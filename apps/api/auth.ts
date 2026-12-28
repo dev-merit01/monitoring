@@ -18,6 +18,8 @@ export class PresenterAuth {
  get testLoginEnabled(){return !!this.tester}
  private accounts=new Map<string,{hash:Buffer;otp:TOTP;counter:number}>()
  get rosterLogin(){return this.accounts.size>0}
+ private requireRosterTotp=true
+ get rosterPasswordOnly(){return this.rosterLogin && !this.requireRosterTotp}
  private failures=0
  private retryAfter=0
  private lastCounter=-1
@@ -31,6 +33,7 @@ export class PresenterAuth {
   if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))throw new Error('Use a loopback or HTTPS browser origin.')
   const salt=randomBytes(24)
   const auth=new PresenterAuth(await derive(pass,salt),salt,new TOTP({secret}),url.origin,now)
+  auth.requireRosterTotp = env.DEMO_REQUIRE_ROSTER_TOTP !== 'false'
   if(env.DEMO_TEST_USERNAME || env.DEMO_TEST_PASSWORD){
     const username=env.DEMO_TEST_USERNAME, password=env.DEMO_TEST_PASSWORD
     if(!username || !password || password.length<8 || password.length>256)throw new Error('Invalid test account configuration.')
@@ -56,9 +59,9 @@ export class PresenterAuth {
      const result=await derive(password,this.salt)
      const timestamp=this.now()
      const account=username ? this.accounts.get(username) : undefined
-     const match=code ? (account?.otp ?? this.otp).validate({timestamp,token:code,window:1}) : null
+     const match=code && !this.rosterPasswordOnly ? (account?.otp ?? this.otp).validate({timestamp,token:code,window:1}) : null
      const counter=Math.floor(timestamp/30000)+(match??0)
-     const valid = this.rosterLogin ? !!account && timingSafeEqual(result,account.hash) && match!==null && counter>account.counter : username !== undefined
+     const valid = this.rosterLogin ? !!account && timingSafeEqual(result,account.hash) && (this.rosterPasswordOnly || (match!==null && counter>account.counter)) : username !== undefined
        ? !!this.tester && timingSafeEqual(result,this.tester.hash) && username===this.tester.username
        : timingSafeEqual(result,this.hash) && match!==null && counter>this.lastCounter
      if(!valid){
@@ -66,7 +69,7 @@ export class PresenterAuth {
        if(this.failures>=3)this.retryAfter=timestamp+Math.min(60000,1000*2**(this.failures-3))
        return 'invalid'
      }
-     if(account)account.counter=counter
+     if(account && this.requireRosterTotp)account.counter=counter
      else if(username===undefined)this.lastCounter=counter
      this.failures=0
      this.retryAfter=0
