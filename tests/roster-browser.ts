@@ -20,7 +20,7 @@ try {
       }
       await page.goto('http://localhost:3000')
       await page.getByLabel('Username',{exact:true}).fill(account.actor)
-      await page.getByLabel('Password',{exact:true}).fill(account.password)
+      await page.getByLabel('Password',{exact:true}).fill(account.actor === 'manager' ? process.env.DEMO_MANAGER_PASSWORD ?? account.password : account.password)
       const code=page.getByLabel('One-time code',{exact:true})
       if(process.env.DEMO_REQUIRE_ROSTER_TOTP === 'false') assert.equal(await code.count(),0)
       else await code.fill(TOTP.generate({secret:account.secret}))
