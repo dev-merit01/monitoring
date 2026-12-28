@@ -38,7 +38,26 @@ export function Workspace({ transport }: { transport: Transport }) {
   const busy = phase !== 'idle',
     inFlight = useRef(false)
   const [returnId, setReturnId] = useState<string>()
+  const restoreLocation = () => {
+    const params=new URLSearchParams(location.search)
+    const tab=params.get('tab')
+    show(tab==='projects'?'projects':tab==='matters'?'issues':params.get('view')??'')
+    setReturnId(params.get('record')??undefined)
+  }
+  useEffect(()=>{
+    restoreLocation()
+    window.addEventListener('popstate',restoreLocation)
+    return ()=>window.removeEventListener('popstate',restoreLocation)
+  },[])
   const go = (p: string, id?: string) => {
+    const url=new URL(location.href)
+    url.searchParams.delete('tab')
+    url.searchParams.delete('view')
+    url.searchParams.delete('record')
+    if(p==='projects'||p==='issues') url.searchParams.set('tab',p==='projects'?'projects':'matters')
+    else if(p) url.searchParams.set('view',p)
+    if(id) url.searchParams.set('record',id)
+    if(url.href!==location.href) history.pushState(null,'',url)
     setReturnId(id)
     show(p)
     fail('')
@@ -55,7 +74,8 @@ export function Workspace({ transport }: { transport: Transport }) {
       const data = await transport.send(path, body)
       if (data && 'rosterLogin' in data) setRosterLogin(data.rosterLogin === true)
       set(data)
-      if (path !== 'command') go('')
+      if(path==='state'||path==='login') restoreLocation()
+      else if(path!=='command') go('')
       if (done) announce(done)
       return true
     } catch (e) {
@@ -113,7 +133,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     return () => { active = false; window.removeEventListener('focus', refresh); window.clearInterval(timer) }
   }, [page, transport])
   if (phase === 'starting')
-    return <main className="loading">Opening the workspace…</main>
+    return <main className="loading" aria-busy="true"><span>Opening the workspace…</span><div className="pf-skeleton" aria-hidden="true"/></main>
   if (!view)
     return (
       <Login
@@ -132,7 +152,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     canUseReturns(actor),
     participates(actor),oversight(actor),
   )
-  const active = pages.find((x) => x.id === page)?.id || (actor === 'manager' ? 'returns' : pages[0].id)
+  const active = (page==='issues' && pages.some(x=>x.id==='projects') ? 'issues' : pages.find((x) => x.id === page)?.id) || (actor === 'manager' ? 'returns' : pages[0].id)
   const run: Run = (command, text = 'Changes saved.') =>
     request('command', { command, revision, actor }, text)
   const screen: Screen = {
@@ -149,7 +169,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     <ModuleShell
       {...view}
       pages={pages}
-      active={active}
+      active={active==='issues'?'projects':active}
       busy={busy}
       offline={transport.offline}
       go={go}
