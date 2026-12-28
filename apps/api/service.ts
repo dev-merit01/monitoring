@@ -15,7 +15,7 @@ import {openStore,tick} from './dispatch.ts'
 
 const actorSchema=z.string().min(1).max(48)
 const password=z.string().min(1).max(256)
-const loginBody=z.union([z.strictObject({password,otp:z.string().regex(/^\d{6}$/)}),z.strictObject({password,username:z.string().trim().min(1).max(64)})])
+const loginBody=z.union([z.strictObject({password,username:z.string().trim().min(1).max(64),otp:z.string().regex(/^\d{6}$/)}),z.strictObject({password,otp:z.string().regex(/^\d{6}$/)}),z.strictObject({password,username:z.string().trim().min(1).max(64)})])
 const switchBody=z.strictObject({actor:actorSchema})
 const changeBody=z.strictObject({actor:actorSchema,revision:z.number().int().min(1),command:z.record(z.string(),z.unknown())})
 class UserInputError extends Error{}
@@ -41,11 +41,11 @@ class Commands{
    if(session==='invalid')return fault(res,401,'Check your sign-in details and try again.')
    const previous=this.auth.get(req)
    if(previous)this.auth.forget(previous)
-   res.json(view(await this.store.read(),session.actor))
+   res.json({...view(await this.store.read(),session.actor),rosterLogin:this.auth.rosterLogin})
  }
  private async withSession(req:Request,res:Response,handler:(s:Session)=>Promise<void>){
    const session=this.auth.get(req)
-   if(!session){res.status(401).json({error:'Sign in to continue.',testLogin:this.auth.testLoginEnabled});return}
+   if(!session){res.status(401).json({error:'Sign in to continue.',rosterLogin:this.auth.rosterLogin,testLogin:!this.auth.rosterLogin && this.auth.testLoginEnabled});return}
    if(session.busy)return fault(res,409,'A change is in progress. Refresh to continue.')
    session.busy=true
    try{await handler(session)}
@@ -63,12 +63,13 @@ class Commands{
  }
  @Get('state')
  async state(@Req() req:Request,@Res() res:Response){
-   return this.withSession(req,res,async session=>{res.json(view(await this.store.read(),session.actor))})
+   return this.withSession(req,res,async session=>{res.json({...view(await this.store.read(),session.actor),rosterLogin:this.auth.rosterLogin})})
  }
  @Post('switch')
  @HttpCode(200)
  async switch(@Req() req:Request,@Res() res:Response){
    return this.withSession(req,res,async session=>{
+    if(this.auth.rosterLogin)return fault(res,403,'This account is assigned to one workspace.')
     const body=switchBody.safeParse(req.body)
     if(!body.success||!Object.hasOwn(roster,body.data.actor))return fault(res,403,'Unknown presenter role.')
     const actor=body.data.actor
