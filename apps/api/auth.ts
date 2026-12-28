@@ -44,7 +44,9 @@ export class PresenterAuth {
     if(!Array.isArray(entries)||!entries.length) throw Error('Missing demo accounts.')
     for(const {actor,password,secret} of entries){
       if(!Object.hasOwn(roster,actor)||auth.accounts.has(actor)||typeof password!=='string'||password.length<12||password.length>256||typeof secret!=='string'||!/^[A-Z2-7]{32,128}$/.test(secret)) throw Error('Invalid demo account.')
-      auth.accounts.set(actor,{hash:await derive(password,salt),otp:new TOTP({secret}),counter:-1})
+      const effectivePassword = actor === 'manager' ? env.DEMO_MANAGER_PASSWORD ?? password : password
+      if(effectivePassword.length<8 || effectivePassword.length>256) throw Error('Invalid demo manager password.')
+      auth.accounts.set(actor,{hash:await derive(effectivePassword,salt),otp:new TOTP({secret}),counter:-1})
     }
   }
   return auth
