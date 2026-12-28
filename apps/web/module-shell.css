@@ -141,3 +141,33 @@ body:has(.pf-workspace) .drawer{inset:50% auto auto 50%;transform:translate(-50%
 body:has(.pf-workspace) .drawer-content{overflow:auto;min-height:0;overscroll-behavior:contain}
 body:has(.pf-workspace) .drawer-header{flex:none}
 @media print{.mod-app .mod-main{background:white}}
+
+:root,.mod-app,.drawer{--accent:#111111;--brand:#111111;--canvas:#f8f8f8}
+.mod-app,.mod-app .mod-header,.mod-app .mod-main{background:#f8f8f8}
+.mod-header,.mod-sidebar,.mod-mobile-nav,.mod-main,.shell-profile{border:0;box-shadow:none}
+.mod-app .mod-sidebar,.mod-mobile-nav{background:#fff;padding:18px 14px 14px}
+.shell-identity,.shell-profile,.shell-profile>button{display:flex;align-items:center}
+.shell-identity{justify-content:space-between;min-height:58px;margin-bottom:22px;padding-inline:6px}
+.shell-identity img{display:block;width:84px;height:56px;object-fit:contain}
+.shell-identity .mod-icon,.shell-bell.mod-icon{background:transparent;border:0;box-shadow:none}
+.shell-profile{margin-top:auto;padding:24px 0 0;gap:4px}
+.shell-profile>button{gap:10px;min-height:44px;padding:6px;background:none;border:0;text-align:left;flex:1;min-width:0}
+.shell-profile .mod-avatar{width:36px;height:36px;flex:none;background:#eee;color:#222}
+.shell-profile .mod-role{display:grid;gap:2px}.shell-profile .mod-role small{font-size:12px;color:#626262}
+.shell-switch{width:24px;height:40px;justify-content:center}
+.mod-app .mod-sidebar nav [aria-current=page],.mod-mobile-nav nav [aria-current=page]{color:#fff;background:#111;border-radius:999px;box-shadow:none}
+.mod-header{display:flex;align-items:center;position:sticky;padding-inline:clamp(12px,2vw,32px)}
+.shell-search{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:min(58%,620px);height:42px;padding:0 13px;background:#fff;border-radius:999px;color:#606066}
+.shell-search input{width:100%;min-width:0;padding:0;height:100%;background:transparent;color:#111;border:0;outline:0;box-shadow:none;font:inherit}
+.shell-search:focus-within{outline:2px solid #555;outline-offset:2px}
+.shell-search kbd{white-space:nowrap;font:inherit;font-size:12px;background:#f2f2f2;border-radius:6px;padding:2px 6px}
+.shell-search svg,.shell-search kbd{flex:none}.shell-bell{margin-left:auto}
+@media(min-width:961px){
+ .mod-app{display:grid;grid-template-columns:var(--module-rail) minmax(0,1fr);grid-template-rows:64px 1fr;grid-template-areas:"sidebar navbar" "sidebar main"}
+ .mod-app.mod-compact{grid-template-columns:0 minmax(0,1fr)}
+ .mod-app .mod-body{display:contents}
+ .mod-header{grid-area:navbar}
+ .mod-app .mod-sidebar{grid-area:sidebar;align-self:start;top:0;height:100dvh}
+ .mod-main{grid-area:main}
+}
+@media(max-width:480px){.shell-search{width:calc(100% - 116px);gap:6px}.shell-search input{font-size:14px}}

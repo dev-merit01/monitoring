@@ -117,7 +117,7 @@ export default function ModuleShell({
   const [collapsed, collapse] = useState(false),
     [mobile, setMobile] = useState(false),
     [planned, showPlanned] = useState(false)
-  const [dialog, setDialog] = useState<'search' | 'help' | null>(null),
+  const [dialog, setDialog] = useState<'search' | 'help' | 'account' | 'notifications' | null>(null),
     [query, search] = useState('')
   const main = useRef<HTMLElement>(null)
   const page = pages.find((p) => p.id === active)!
@@ -207,20 +207,21 @@ export default function ModuleShell({
   }
   const nav = (
     <>
-      <div className="mod-org">
-        <span className="mod-org-icon">
-          <Files size={17} />
-        </span>
-        {!folded && (
-          <span>
-            ZBC
-            <br />
-            <small>Management demo</small>
-          </span>
-        )}
+      <div className="shell-identity">
+        <img src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation"/>
+        <button
+          className="mod-icon mod-desktop"
+          title="Toggle sidebar"
+          aria-label="Toggle sidebar"
+          aria-expanded={!collapsed}
+          onClick={toggle}
+        >
+          <PanelLeft size={18} />
+        </button>
+        {mobile && <button className="mod-icon" aria-label="Close navigation" onClick={()=>setMobile(false)}><X size={18}/></button>}
       </div>
       <nav aria-label="Primary">
-        <div className="mod-group">{!folded && 'Workspace'}</div>
+
         {[...pages.filter(p=>p.id==='projects'), ...pages.filter(p=>p.id!=='projects')]
           .filter((p) => !p.planned && p.id !== 'configuration' && p.id !== 'board')
           .map(navButton)}
@@ -240,8 +241,111 @@ export default function ModuleShell({
         </button>
         {planned && pages.filter((p) => p.planned).map(navButton)}
       </nav>
-      <div className="mod-footer">
-        {pages.filter((p) => (p.id === 'configuration' || p.id === 'board')).map(navButton)}
+      <div className="shell-profile">
+        <button title="Account options" onClick={()=>{setMobile(false);setDialog('account')}}>
+          <span className="mod-avatar" aria-hidden="true">{roster[actor].name.split(' ').slice(0,2).map(n=>n[0]).join('')}</span>
+          <span className="mod-role"><b>{roster[actor].name}</b><small>{roster[actor].role}</small></span><span className="sr-only">Account options</span>
+        </button>
+        {switchTo && <label className="mod-persona shell-switch">            <ChevronsUpDown size={13} />
+            <select
+              aria-label="View as"
+              value={actor}
+              disabled={busy}
+              onChange={(e) => {
+                if (location.hash)
+                  history.replaceState(
+                    null,
+                    '',
+                    location.pathname + location.search,
+                  )
+                switchTo(e.target.value)
+              }}
+            >
+              {[...new Set(Object.values(roster).map(p => departmentLabel(p.dept)))].map((unit) => (
+                <optgroup key={unit} label={unit}>
+                  {Object.values(roster).filter(p => departmentLabel(p.dept) === unit).map(p => <option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}
+                </optgroup>
+              ))}
+            </select>
+</label>}
+      </div>
+    </>
+  )
+  const notices=state.work.mail.filter(n=>n.recipient===actor && n.delivered && !n.closed)
+  const q = query.trim().toLowerCase()
+  const hits = state.matters
+    .filter((m) =>
+      [
+        m.id,
+        m.title,
+        m.resolution,
+        m.meeting,
+        ...m.actions.map((a) => a.title),
+      ].some((t) => t.toLowerCase().includes(q)),
+    )
+    .slice(0, 25)
+  return (
+    <div className={'mod-app' + (collapsed ? ' mod-compact' : '')}>
+      <a className="skip-link" href="#workspace-main">
+        Skip to content
+      </a>
+      <header className="mod-header">
+        {collapsed && <button
+          className="mod-icon mod-desktop"
+          title="Toggle sidebar"
+          aria-label="Toggle sidebar"
+          aria-expanded={!collapsed}
+          onClick={toggle}
+        >
+          <PanelLeft size={18} />
+        </button>}
+        <Dialog.Root open={mobile} onOpenChange={setMobile}>
+          <Dialog.Trigger asChild>
+            <button
+              type="button"
+              className="mod-icon mod-mobile"
+              aria-label="Open navigation"
+            >
+              <Menu size={19} />
+            </button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="overlay" />
+            <Dialog.Content
+              className="mod-mobile-nav"
+              aria-describedby={undefined}
+            >
+              <Dialog.Title className="sr-only">Navigation</Dialog.Title>
+              {nav}
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+        <form className="shell-search" role="search" onSubmit={event=>{event.preventDefault();setDialog('search')}}>
+          <Search size={17} aria-hidden="true"/>
+          <input aria-label="Search workspace" placeholder="Search workspace..." value={dialog==='search'?'':query} onChange={event=>{search(event.target.value);setDialog('search')}}/>
+          <kbd aria-hidden="true">⌘ K</kbd>
+        </form>
+        <button className="shell-bell mod-icon" aria-label="Notifications" onClick={()=>setDialog('notifications')}><Bell size={19}/></button>
+      </header>
+      <div className="mod-body">
+        <aside className="mod-sidebar" aria-label="Workspace">
+          {nav}
+        </aside>
+        <main
+          id="workspace-main"
+          tabIndex={-1}
+          ref={main}
+          aria-busy={busy}
+          className="mod-main"
+        >
+          {children}
+        </main>
+      </div>
+      {dialog==='notifications' && <Drawer title="Notifications" onClose={()=>setDialog(null)}>
+        {notices.length ? notices.map(n=><section key={n.key}><strong>{n.subject}</strong><p>{n.assignment} · Due {n.due}</p></section>) : <p>You have no outstanding notifications.</p>}
+      </Drawer>}
+      {dialog==='account' && <Drawer title="Account options" onClose={()=>setDialog(null)}>
+                {pages.filter((p) => (p.id === 'configuration' || p.id === 'board')).map(p=><Button key={p.id} onClick={()=>navigate(p.id)}>{p.label}</Button>)}
         <button onClick={launchHelp} title="Help" aria-label="Help">
           <HelpCircle size={17} />
           {!folded && 'Help'}
@@ -264,134 +368,14 @@ export default function ModuleShell({
             aria-label="Sign out"
             title="Sign out"
             disabled={busy}
-            onClick={logout}
+            onClick={()=>{setDialog(null);logout()}}
           >
             <LogOut size={16} />
             {!folded && 'Sign out'}
           </button>
         )}
-      </div>
-    </>
-  )
-  const q = query.trim().toLowerCase()
-  const hits = state.matters
-    .filter((m) =>
-      [
-        m.id,
-        m.title,
-        m.resolution,
-        m.meeting,
-        ...m.actions.map((a) => a.title),
-      ].some((t) => t.toLowerCase().includes(q)),
-    )
-    .slice(0, 25)
-  return (
-    <div className={'mod-app' + (collapsed ? ' mod-compact' : '')}>
-      <a className="skip-link" href="#workspace-main">
-        Skip to content
-      </a>
-      <header className="mod-header">
-        <button
-          className="mod-icon mod-desktop"
-          title="Toggle sidebar"
-          aria-label="Toggle sidebar"
-          aria-expanded={!collapsed}
-          onClick={toggle}
-        >
-          <PanelLeft size={18} />
-        </button>
-        <Dialog.Root open={mobile} onOpenChange={setMobile}>
-          <Dialog.Trigger asChild>
-            <button
-              type="button"
-              className="mod-icon mod-mobile"
-              aria-label="Open navigation"
-            >
-              <Menu size={19} />
-            </button>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="overlay" />
-            <Dialog.Content
-              className="mod-mobile-nav"
-              aria-describedby={undefined}
-            >
-              <Dialog.Title className="sr-only">Navigation</Dialog.Title>
-              <Dialog.Close className="mod-icon" aria-label="Close navigation">
-                <X size={17} />
-              </Dialog.Close>
-              {nav}
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-        <strong className="mod-brand">
-          <span aria-hidden="true"><ListChecks size={18} /></span>ZBC M&amp;E Hub
-        </strong>
-        <span className="mod-divider"></span>
-        <small className="mod-breadcrumb">
-          Workspace <b>/</b> {page.label}
-        </small>
-        <div className="mod-tools">
-          <button
-            className="mod-search"
-            onClick={launchSearch}
-            aria-label="Search workspace"
-            aria-keyshortcuts="Control+K Meta+K"
-          >
-            <Search size={15} />
-            <span>Search workspace</span>
-          </button>
-          <label className="mod-persona">
-            <span className="mod-avatar">
-              {roster[actor].name
-                .split(' ')
-                .map((v) => v[0])
-                .slice(0, 2)
-                .join('')}
-            </span>
-            <span className="mod-role">
-              <small>{switchTo ? 'Demo · view as' : roster[actor].name}</small>
-              <b>{roster[actor].role}</b>
-            </span>
-            {switchTo && <><ChevronsUpDown size={13} />
-            <select
-              aria-label="View as"
-              value={actor}
-              disabled={busy}
-              onChange={(e) => {
-                if (location.hash)
-                  history.replaceState(
-                    null,
-                    '',
-                    location.pathname + location.search,
-                  )
-                switchTo(e.target.value)
-              }}
-            >
-              {[...new Set(Object.values(roster).map(p => departmentLabel(p.dept)))].map((unit) => (
-                <optgroup key={unit} label={unit}>
-                  {Object.values(roster).filter(p => departmentLabel(p.dept) === unit).map(p => <option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}
-                </optgroup>
-              ))}
-            </select></>}
-          </label>
-          <img className="mod-zbc-logo" src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation" />
-        </div>
-      </header>
-      <div className="mod-body">
-        <aside className="mod-sidebar" aria-label="Workspace">
-          {nav}
-        </aside>
-        <main
-          id="workspace-main"
-          tabIndex={-1}
-          ref={main}
-          aria-busy={busy}
-          className="mod-main"
-        >
-          {children}
-        </main>
-      </div>
+
+      </Drawer>}
       {dialog === 'search' && (
         <Drawer title="Search workspace" onClose={() => setDialog(null)}>
           <label className="field">

@@ -1,3 +1,4 @@
+import {FolderKanban, CircleCheck, Clock3, Flag} from 'lucide-react'
 import { useState, type ReactNode, type FormEvent } from 'react'
 import {
   Badge,
@@ -141,12 +142,14 @@ function CommandForm({
 function Stats({ values }: { values: [string, string | number][] }) {
   return (
     <dl className="register-summary pf-stats">
-      {values.map(([k, v]) => (
+      {values.map(([k, v], index) => {
+        const Icon=[FolderKanban,CircleCheck,Clock3,Flag][index%4]
+        return (
         <div key={k}>
-          <dt>{k}</dt>
+          <dt>{k}<Icon aria-hidden="true" size={15}/></dt>
           <dd>{v}</dd>
         </div>
-      ))}
+      )})}
     </dl>
   )
 }
@@ -683,7 +686,7 @@ export default function PortfolioScreen(x: Screen) {
         const project='budget' in r, status=project?health(r):severity(r)
         return <article key={r.id} className="pf-record" onClick={()=>select(r.id)}>
           <div className="spread"><small>{r.id} · {project?r.pillar:r.category}</small><button className={'rag '+colour(status)} onClick={e=>{e.stopPropagation();setQuick(r.id)}}>{status}</button></div>
-          <h3><button aria-label={r.id+' '+r.title} onClick={()=>select(r.id)}>{r.title}</button></h3>
+          <h3><span className="pf-monogram" aria-hidden="true">{r.title.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()}</span><button aria-label={r.id+' '+r.title} onClick={()=>select(r.id)}>{r.title}</button></h3>
           {project?<><p>{r.province||'Coverage pending'} · {identity(r.owner).dept}</p>
           <label>Physical completion · {r.progress??0}%<progress value={r.progress??0} max={100}/></label>
           <p>Capex · {r.currency} {r.spend.toLocaleString()} / {r.budget.toLocaleString()}</p></>:<p>{r.directorate||identity(r.owner).dept} · Due {r.due}</p>}
