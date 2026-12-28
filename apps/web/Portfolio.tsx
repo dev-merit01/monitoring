@@ -270,6 +270,7 @@ function Proposal({
   )
 }
 function RelatedActions({ x, id }: { x: Screen; id: string }) {
+  const [linking,setLinking]=useState(false)
   const projects = (x.state.portfolio?.projects ?? []).filter(
     (p) => p.status === 'Active',
   )
@@ -279,16 +280,17 @@ function RelatedActions({ x, id }: { x: Screen; id: string }) {
         Create New Project
       </Button>
       {projects.length > 0 && (
-        <details>
-          <summary>Link to an existing project</summary>
-          <CommandForm x={x} id={id} op="link" action="Link project">
+        <>
+          <Button onClick={()=>setLinking(true)}>Link to an existing project</Button>
+          {linking && <Drawer title="Link to an existing project" onClose={()=>setLinking(false)}>
+          <CommandForm x={x} id={id} op="link" action="Link project" after={()=>setLinking(false)}>
             <Select
               name="projectId"
               label="Active project"
               options={projects.map((p) => ({ value: p.id, label: p.title }))}
             />
           </CommandForm>
-        </details>
+        </Drawer>}</>
       )}
     </>
   )
@@ -387,6 +389,7 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
   )
 }
 function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
+  const [adding,setAdding]=useState(false)
   const d = x.state.portfolio ?? emptyPortfolio(),
     active = p.status === 'Active',
     owner = p.owner === x.actor,
@@ -480,9 +483,10 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
         </section>
       ))}
       {active && owner && (
-        <details>
-          <summary>Add milestone</summary>
-          <CommandForm x={x} op="milestone" id={p.id} action="Assign milestone">
+        <>
+          <Button onClick={()=>setAdding(true)}>Add milestone</Button>
+          {adding && <Drawer title="Add milestone" onClose={()=>setAdding(false)}>
+          <CommandForm x={x} op="milestone" id={p.id} action="Assign milestone" after={()=>setAdding(false)}>
             <Input name="title" label="Deliverable" />
             <Select
               name="owner"
@@ -500,7 +504,7 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
             />
             <Input name="due" label="Due date" type="date" />
           </CommandForm>
-        </details>
+        </Drawer>}</>
       )}
       {active &&
         sponsor &&
@@ -659,7 +663,7 @@ export default function PortfolioScreen(x: Screen) {
         title="Activities & Issues" subtitle="Strategic RBM projects and executive escalations"
         actions={canWork(x.actor)&&<Button variant="primary" onClick={()=>select('new')}>{projects?'+ Create New Project':'+ Log Arising Matter'}</Button>}
       />
-      <nav className="pf-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><button key={id} aria-current={id===x.page?'page':undefined} onClick={()=>x.go(String(id))}>{title} <b>{count}</b></button>)}</nav>
+      <nav className="pf-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><button key={id} aria-current={id===x.page?'page':undefined} onClick={()=>x.go(String(id))}>{title} <b>({count})</b></button>)}</nav>
       {!projects && <div className="pf-alerts"><strong>Executive escalations</strong>{['Critical','Amber'].map(v=><button key={v} className={'rag '+colour(v)} onClick={()=>setAlerts(v)}>{d.issues.filter(i=>severity(i)===v).length} {v}</button>)}</div>}
       <div className="pf-filters"><InputSearch value={query} change={search}/>
         <Filter label={projects?'Strategic pillar':'Severity'} value={first} onChange={setFirst} options={projects?pillars:['Critical','Amber','Resolved']}/>
