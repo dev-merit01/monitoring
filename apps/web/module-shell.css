@@ -153,12 +153,13 @@ body:has(.pf-workspace) .drawer-header{flex:none}
 .shell-identity button.mod-icon{flex:none;width:36px;justify-content:center;padding:0}
 .shell-nav-heading{padding:0 9px 6px;color:#626770;font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
 .mod-planned-toggle{margin-top:18px}
-.shell-profile{margin-top:auto;padding:24px 0 0;gap:4px}
+.mod-sidebar nav,.mod-mobile-nav nav{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.shell-profile{flex:none;margin-top:auto;padding:12px 0 0;gap:4px}
 .shell-profile>button{gap:10px;min-height:44px;padding:8px;border-radius:10px;background:none;border:0;text-align:left;flex:1;min-width:0}
 .shell-profile>button:hover,.shell-profile>button:focus-visible{background:#f3f4f6}
 .shell-account-chevron{margin-inline-start:auto;flex:none;color:#60646b}
 .shell-profile .mod-avatar{width:36px;height:36px;flex:none;background:#eef0f3;color:#111;font-weight:650}
-.shell-profile .mod-role{display:grid;gap:2px}.shell-profile .mod-role small{font-size:12px;color:#626262}
+.shell-profile .mod-role{display:grid;justify-items:start;align-content:center;min-width:0;gap:2px;text-align:start;overflow-wrap:anywhere}.shell-profile .mod-role small{margin-inline:0;font-size:12px;color:#626262}
 .shell-switch{width:24px;height:40px;justify-content:center}
 .mod-app .mod-sidebar nav [aria-current=page],.mod-mobile-nav nav [aria-current=page]{color:#fff;background:#111;border-radius:10px;box-shadow:none}
 .mod-header{display:flex;align-items:center;position:sticky;padding-inline:clamp(12px,2vw,32px)}
