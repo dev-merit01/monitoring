@@ -176,6 +176,16 @@ export default function ModuleShell({
   const folded = collapsed && !mobile
   function navButton(p: PageEntry) {
     const Icon = p.icon
+    if(p.id==='projects') return <a key={p.id} className="pf-nav-link" title={p.label}
+      aria-label={p.label} aria-current={active===p.id?'page':undefined}
+      href={offline?'#?tab=projects':'?tab=projects'}
+      onClick={event=>{
+        if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return
+        event.preventDefault()
+        navigate(p.id)
+      }}>
+      <Icon size={17} aria-hidden="true"/>{!folded && <span>{p.label}</span>}
+    </a>
     return (
       <button
         type="button"
