@@ -36,6 +36,10 @@ test('Two-action resolution needs independent proof, correction and chair decisi
   assert.equal(s.matters[0].status, 'Awaiting closure')
   assert.throws(() => apply(s, 'reviewer', close), Denied)
   s = apply(s, 'chair', close)
+  assert.equal(s.matters[0].status,'Awaiting closure')
+  const record={...base,op:'recordClosure',reference:'Board meeting 12, minute 4'}
+  assert.throws(()=>apply(s,'chair',record),Denied)
+  s=apply(s,'secretary',record)
   assert.equal(s.matters[0].status, 'Closed')
   s = apply(s, 'chair', {
     ...base,
@@ -186,8 +190,8 @@ test('Proof submitters cannot verify or close through another role, and Board-on
   }
   denySecondRole('chair', 'finance', () => apply(s, 'chair', close))
   assert.equal(
-    apply(s, 'chair', close).matters.find((m) => m.id === command.id)?.status,
-    'Closed',
+    apply(s, 'chair', close).matters.find((m) => m.id === command.id)?.closureApproval,
+    true,
   )
   for (const actor of ['admin', 'member', 'external', 'hr'])
     assert.ok(!JSON.stringify(project(s, actor)).includes('Restricted record'))

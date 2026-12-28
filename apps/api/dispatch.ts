@@ -9,7 +9,7 @@ export function checkDemo(env:NodeJS.ProcessEnv){
 }
 export function dbConfig(env:NodeJS.ProcessEnv):DBConfig{
  checkDemo(env)
- return {url:env.DEMO_DATABASE_URL,dir:env.DEMO_DB_DIR}
+ return {url:env.DEMO_DATABASE_URL,dir:env.DEMO_DB_DIR,backupDir:env.DEMO_BACKUP_DIR}
 }
 export async function openStore(env:NodeJS.ProcessEnv){
  const db=await connect(dbConfig(env))

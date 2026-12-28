@@ -55,6 +55,8 @@ export type BoardAction = {
 }
 export type Matter = {
   matter?: string
+  closureApproval?: boolean
+  closureMinute?: string
   minutesVersion?: number
   configVersion?: number
   customValues?: Record<string, string | number>
@@ -126,9 +128,9 @@ export function boardTasks(s: State) {
     if (m.status === 'Awaiting closure') {
       tasks.push({
         id: 'board:' + m.id,
-        owner: 'chair',
+        owner: m.closureApproval?'secretary':'chair',
         due: m.history.at(-1)!.date,
-        title: 'Decide closure · ' + m.id,
+        title: (m.closureApproval?'Record closing minute · ':'Decide closure · ') + m.id,
         version: m.history.length,
       })
       continue
@@ -190,6 +192,7 @@ const schema = z.discriminatedUnion('op', [
       .optional(),
     actions: z.array(assignment).min(1).max(8),
   }),
+  z.strictObject({ ...key, op: z.literal('recordClosure'), reference:short,note:detail }),
   z.strictObject({ ...key, op: z.literal('close'), note: detail }),
   z.strictObject({ ...step, op: z.literal('progress'), progress: z.int().min(0).max(99).optional() }),
   z.strictObject({ ...step, op: z.literal('submit'), evidence: detail }),
@@ -282,7 +285,17 @@ export function boardCommand(s: State, actor: string, raw: unknown) {
   }
   const m = s.matters.find((x) => x.id === c.id)
   check(m && canBoard(actor))
+  if(c.op==='recordClosure'){
+    check(actor==='secretary')
+    ensure(m.status==='Awaiting closure'&&m.closureApproval,'The Chair must approve closure first.')
+    m.closureMinute=c.reference
+    m.status='Closed'
+    delete m.closureApproval
+    m.history.push(stamp('Closure recorded by Secretariat',c.reference+' · '+c.note))
+    return
+  }
   if (c.op === 'close') {
+    ensure(!m.closureApproval,'Closure already approved.')
     check(actor === 'chair')
     ensure(
       m.status === 'Awaiting closure' &&
@@ -300,8 +313,8 @@ export function boardCommand(s: State, actor: string, raw: unknown) {
         (a) => identity(a.owner).person !== identity(actor).person,
       ),
     )
-    m.history.push(stamp('Resolution closed', c.note))
-    m.status = 'Closed'
+    m.history.push(stamp('Chair approved closure', c.note))
+    m.closureApproval=true
     return
   }
   const a = m.actions.find((a) => a.id === c.action)
@@ -404,6 +417,8 @@ export function boardCommand(s: State, actor: string, raw: unknown) {
       a.status = 'In progress'
       a.schedule++
       m.status = 'Open'
+      delete m.closureApproval
+      delete m.closureMinute
       m.history.push(stamp('Action reopened', a.id + '. ' + c.note))
       break
   }

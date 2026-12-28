@@ -1,3 +1,5 @@
+import {portfolioAssignments} from '../../modules/portfolio/reporting'
+import {emptyPortfolio,portfolioToday} from '../../modules/portfolio/workflow'
 import { useState } from 'react'
 import { ArrowUpRight, ListChecks } from 'lucide-react'
 import { Badge, Button, Empty, PageTitle, Panel } from '../../packages/ui'
@@ -18,9 +20,10 @@ export default function MyMatters({ state, actor, go }: Screen) {
       )
       return rec ? [{ ...t, reference: rec.id, action: rec.actions.find(a => 'board:' + a.id === t.id)?.id, task: 'Board resolution', page: 'board' as const }] : []
     })
-  const assignments = [...board, ...returnAssignments(state.reporting?.requests ?? [], actor, state.date)]
+  const assignments = [...board,...portfolioAssignments(state.portfolio??emptyPortfolio(),actor), ...returnAssignments(state.reporting?.requests ?? [], actor, state.date)]
     .sort((a, b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title))
-  const late = assignments.filter((a) => a.due < state.date)
+  const pastDue=(a:typeof assignments[number])=>a.due < (['projects','issues'].includes(a.page)?portfolioToday():state.date)
+  const late = assignments.filter(pastDue)
   const visible = overdueOnly ? late : assignments
   return (
     <div className="stack">
@@ -57,7 +60,7 @@ export default function MyMatters({ state, actor, go }: Screen) {
                     <td>
                       <button
                         className="clickable"
-                        onClick={() => a.page === 'board' ? openMatter(a.reference, go, a.action) : go('returns', a.id)}
+                        onClick={() => a.page === 'board' ? openMatter(a.reference, go, a.action) : go(a.page,a.page==='returns'?a.id:a.reference)}
                       >
                         {a.title}
                       </button>
@@ -66,7 +69,7 @@ export default function MyMatters({ state, actor, go }: Screen) {
                     <td>{a.reference}</td>
                     <td>
                       {a.due}{' '}
-                      {a.due < state.date && (
+                      {pastDue(a) && (
                         <Badge tone="warning">Overdue</Badge>
                       )}
                     </td>

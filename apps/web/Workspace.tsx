@@ -10,6 +10,8 @@ import MyMatters from './MyMatters'
 import Meetings from './Meetings'
 import Configuration from './Configuration'
 import Board from './Board'
+import PortfolioScreen from './Portfolio'
+import {participates,oversight} from '../../modules/portfolio/workflow'
 import Organisation from './Organisation'
 import DepartmentReturns from './DepartmentReturns'
 import { canUseReturns } from '../../modules/returns/workflow'
@@ -128,6 +130,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     canConfigure(actor),
     canReadMeetingPacks(actor),
     canUseReturns(actor),
+    participates(actor),oversight(actor),
   )
   const active = pages.find((x) => x.id === page)?.id || (actor === 'manager' ? 'returns' : pages[0].id)
   const run: Run = (command, text = 'Changes saved.') =>
@@ -177,6 +180,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   )
 }
 function Content(x: Screen) {
+  if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page+(x.returnId??'')} {...x}/>
   if (x.page === 'organisation') return <Organisation />
   if (x.page === 'returns') return <DepartmentReturns {...x} />
   if (x.page === 'board') return <Board {...x} />
