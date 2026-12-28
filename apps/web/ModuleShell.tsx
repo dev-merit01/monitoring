@@ -209,15 +209,6 @@ export default function ModuleShell({
     <>
       <div className="shell-identity">
         <img src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation"/>
-        <button
-          className="mod-icon mod-desktop"
-          title="Toggle sidebar"
-          aria-label="Toggle sidebar"
-          aria-expanded={!collapsed}
-          onClick={toggle}
-        >
-          <PanelLeft size={18} />
-        </button>
         {mobile && <button className="mod-icon" aria-label="Close navigation" onClick={()=>setMobile(false)}><X size={18}/></button>}
       </div>
       <nav aria-label="Primary">
@@ -293,15 +284,16 @@ export default function ModuleShell({
         Skip to content
       </a>
       <header className="mod-header">
-        {collapsed && <button
+        <button
           className="mod-icon mod-desktop"
           title="Toggle sidebar"
           aria-label="Toggle sidebar"
+          aria-controls="workspace-sidebar"
           aria-expanded={!collapsed}
           onClick={toggle}
         >
           <PanelLeft size={18} />
-        </button>}
+        </button>
         <Dialog.Root open={mobile} onOpenChange={setMobile}>
           <Dialog.Trigger asChild>
             <button
@@ -331,7 +323,7 @@ export default function ModuleShell({
         <button className="shell-bell mod-icon" aria-label="Notifications" onClick={()=>setDialog('notifications')}><Bell size={19}/></button>
       </header>
       <div className="mod-body">
-        <aside className="mod-sidebar" aria-label="Workspace">
+        <aside id="workspace-sidebar" className="mod-sidebar" aria-label="Workspace">
           {nav}
         </aside>
         <main
