@@ -56,9 +56,10 @@ export function menuEntries(
   portfolio: boolean, overview: boolean,
 ): PageEntry[] {
   return [
+    ...(portfolio ? [{id:'projects',label:'Activities and Issues',icon:ClipboardList}] : []),
     ...(board
       ? [
-          { id: 'board', label: name, icon: LayoutList },
+          { id: 'board', label: name === 'Matters Arising' ? 'Board register' : name, icon: LayoutList },
           { id: 'my-work', label: 'My work', icon: ListChecks },
         ]
       : []),
@@ -76,7 +77,6 @@ export function menuEntries(
       : []),
     ...(returns ? [{ id: 'returns', label: 'Returns & Verification', icon: FileCheck2 }] : []),
     ...(!board && returns ? [{ id: 'my-work', label: 'My work', icon: ListChecks }] : []),
-    ...(portfolio ? [{id:'projects',label:'Activities & Issues',icon:ClipboardList}] : []),
     ...(portfolio && !board && !returns ? [{id:'my-work',label:'My work',icon:ListChecks}] : []),
     ...(overview ? [{id:'work-overview',label:'Work management overview',icon:ChartNoAxesColumn}] : []),
     { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
@@ -222,7 +222,7 @@ export default function ModuleShell({
       <nav aria-label="Primary">
         <div className="mod-group">{!folded && 'Workspace'}</div>
         {pages
-          .filter((p) => !p.planned && p.id !== 'configuration')
+          .filter((p) => !p.planned && p.id !== 'configuration' && p.id !== 'board')
           .map(navButton)}
         <button
           type="button"
@@ -241,7 +241,7 @@ export default function ModuleShell({
         {planned && pages.filter((p) => p.planned).map(navButton)}
       </nav>
       <div className="mod-footer">
-        {pages.filter((p) => p.id === 'configuration').map(navButton)}
+        {pages.filter((p) => (p.id === 'configuration' || p.id === 'board')).map(navButton)}
         <button onClick={launchHelp} title="Help" aria-label="Help">
           <HelpCircle size={17} />
           {!folded && 'Help'}
@@ -339,7 +339,7 @@ export default function ModuleShell({
             aria-keyshortcuts="Control+K Meta+K"
           >
             <Search size={15} />
-            <span>Search</span>
+            <span>Search workspace</span><kbd>⌘ / Ctrl K</kbd>
           </button>
           <label className="mod-persona">
             <span className="mod-avatar">
@@ -375,6 +375,7 @@ export default function ModuleShell({
               ))}
             </select></>}
           </label>
+          <img className="mod-zbc-logo" src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation" />
         </div>
       </header>
       <div className="mod-body">
