@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {TOTP} from 'otpauth'
+import {roster} from '../packages/shared/identity'
+const accounts=JSON.parse(process.env.DEMO_ROSTER_ACCOUNTS!)
+const browser=await chromium.launch()
+try {
+  for(const [index,account] of accounts.entries()){
+    const width=index%2 ? 390 : 1440
+    const context=await browser.newContext({viewport:{width,height:900}})
+    try {
+      const page=await context.newPage()
+      await page.goto('http://localhost:3000')
+      await page.getByLabel('Username',{exact:true}).fill(account.actor)
+      await page.getByLabel('Password',{exact:true}).fill(account.password)
+      const code=page.getByLabel('One-time code',{exact:true})
+      await code.fill(TOTP.generate({secret:account.secret}))
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await page.getByRole('button',{name:'Sign in',exact:true}).click()
+      await page.locator('.mod-role').getByText(roster[account.actor].name,{exact:true}).waitFor()
+      const session=await context.request.get('http://localhost:3000/api/state')
+      assert.equal((await session.json()).actor,account.actor)
+      assert.equal(await page.getByLabel('View as',{exact:true}).count(),0)
+      const switched=await context.request.post('http://localhost:3000/api/switch',{headers:{Origin:'http://localhost:3000'},data:{actor:'ceo'}})
+      assert.equal(switched.status(),403)
+    } finally { await context.close() }
+  }
+} finally { await browser.close() }
