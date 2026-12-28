@@ -3,13 +3,13 @@
 import { cloneElement, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  AlertTriangle, CheckCircle2, CircleAlert, CircleDashed, Info,
-  LockKeyhole, User, Eye, EyeOff, KeyRound, X, type LucideIcon
-} from 'lucide-react'
+  AlertTriangle, CircleCheck, CircleAlert, CircleDashed, Info,
+  LockKeyhole, User, Eye, EyeOff, KeyRound, X, type HubIcon
+} from './icons'
 
 export type Tone = 'neutral' | 'good' | 'warning' | 'danger' | 'info'
-const statusIcons: Record<Tone, LucideIcon> = {
-  neutral: CircleDashed, good: CheckCircle2, warning: AlertTriangle, danger: CircleAlert, info: Info
+const statusIcons: Record<Tone, HubIcon> = {
+  neutral: CircleDashed, good: CircleCheck, warning: AlertTriangle, danger: CircleAlert, info: Info
 }
 
 export function Badge({tone = 'neutral', children, className = ''}: {
@@ -86,18 +86,6 @@ export function Drawer({title,children,onClose}: {title:ReactNode;children:React
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
-}
-
-function Brand() {
-  return <div className="brand">
-    <svg aria-hidden="true" width="39" height="36" viewBox="0 0 39 36" fill="none">
-      <g stroke="currentColor" strokeWidth="4.3" strokeLinecap="round">
-        <path d="M3 24V12M11 31V5M19 23V13"/>
-        <path stroke="#43dbc2" d="M27 31V5M35 24V12"/>
-      </g>
-    </svg>
-    <span>ZBC M&amp;E Hub</span>
-  </div>
 }
 
 export function Login({onLogin,busy=false,error,rosterLogin=false,passwordOnlyLogin=false}: {

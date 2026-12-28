@@ -1,6 +1,6 @@
 .matter-module {
   min-width: 0;
-  background: var(--paper);
+  background: var(--canvas);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
@@ -66,7 +66,7 @@
 .matter-density {
   color: var(--muted);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius);
   padding: 0.3rem 0.5rem;
   min-height: 2rem;
   font-size: 0.8rem;
@@ -74,8 +74,8 @@
 .matter-filters button[aria-pressed="true"],
 .matter-density[aria-pressed="true"] {
   color: var(--accent);
-  background: #e9f4f0;
-  border-color: #81a8a2;
+  background: var(--hover);
+  border-color: var(--ink);
 }
 .matter-density {
   margin-left: auto;
@@ -83,9 +83,10 @@
 .matter-views button:hover,
 .matter-filters button:hover,
 .matter-density:hover {
-  background: #f2f5f6;
+  background: var(--hover);
 }
 .matter-table table {
+  background: var(--paper);
   min-width: 44rem;
 }
 .matter-table th,
@@ -107,7 +108,7 @@
   font-weight: 600;
 }
 .matter-table tr:hover td {
-  background: #f2f7f6;
+  background: var(--hover);
   cursor: pointer;
 }
 .matter-table.comfortable td {
@@ -181,7 +182,7 @@
 .matter-columns section {
   background: #f5f7f7;
   padding: 0.6rem;
-  border-radius: 4px;
+  border-radius: var(--radius);
   min-width: 0;
 }
 .matter-columns h2 {
@@ -204,7 +205,7 @@
   padding: 0.65rem;
   background: white;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius);
   width: 100%;
   margin-top: 0.45rem;
 }

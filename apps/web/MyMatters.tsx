@@ -1,7 +1,7 @@
 import {portfolioAssignments} from '../../modules/portfolio/reporting'
 import {emptyPortfolio,portfolioToday} from '../../modules/portfolio/workflow'
 import { useState } from 'react'
-import { ArrowUpRight, ListChecks } from 'lucide-react'
+import { ArrowUpRight, ListChecks } from '../../packages/ui/icons'
 import { Badge, Button, Empty, PageTitle, Panel } from '../../packages/ui'
 import type { Screen } from './Workspace'
 import { returnAssignments } from '../../modules/returns/my-work'

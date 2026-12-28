@@ -1,6 +1,6 @@
 'use client'
 import {useState} from 'react'
-import {ArrowDown,ArrowUp,Trash2} from 'lucide-react'
+import {ArrowDown,ArrowUp,Trash2} from '../../packages/ui/icons'
 import {Badge,Button,Field,PageTitle,Panel} from '../../packages/ui'
 import {
  registerColumns,registerLabel,isCoreColumn,activePack,actionKeys,canConfigure,columnKeys,configChanges,configFor,packSchema,starterPack,workflowKeys,

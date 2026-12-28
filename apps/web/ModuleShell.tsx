@@ -2,11 +2,13 @@
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  PanelLeft,
+  Collapse,
+  Expand,
+  Briefcase,
+  Layers,
   Menu,
-  Files,
   Search,
-  ChevronsUpDown,
+  SwitchUser,
   HelpCircle,
   LogOut,
   RotateCcw,
@@ -23,15 +25,15 @@ import {
   ClipboardList,
   UsersRound,
   X,
-  type LucideIcon,
-} from 'lucide-react'
+  type HubIcon,
+} from '../../packages/ui/icons'
 import { departmentLabel, roster, type View } from '../../packages/shared'
-import { Button, Drawer } from '../../packages/ui'
+import { Drawer } from '../../packages/ui'
 import { registry, type ModuleManifest } from '../../packages/platform/manifest'
 import catalog from '../../modules/catalog/index.json'
 import { openMatter } from './module-links'
 export const modules = registry(catalog)
-const icons: Record<ModuleManifest['icon'], LucideIcon> = {
+const icons: Record<ModuleManifest['icon'], HubIcon> = {
   register: LayoutList,
   target: Target,
   chart: ChartNoAxesColumn,
@@ -44,7 +46,7 @@ const icons: Record<ModuleManifest['icon'], LucideIcon> = {
 export interface PageEntry {
   id: string
   label: string
-  icon: LucideIcon
+  icon: HubIcon
   planned?: boolean
 }
 export function menuEntries(
@@ -59,7 +61,7 @@ export function menuEntries(
     ...(board
       ? [
           { id: 'board', label: name === 'Matters Arising' ? 'Board register' : name, icon: LayoutList },
-          { id: 'my-work', label: 'My work', icon: ListChecks },
+          { id: 'my-work', label: 'My work', icon: Briefcase },
         ]
       : []),
     ...(meetings
@@ -75,9 +77,9 @@ export function menuEntries(
         ]
       : []),
     ...(returns ? [{ id: 'returns', label: 'Returns & Verification', icon: FileCheck2 }] : []),
-    ...(!board && returns ? [{ id: 'my-work', label: 'My work', icon: ListChecks }] : []),
-    ...(portfolio ? [{id:'projects',label:'Activities and Issues',icon:ClipboardList}] : []),
-    ...(portfolio && !board && !returns ? [{id:'my-work',label:'My work',icon:ListChecks}] : []),
+    ...(!board && returns ? [{ id: 'my-work', label: 'My work', icon: Briefcase }] : []),
+    ...(portfolio ? [{id:'projects',label:'Activities and Issues',icon:ListChecks}] : []),
+    ...(portfolio && !board && !returns ? [{id:'my-work',label:'My work',icon:Briefcase}] : []),
     ...(overview ? [{id:'work-overview',label:'Work overview',icon:ChartNoAxesColumn}] : []),
     { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
     ...modules
@@ -120,19 +122,26 @@ export default function ModuleShell({
   const [dialog, setDialog] = useState<'search' | 'help' | 'account' | 'notifications' | null>(null),
     [query, search] = useState('')
   const main = useRef<HTMLElement>(null)
-  const page = pages.find((p) => p.id === active)!
+  const searchInput = useRef<HTMLInputElement>(null)
+  const [tip, setTip] = useState<{ label: string; top: number } | null>(null)
+  const user = roster[actor]
   useEffect(() => {
     try {
       collapse(localStorage.getItem('meridian.sidebar.' + actor) === 'compact')
     } catch {}
+    setTip(null)
   }, [actor])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setMobile(false)
-        search('')
-        setDialog((v) => (v === 'search' ? null : 'search'))
+        setTip(null)
+        setDialog('search')
+        requestAnimationFrame(() => {
+          searchInput.current?.focus()
+          searchInput.current?.select()
+        })
       }
     }
     window.addEventListener('keydown', key)
@@ -148,6 +157,8 @@ export default function ModuleShell({
     return () => compact.removeEventListener('change', closeOnDesktop)
   }, [mobile])
   const toggle = () => {
+    setTip(null)
+    setDialog(null)
     const next = !collapsed
     collapse(next)
     try {
@@ -161,22 +172,37 @@ export default function ModuleShell({
     if (location.hash.startsWith('#matter='))
       history.replaceState(null, '', location.pathname + location.search)
     setMobile(false)
+    setTip(null)
     setDialog(null)
     go(id)
-    requestAnimationFrame(() => main.current?.focus())
+    requestAnimationFrame(() => main.current?.focus({ preventScroll: true }))
   }
-  const launchSearch = () => {
-    search('')
-    setDialog('search')
+  useEffect(() => {
+    if (dialog !== 'account' && dialog !== 'search') return
+    const closeOutside = (event: PointerEvent) => {
+      const selector = dialog === 'account' ? '.shell-profile' : '.shell-search'
+      if (event.target instanceof Element && !event.target.closest(selector)) setDialog(null)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [dialog])
+
+  function showTip(target: EventTarget) {
+    if (!collapsed || mobile || !(target instanceof Element)) return
+    const link = target.closest('a, button')
+    const label = link?.getAttribute('aria-label')
+    if (!link || !label) {
+      setTip(null)
+      return
+    }
+    const bounds = link.getBoundingClientRect()
+    setTip({ label, top: bounds.top + bounds.height / 2 })
   }
-  const launchHelp = () => {
-    setMobile(false)
-    setDialog('help')
-  }
+
   const folded = collapsed && !mobile
   function navButton(p: PageEntry) {
     const Icon = p.icon
-    if(p.id==='projects') return <a key={p.id} className="pf-nav-link" title={p.label}
+    if(p.id==='projects') return <a key={p.id} className="pf-nav-link" title={folded ? undefined : p.label}
       aria-label={p.label} aria-current={active===p.id?'page':undefined}
       href={offline?'#?tab=projects':'?tab=projects'}
       onClick={event=>{
@@ -190,7 +216,7 @@ export default function ModuleShell({
       <button
         type="button"
         key={p.id}
-        title={p.label}
+        title={folded ? undefined : p.label}
         aria-label={p.label}
         aria-current={active === p.id ? 'page' : undefined}
         onClick={() => navigate(p.id)}
@@ -205,42 +231,9 @@ export default function ModuleShell({
       </button>
     )
   }
-  const nav = (
-    <>
-      <div className="shell-identity">
-        <img src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation"/>
-        {mobile && <button className="mod-icon" aria-label="Close navigation" onClick={()=>setMobile(false)}><X size={18}/></button>}
-      </div>
-      <nav aria-label="Primary">
-        {!folded && <div className="shell-nav-heading">Workspace</div>}
-
-        {[...pages.filter(p=>p.id==='projects'), ...pages.filter(p=>p.id!=='projects')]
-          .filter((p) => !p.planned && p.id !== 'configuration' && p.id !== 'board')
-          .map(navButton)}
-        <button
-          type="button"
-          className="mod-planned-toggle"
-          aria-label="Planned modules"
-          title="Planned modules"
-          aria-expanded={planned}
-          onClick={() => {
-            if (folded) toggle()
-            showPlanned(!planned)
-          }}
-        >
-          <ChevronDown size={16} />
-          {!folded && 'Planned modules'}
-        </button>
-        {planned && pages.filter((p) => p.planned).map(navButton)}
-      </nav>
-      <div className="shell-profile">
-        <button title="Account options" aria-haspopup="dialog" onClick={()=>{setMobile(false);setDialog('account')}}>
-          <span className="mod-avatar" aria-hidden="true">{roster[actor].name.split(' ').slice(0,2).map(n=>n[0]).join('')}</span>
-          <span className="mod-role"><b>{roster[actor].name}</b><small>{roster[actor].role}</small></span>
-          <ChevronDown className="shell-account-chevron" size={15} aria-hidden="true" />
-          <span className="sr-only">Account options</span>
-        </button>
-        {switchTo && <label className="mod-persona shell-switch">            <ChevronsUpDown size={13} />
+  const persona = switchTo && (
+    <label className={folded ? 'shell-view-as' : 'mod-persona shell-switch'}>
+            {folded ? 'View as' : <SwitchUser size={14} />}
             <select
               aria-label="View as"
               value={actor}
@@ -252,6 +245,7 @@ export default function ModuleShell({
                     '',
                     location.pathname + location.search,
                   )
+                setDialog(null)
                 switchTo(e.target.value)
               }}
             >
@@ -261,13 +255,100 @@ export default function ModuleShell({
                 </optgroup>
               ))}
             </select>
-</label>}
+          </label>
+  )
+  const nav = (
+    <>
+      <div className="shell-identity">
+        {!folded && <img src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation" />}
+        {mobile ? (
+          <button className="mod-icon" aria-label="Close navigation" onClick={() => setMobile(false)}>
+            <X />
+          </button>
+        ) : (
+          <button className="mod-icon shell-toggle" title={folded ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label="Toggle sidebar" aria-expanded={!collapsed} aria-controls="workspace-sidebar" onClick={toggle}>
+            {folded ? <><img src="/zbc-login.svg" alt="" /><Expand /></> : <Collapse />}
+          </button>
+        )}
+      </div>
+      <nav aria-label="Primary" onMouseOver={event => showTip(event.target)}
+        onFocus={event => showTip(event.target)} onBlur={() => setTip(null)}
+        onMouseLeave={() => setTip(null)} onScroll={() => setTip(null)}
+        onKeyDown={event => { if (event.key === 'Escape') setTip(null) }}>
+        {!folded && <div className="shell-nav-heading">Workspace</div>}
+        {[...pages.filter(p => p.id === 'projects'), ...pages.filter(p => p.id !== 'projects')]
+          .filter(p => !p.planned && p.id !== 'configuration' && p.id !== 'board')
+          .map(navButton)}
+        <button type="button" className="mod-planned-toggle" aria-label="Planned modules"
+          aria-expanded={planned} onClick={() => showPlanned(!planned)}>
+          <Layers size={17} />
+          {!folded && <>Planned modules <ChevronDown size={12} /></>}
+        </button>
+        {planned && pages.filter(p => p.planned).map(navButton)}
+      </nav>
+      {folded && tip && <span className="shell-tip" aria-hidden="true" style={{ top: tip.top }}>{tip.label}</span>}
+      <div className="shell-profile"
+        onBlur={event => {
+          if (dialog === 'account' && !event.currentTarget.contains(event.relatedTarget)) setDialog(null)
+        }}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && dialog === 'account') {
+            event.preventDefault()
+            setDialog(null)
+            event.currentTarget.querySelector('button')?.focus()
+          }
+        }}>
+        <button title="Account options" aria-expanded={dialog === 'account'}
+          onClick={() => setDialog(dialog === 'account' ? null : 'account')}>
+          <span className="mod-avatar">{user.name.split(' ').slice(0,2).map(n=>n[0]).join('')}</span>
+          {!folded && <>
+            <span className="mod-role"><b>{user.name}</b><small>{user.role}</small></span>
+            <ChevronDown className="shell-account-chevron" size={13} />
+          </>}
+          <span className="sr-only">Account options</span>
+        </button>
+        {dialog === 'account' && (
+          <div className="shell-account shell-popover" role="group" aria-label="Account options">
+            <div className="shell-account-info">
+              <strong>{user.name}</strong>
+              <span>{user.role}</span>
+              <span>{departmentLabel(user.dept)}</span>
+            </div>
+            {folded && persona}
+            {pages.filter(p => p.id === 'configuration' || p.id === 'board').map(p => (
+              <button key={p.id} onClick={() => navigate(p.id)}><p.icon size={16} />{p.label}</button>
+            ))}
+            <button onClick={() => { setMobile(false); setDialog('help') }}><HelpCircle size={16} />Help</button>
+            {offline ? (
+              <button disabled={busy} onClick={() => {
+                if (confirm('Reset your fictional workspace and local changes?')) reset?.()
+              }}><RotateCcw size={16} />Reset demo</button>
+            ) : (
+              <button className="shell-logout" disabled={busy} onClick={() => {
+                setDialog(null)
+                setMobile(false)
+                logout()
+              }}><LogOut size={16} />Sign out</button>
+            )}
+          </div>
+        )}
+        {!folded && persona}
       </div>
     </>
   )
   const notices=state.work.mail.filter(n=>n.recipient===actor && n.delivered && !n.closed)
+  const countLabel = notices.length > 99 ? '99+' : notices.length
   const q = query.trim().toLowerCase()
-  const hits = state.matters
+  const matchingPages = pages.filter(p => !p.planned && (
+    p.label.toLowerCase().includes(q) || p.id === 'projects' && 'projects'.includes(q)
+  ))
+  const records = dialog === 'search' && q && pages.some(p => p.id === 'projects')
+    ? [...(state.portfolio?.projects ?? []), ...(state.portfolio?.issues ?? [])]
+        .filter(r => [r.id, r.title, roster[r.owner]?.name].some(v => v?.toLowerCase().includes(q)))
+        .slice(0, 25)
+    : []
+  const hits = dialog !== 'search' ? [] : state.matters
     .filter((m) =>
       [
         m.id,
@@ -284,16 +365,6 @@ export default function ModuleShell({
         Skip to content
       </a>
       <header className="mod-header">
-        <button
-          className="mod-icon mod-desktop"
-          title="Toggle sidebar"
-          aria-label="Toggle sidebar"
-          aria-controls="workspace-sidebar"
-          aria-expanded={!collapsed}
-          onClick={toggle}
-        >
-          <PanelLeft size={18} />
-        </button>
         <Dialog.Root open={mobile} onOpenChange={setMobile}>
           <Dialog.Trigger asChild>
             <button
@@ -315,16 +386,61 @@ export default function ModuleShell({
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
-        <form className="shell-search" role="search" onSubmit={event=>{event.preventDefault();setDialog('search')}}>
-          <Search size={17} aria-hidden="true"/>
-          <input aria-label="Search workspace" placeholder="Search workspace..." value={dialog==='search'?'':query} onChange={event=>{search(event.target.value);setDialog('search')}}/>
+        <form className="shell-search" role="search"
+          onSubmit={event => {
+            event.preventDefault()
+            if (dialog === 'search') event.currentTarget.querySelector<HTMLButtonElement>('.shell-results button')?.click()
+            else setDialog('search')
+          }}
+          onBlur={event => {
+            if (dialog === 'search' && !event.currentTarget.contains(event.relatedTarget)) setDialog(null)
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              searchInput.current?.focus()
+              setDialog(null)
+            }
+          }}>
+          <Search size={16} />
+          <input ref={searchInput} aria-label="Search workspace" placeholder="Search workspace..."
+            value={query} onFocus={() => setDialog('search')} onClick={() => setDialog('search')}
+            onChange={event => { search(event.target.value); setDialog('search') }} />
           <kbd aria-hidden="true">⌘ K</kbd>
+          {dialog === 'search' && (
+            <div className="shell-results shell-popover">
+              {matchingPages.length > 0 && <h3>Pages</h3>}
+              {matchingPages.map(p => (
+                <button type="button" key={p.id} onClick={() => navigate(p.id)}>
+                  <p.icon size={16} />{p.label}
+                </button>
+              ))}
+              {records.length > 0 && <h3>Projects and arising matters</h3>}
+              {records.map(r => (
+                <button type="button" key={r.id} onClick={() => {
+                  setDialog(null)
+                  go('budget' in r ? 'projects' : 'issues', r.id)
+                }}><small>{r.id}</small> {r.title}</button>
+              ))}
+              {hits.length > 0 && <h3>Resolutions</h3>}
+              {hits.map(m => (
+                <button type="button" key={m.id} onClick={() => {
+                  setDialog(null)
+                  openMatter(m.id, go)
+                }}><small>{m.id}</small> {m.title}</button>
+              ))}
+              {!matchingPages.length && !records.length && !hits.length && <p role="status">No matches found.</p>}
+            </div>
+          )}
         </form>
-        <button className="shell-bell mod-icon" aria-label="Notifications" onClick={()=>setDialog('notifications')}><Bell size={19}/></button>
+        <button className="shell-bell mod-icon" onClick={() => setDialog('notifications')}>
+          <Bell size={18} /><span className="sr-only">Notifications</span>
+          {notices.length > 0 && <span className="shell-count">{countLabel}</span>}
+        </button>
       </header>
       <div className="mod-body">
         <aside id="workspace-sidebar" className="mod-sidebar" aria-label="Workspace">
-          {nav}
+          {!mobile && nav}
         </aside>
         <main
           id="workspace-main"
@@ -339,86 +455,6 @@ export default function ModuleShell({
       {dialog==='notifications' && <Drawer title="Notifications" onClose={()=>setDialog(null)}>
         {notices.length ? notices.map(n=><section key={n.key}><strong>{n.subject}</strong><p>{n.assignment} · Due {n.due}</p></section>) : <p>You have no outstanding notifications.</p>}
       </Drawer>}
-      {dialog==='account' && <Drawer title="Account options" onClose={()=>setDialog(null)}>
-                {pages.filter((p) => (p.id === 'configuration' || p.id === 'board')).map(p=><Button key={p.id} onClick={()=>navigate(p.id)}>{p.label}</Button>)}
-        <button onClick={launchHelp} title="Help" aria-label="Help">
-          <HelpCircle size={17} />
-          {!folded && 'Help'}
-        </button>
-        {offline ? (
-          <button
-            aria-label="Reset demo"
-            title="Reset demo"
-            disabled={busy}
-            onClick={() => {
-              if (confirm('Reset your fictional workspace and local changes?'))
-                reset?.()
-            }}
-          >
-            <RotateCcw size={16} />
-            {!folded && 'Reset demo'}
-          </button>
-        ) : (
-          <button
-            aria-label="Sign out"
-            title="Sign out"
-            disabled={busy}
-            onClick={()=>{setDialog(null);logout()}}
-          >
-            <LogOut size={16} />
-            {!folded && 'Sign out'}
-          </button>
-        )}
-
-      </Drawer>}
-      {dialog === 'search' && (
-        <Drawer title="Search workspace" onClose={() => setDialog(null)}>
-          <label className="field">
-            Search pages, projects and matters
-            <input
-              autoFocus
-              type="search"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-              placeholder="Search by title, reference or owner"
-            />
-          </label>
-          <h3>Pages</h3>
-          {pages
-            .filter((p) => !p.planned && p.label.toLowerCase().includes(q))
-            .map((p) => (
-              <Button key={p.id} onClick={() => navigate(p.id)}>
-                {p.label}
-              </Button>
-            ))}
-          {q && pages.some(p=>p.id==='projects') && <>
-            <h3>Projects and arising matters</h3>
-            {[...(state.portfolio?.projects??[]),...(state.portfolio?.issues??[])].filter(r=>
-              [r.id,r.title,roster[r.owner]?.name].some(v=>v?.toLowerCase().includes(q))
-            ).slice(0,25).map(r=><button key={r.id} className="mod-hit" onClick={()=>{
-              setDialog(null)
-              go('budget' in r?'projects':'issues',r.id)
-            }}><small>{r.id}</small> {r.title}</button>)}
-          </>}
-          <h3>Resolutions</h3>
-          {hits.length ? (
-            hits.map((m) => (
-              <button
-                key={m.id}
-                className="mod-hit"
-                onClick={() => {
-                  setDialog(null)
-                  openMatter(m.id, go)
-                }}
-              >
-                <small>{m.id}</small> {m.title}
-              </button>
-            ))
-          ) : (
-            <p>No matching resolutions in your scope.</p>
-          )}
-        </Drawer>
-      )}
       {dialog === 'help' && (
         <Drawer title="Workspace help" onClose={() => setDialog(null)}>
           <h3>Try a resolution from start to finish</h3>

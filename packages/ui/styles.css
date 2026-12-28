@@ -7,11 +7,11 @@
 }
 :root{
   color-scheme:light;
-  --ink:#132739;--muted:#53667a;--accent:#006f64;--teal:#006f64;--brand:#006f64;
-  --navy:#102438;--accent-hover:#00594f;--canvas:#f6f8fa;--bg:#f6f8fa;
-  --paper:#fff;--line:#dce3ea;--border:#dce3ea;--focus:#1d4ed8;
+  --ink:#111111;--muted:#565b66;--accent:#111111;--teal:#111111;--brand:#111111;
+  --navy:#102438;--accent-hover:#333333;--canvas:#f8f8f8;--bg:#f8f8f8;
+  --paper:#fff;--line:#e2e3e7;--border:#e2e3e7;--focus:#1d4ed8;
   --good:#00645c;--warning:#824509;--danger:#9f311b;--info:#376681;
-  --radius:6px;--rail:15.25rem;--pad:clamp(1rem,2.25vw,2.5rem);
+  --hover:#f3f4f6;--radius:10px;--rail:15.25rem;--pad:clamp(1rem,2.25vw,2.5rem);
   font-family:'Inter Variable',Inter,'Segoe UI',sans-serif;
   font-size:100%;line-height:1.5;color:var(--ink);background:var(--canvas);
   font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased;
@@ -22,11 +22,11 @@ button,select,summary{cursor:pointer}
 button{background:none;border:0;padding:0}
 button:disabled,select:disabled,input:disabled,textarea:disabled{cursor:not-allowed}
 button:disabled{opacity:.63}
-svg.lucide{flex-shrink:0;vertical-align:middle}
+.hub-icon{flex-shrink:0;vertical-align:middle}
 h1,h2,h3,h4,p{margin:0}
-h1,h2,h3,h4{line-height:1.25;font-weight:650;text-wrap:pretty}
+h1,h2,h3,h4{line-height:1.25;font-weight:600;text-wrap:pretty}
 h1{font-size:clamp(1.5rem,2.2vw,2rem);letter-spacing:-.04em}
-h2{font-size:1.0625rem;letter-spacing:-.025em}
+h2{font-size:1.125rem;letter-spacing:-.025em}
 h3{font-size:1rem;letter-spacing:-.015em}
 p+p{margin-top:.625rem}
 strong,b{font-weight:650}
@@ -57,9 +57,9 @@ button.clickable:hover{text-decoration:underline}
 .btn svg{width:1.05rem;height:1.05rem}
 .btn-primary{color:white;background:var(--accent)}
 .btn-primary:enabled:hover{background:var(--accent-hover)}
-.btn-secondary{background:white;color:var(--ink);border-color:#bcc9d5}
-.btn-secondary:enabled:hover,.btn-quiet:enabled:hover{background:#edf3f7;border-color:#aabac8}
-.btn-quiet{color:#215461;padding-inline:.625rem}
+.btn-secondary{background:white;color:var(--ink);border-color:var(--border)}
+.btn-secondary:enabled:hover,.btn-quiet:enabled:hover{background:var(--hover);border-color:#aabac8}
+.btn-quiet{color:var(--ink);padding-inline:.625rem}
 .btn-danger{background:var(--danger);color:white}
 .btn-danger:enabled:hover{background:#7a2515}
 .btn.icon-button{padding:0;min-width:2.5rem;min-height:2.5rem;color:var(--ink)}
@@ -69,7 +69,16 @@ input:is([type=radio],[type=checkbox]){accent-color:var(--accent);inline-size:1.
 input[type=file]::file-selector-button{font:inherit;color:var(--accent);font-weight:600;border:none;background:none;cursor:pointer}
 input::placeholder,textarea::placeholder{color:#647687;opacity:1}
 textarea{resize:vertical;vertical-align:top;min-height:6rem}
-select:not([multiple]){width:auto;appearance:none;padding-inline-end:2.1rem;background-repeat:no-repeat;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%233a5368' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");background-size:1rem;background-position:right .65rem center}
+/* Font Awesome Free 6.7.2, chevron-down by Fonticons, Inc. (CC BY 4.0) */
+select:not([multiple]) {
+  width: auto;
+  appearance: none;
+  padding-inline-end: 2.1rem;
+  background-repeat: no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' fill='%236b7280'%3E%3Cpath d='M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z'/%3E%3C/svg%3E");
+  background-size: 12px;
+  background-position: right .75rem center;
+}
 input:disabled,textarea:disabled,select:disabled{background-color:var(--canvas);color:var(--muted)}
 .field{display:flex;flex-direction:column;gap:.375rem;align-items:stretch;font-size:.875rem}
 .field>label{font-weight:600}
@@ -91,12 +100,12 @@ th,td{padding:.8rem .85rem;vertical-align:middle;border-bottom:1px solid #e7edf2
 th{color:var(--muted);background:#f5f8fa;font-weight:600;font-size:.8125rem}
 thead th{position:sticky;z-index:1;top:0}
 tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
-tbody tr:hover td,tbody tr:focus-within td{background:#f6fafb}
+tbody tr:hover td,tbody tr:focus-within td{background:var(--hover)}
 table .badge{white-space:nowrap}
 .overlay{position:fixed;inset:0;background:rgb(7 22 35 / .46);z-index:80}
 .drawer{z-index:81;position:fixed;inset:0 0 0 auto;width:min(100%,36rem);background:white;box-shadow:-8px 0 28px rgb(9 29 53 / .12);display:flex;flex-direction:column;animation:enter .16s ease-out}
 .drawer-header{display:flex;flex-wrap:nowrap;padding:1rem 1.5rem;border-bottom:1px solid var(--line)}
-.drawer-header h2{font-size:1.25rem;overflow-wrap:anywhere}
+.drawer-header h2{font-size:1.125rem;overflow-wrap:anywhere}
 .drawer-header button{flex-shrink:0}
 .drawer-content{padding:1.5rem;overflow:auto;overscroll-behavior:contain;flex:1;overflow-wrap:anywhere}
 .drawer-content>*{flex-shrink:0}
@@ -147,13 +156,13 @@ table .badge{white-space:nowrap}
 .zbc-access { box-sizing:border-box; min-height:100svh; display:grid; place-items:center; padding:32px 20px; background:#f8f8f8; color:#080808; }
 .zbc-access form { width:min(100%,400px); min-width:0; display:grid; gap:14px; }
 .zbc-access img { display:block; width:min(52%,200px); height:auto; margin:0 auto 22px; }
-.zbc-access label { display:flex; align-items:center; gap:12px; padding:0 12px; border:1.5px solid black; border-radius:7px; }
+.zbc-access label { display:flex; align-items:center; gap:12px; padding:0 12px; border:1.5px solid black; border-radius:var(--radius); }
 .zbc-access label:focus-within { outline:2px solid black; outline-offset:2px; }
 .zbc-access label svg { flex:none; width:20px; color:black; }
 .zbc-access label input { flex:1; width:0; min-width:0; padding:12px 0; min-height:48px; border:0; outline:0; box-shadow:none; background:transparent; color:black; font-size:16px; }
 .zbc-access input::placeholder { color:#353535; opacity:1; }
 .zbc-access label button { display:grid; place-items:center; width:44px; height:44px; border:0; background:transparent; color:black; cursor:pointer; }
-.zbc-access .zbc-submit { min-height:48px; border:1px solid black; border-radius:7px; background:black; color:white; font:inherit; font-weight:650; cursor:pointer; }
+.zbc-access .zbc-submit { min-height:48px; border:1px solid black; border-radius:var(--radius); background:black; color:white; font:inherit; font-weight:650; cursor:pointer; }
 .zbc-access details { text-align:center; }
 .zbc-access summary { list-style:none; padding:10px; cursor:pointer; text-decoration:underline; color:black; }
 .zbc-access summary::-webkit-details-marker { display:none; }

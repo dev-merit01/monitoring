@@ -15,7 +15,7 @@ import {
   Clock3,
   UserRound,
   Flag,
-} from "lucide-react";
+} from "../../packages/ui/icons";
 import {
   activePack,
   registerColumns,
