@@ -45,7 +45,7 @@ class Commands{
  }
  private async withSession(req:Request,res:Response,handler:(s:Session)=>Promise<void>){
    const session=this.auth.get(req)
-   if(!session){res.status(401).json({error:'Sign in to continue.',rosterLogin:this.auth.rosterLogin,testLogin:!this.auth.rosterLogin && this.auth.testLoginEnabled});return}
+   if(!session){res.status(401).json({error:'Sign in to continue.',rosterLogin:this.auth.rosterLogin,rosterPasswordOnly:this.auth.rosterPasswordOnly,testLogin:!this.auth.rosterLogin && this.auth.testLoginEnabled});return}
    if(session.busy)return fault(res,409,'A change is in progress. Refresh to continue.')
    session.busy=true
    try{await handler(session)}

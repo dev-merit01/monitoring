@@ -4,6 +4,11 @@ permissions:
   contents: read
 jobs:
   browser:
+    strategy:
+      matrix:
+        require_code: ['true', 'false']
+    env:
+      DEMO_REQUIRE_ROSTER_TOTP: ${{ matrix.require_code }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
