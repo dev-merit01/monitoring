@@ -520,6 +520,13 @@ try {
     .waitFor()
   await page.getByRole('link',{name:'Activities and Issues',exact:true}).click()
   assert.equal(new URLSearchParams(portable ? new URL(page.url()).hash.slice(2) : new URL(page.url()).search).get('tab'),'projects')
+  assert.deepEqual(await page.evaluate(()=>['.mod-sidebar','.mod-header','.mod-main'].map(selector=>
+    getComputedStyle(document.querySelector(selector)!).backgroundColor
+  )),['rgb(255, 255, 255)','rgb(248, 248, 248)','rgb(248, 248, 248)'])
+  await page.locator('.mod-sidebar').getByRole('img',{name:'Zimbabwe Broadcasting Corporation'}).waitFor()
+  await btn('Notifications').click()
+  await page.getByRole('dialog',{name:'Notifications'}).waitFor()
+  await page.keyboard.press('Escape')
   const rail=page.getByRole('navigation',{name:'Primary'})
   assert.equal(await rail.locator('a,button').first().getAttribute('aria-label'),'Activities and Issues')
   await btn('Toggle sidebar').click()
