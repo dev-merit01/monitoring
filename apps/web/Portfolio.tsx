@@ -152,8 +152,8 @@ function Stats({ values }: { values: [string, string | number][] }) {
 }
 function History({ record }: { record: Issue | Project }) {
   return (
-    <details>
-      <summary>Record history ({record.history.length})</summary>
+    <section>
+      <h3>Audit trail ({record.history.length})</h3>
       <ol>
         {record.history
           .slice()
@@ -165,7 +165,7 @@ function History({ record }: { record: Issue | Project }) {
             </li>
           ))}
       </ol>
-    </details>
+    </section>
   )
 }
 function Action({
@@ -229,6 +229,7 @@ function Proposal({
     >
       {source && <p>Originating matter · {source.id}</p>}
       <Input name="title" label="Project title" value={source?.title} />
+      <Input name="contact" label="Owner contact (email or extension)" required={false}/>
       <Select name="pillar" label="Strategic pillar" options={pillars}/>
       <Select name="province" label="Province" options={provinces}/>
       <Input name="sites" label="Sites and dependencies" required={false}/>
@@ -320,7 +321,7 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
     <>
       <Badge>{severity(i)} · {i.status}</Badge>
       <p>{i.category} · {i.directorate}</p>
-      <dl className="pf-facts">{Object.entries({Location:i.site,'Root cause':i.cause,Mitigation:i.plan,'Owner contact':contact(i.owner)}).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'Awaiting assessment'}</dd></div>)}</dl>
+      <dl className="pf-facts">{Object.entries({Location:i.site,'Root cause':i.cause,Mitigation:i.plan,'Owner contact':contact(i.owner,i.contact)}).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'Awaiting assessment'}</dd></div>)}</dl>
       <p>{i.description}</p>
       <dl className="pf-facts">
         {Object.entries({
@@ -339,6 +340,7 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
           </div>
         ))}
       </dl>
+      {(owner||review) && i.status!=='Resolved' && <Action x={x} record={i} op="incidentPlan" title="Update mitigation plan"><Input name="cause" label="Root cause" value={i.cause}/><Input name="plan" label="Mitigation plan" value={i.plan}/></Action>}
       {owner && i.status === 'Open' && (
         <Action x={x} record={i} op="start" title="Start work" />
       )}
@@ -397,8 +399,8 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
     <>
       <Badge>{p.status}</Badge>
       <p>{p.pillar} · {p.province}</p>
-      <p><strong>Site delivery</strong> · {p.sites||'Site breakdown pending'}</p>
-      <p><strong>Owner contact</strong> · {contact(p.owner)}</p>
+      <section><h3>Provincial delivery</h3><ul>{(p.sites||'Site breakdown pending').split(';').map((site,n)=><li key={n}>{site.trim()}</li>)}</ul></section>
+      <p><strong>Owner contact</strong> · {contact(p.owner,p.contact)}</p>
       <p>{p.scope}</p>
       <dl className="pf-facts">
         {Object.entries({
@@ -552,7 +554,7 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
 }
 const severity=(i:Issue)=>i.status==='Resolved'?'Resolved':i.priority==='Urgent'?'Critical':'Amber'
 const health=(p:Project)=>p.status==='Completed'?'Completed':p.health??p.status
-const contact=(owner:string)=>label(owner)+' · '+identity(owner).role+' · '+identity(owner).dept+' · workspace @'+owner
+const contact=(owner:string,detail?:string)=>label(owner)+' · '+identity(owner).role+' · '+(detail||'Workspace username: '+owner)
 const colour=(v:string)=>v==='Critical'?'red':['Delayed','Amber'].includes(v)?'amber':['Completed','Resolved','On Track'].includes(v)?'green':'neutral'
 function Filter({label,value,options,onChange}:{label:string;value:string;options:string[];onChange:(v:string)=>void}){
  return <label>{label}<select value={value} onChange={e=>onChange(e.target.value)}><option value="">All</option>{options.map(v=><option key={v}>{v}</option>)}</select></label>
@@ -716,6 +718,7 @@ export default function PortfolioScreen(x: Screen) {
               <Select name="directorate" label="Directorate" options={directorates}/>
               <Select name="category" label="Category" options={categories}/>
               <Input name="site" label="Location"/>
+              <Input name="contact" label="Owner contact (email or extension)" required={false}/>
               <Input name="cause" label="Root cause" required={false}/>
               <Input name="plan" label="Mitigation plan"/>
               <Select name="source" label="Source" options={[...sources]} />
