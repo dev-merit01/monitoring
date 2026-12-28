@@ -118,3 +118,26 @@
   .mod-app .matter-views { max-width: 100%; }
   .work-switch button { min-height: 44px; }
 }
+
+/* The navigation rail and search stay available while the register scrolls. */
+:root,.mod-app,.drawer {--accent:#18191b;--accent-hover:#36373a;--brand:#18191b;--teal:#18191b;--ink:#191a1d;--muted:#5c616b;--line:#dedfe3}
+.mod-app {background:#f5f6f8;color:var(--ink)}
+.mod-header {height:64px;gap:12px;border-color:#e0e1e5}
+.mod-header .mod-brand span,.mod-app .mod-sidebar button[aria-current=page],.mod-mobile-nav button[aria-current=page],.mod-app .pf-nav-link[aria-current=page],.mod-mobile-nav .pf-nav-link[aria-current=page]{background:#191a1d;color:white;box-shadow:none}
+.mod-header .mod-avatar,.staff-initials {background:#eeeef1;color:#242529}
+.mod-header .mod-divider,.mod-header .mod-breadcrumb{display:none}
+.mod-tools{gap:12px}
+.mod-zbc-logo{width:58px;height:42px;object-fit:contain;flex:none}
+.mod-header .mod-search{position:absolute;left:50%;transform:translateX(-50%);width:min(42vw,620px);height:43px;justify-content:flex-start;padding:0 14px;gap:10px;background:#f7f7f9;border:1px solid #dedfe3;border-radius:10px;color:#383a40}
+.mod-search span{display:inline}.mod-search kbd{margin-left:auto;color:#53565b}
+.mod-sidebar,.mod-mobile-nav{background:white;border-color:#e0e1e5}
+.mod-sidebar{height:calc(100dvh - 64px);top:64px}
+.mod-app .mod-main{background:#f5f6f8;min-width:0}
+.mod-sidebar button:hover,.mod-mobile-nav nav button:hover,.pf-nav-link:hover{background:#f0f0f2;color:#17181a}
+@media(min-width:961px){.mod-app.mod-compact .mod-sidebar{display:none}.mod-app.mod-compact .mod-body{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:960px){.mod-header .mod-brand{display:none}.mod-header .mod-search{width:min(52vw,480px)}.mod-header .mod-search span{display:inline}.mod-header .mod-search kbd{display:none}.mod-header .mod-persona{min-width:28px}.mod-header .mod-tools{gap:5px}.mod-zbc-logo{width:42px;height:35px}}
+@media(max-width:420px){.mod-header .mod-search{width:44vw;padding-inline:8px;gap:5px;font-size:12px}}
+body:has(.pf-workspace) .drawer{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(44rem,calc(100vw - 24px));height:auto;max-height:calc(100dvh - 32px);overflow:hidden;border:1px solid #dedfe3;border-radius:16px;box-shadow:0 18px 70px #17181b36;animation:none}
+body:has(.pf-workspace) .drawer-content{overflow:auto;min-height:0;overscroll-behavior:contain}
+body:has(.pf-workspace) .drawer-header{flex:none}
+@media print{.mod-app .mod-main{background:white}}
