@@ -100,8 +100,8 @@ function Brand() {
   </div>
 }
 
-export function Login({onLogin,busy=false,error,testLogin=false}: {
-  testLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
+export function Login({onLogin,busy=false,error,rosterLogin=false,testLogin=false}: {
+  rosterLogin?:boolean;testLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
 }) {
   const [visible, setVisible] = useState(false)
   return <main className="zbc-access">
@@ -110,10 +110,10 @@ export function Login({onLogin,busy=false,error,testLogin=false}: {
       if (busy) return
       const data = new FormData(event.currentTarget)
       onLogin(String(data.get('password')), testLogin ? undefined : String(data.get('otp')).trim(),
-        testLogin ? String(data.get('username')).trim() : undefined)
+        (rosterLogin || testLogin) ? String(data.get('username')).trim() : undefined)
     }}>
       <img src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation"/>
-      {testLogin && <label><User aria-hidden="true"/><input aria-label="Username" name="username" placeholder="Username" autoComplete="username" autoCapitalize="none" maxLength={64} required/></label>}
+      {(rosterLogin || testLogin) && <label><User aria-hidden="true"/><input aria-label="Username" name="username" placeholder="Username" autoComplete="username" autoCapitalize="none" maxLength={64} required/></label>}
       <label><LockKeyhole aria-hidden="true"/><input aria-label="Password" type={visible?'text':'password'} name="password" placeholder="Password" autoComplete="current-password" maxLength={256} required/>
         <button type="button" aria-label={visible?'Hide password':'Show password'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button>
       </label>
