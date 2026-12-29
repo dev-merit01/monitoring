@@ -13,14 +13,15 @@ export function projectTitle(title: string) {
 
 export function Portrait({ id }: { id: string }) {
   const [failed, setFailed] = useState('')
-  const photo = (portraits as Record<string, string>)[id]
+  const person = identity(id)
+  const photos: Record<string, {image:string}> = portraits
+  const photo = (photos[id] ?? photos[person.name])?.image
   return (
     <span className="pf-avatar" aria-hidden="true">
       {photo && failed !== id ? (
         <img src={photo} alt="" onError={() => setFailed(id)} />
       ) : (
-        identity(id)
-          .name.split(' ')
+        person.name.split(' ')
           .slice(0, 2)
           .map((part) => part[0])
           .join('')
