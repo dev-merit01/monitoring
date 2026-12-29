@@ -350,8 +350,8 @@ export function PortfolioRegister({
                 {project ? (
                   <>
                     {r.status==='Proposed' && <Button disabled={actor!==r.sponsor} title={actor!==r.sponsor?'Awaiting approval by '+identity(r.sponsor).name:undefined} onClick={()=>progress(r.id)}>Approve</Button>}
-                    {canEdit && r.status === 'Active' && (
-                      <Button onClick={() => progress(r.id)}>
+                    {r.status !== 'Proposed' && (
+                      <Button disabled={!canEdit || r.status !== 'Active'} onClick={() => progress(r.id)}>
                         Update Progress
                       </Button>
                     )}
