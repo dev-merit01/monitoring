@@ -182,3 +182,80 @@
   .mod-main:has(.pf-workspace) {padding-inline:8px}
   .register-card footer .btn {padding-inline:0;letter-spacing:-.015em}
 }
+
+.record-tags {flex-wrap:wrap;gap:6px}
+.record-tags span {white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.register-card h3 {min-height:2.7em}
+.pf-avatar {display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:none;width:24px;height:24px;overflow:hidden;border-radius:50%;background:#eef0f3;color:#111;font-size:10px;font-weight:600;box-shadow:0 0 0 1px #e5e7eb}
+.pf-avatar img {width:100%;height:100%;object-fit:cover}
+.pf-choice {position:relative;min-width:0}
+.pf-choice button {font:inherit;color:inherit;cursor:pointer}
+.pf-choice .pf-choice-trigger {display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 12px;background:white;color:#374151;border:1px solid #d7dbe0;border-radius:8px;font-size:12px;font-weight:500;box-shadow:0 1px 2px #1111;text-align:left}
+.pf-choice-trigger:hover {border-color:#aeb4be}
+.pf-choice-trigger svg {margin-left:auto;flex:none;transition:transform .1s}
+.pf-choice-trigger[aria-expanded=true] svg {transform:rotate(180deg)}
+.pf-choice-menu {position:absolute;top:calc(100% + 4px);left:0;z-index:50;min-width:min(200px,88vw);width:max-content;max-width:min(320px,88vw);max-height:230px;overflow:auto;border:1px solid #e5e7eb;border-radius:12px;padding:6px;background:#fff;box-shadow:0 10px 32px #1112;animation:pf-open .1s ease-out}
+.register-filters .pf-choice:last-child .pf-choice-menu {left:auto;right:0}
+@keyframes pf-open {from{opacity:0;transform:scale(.97)}}
+.pf-choice-menu button {display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:white;border-radius:8px;padding:7px 10px;font-size:12px}
+.pf-choice-menu button:is(:hover,:focus-visible) {background:#f3f4f6}
+.pf-choice-menu b {margin-left:auto}
+.pf-choice-menu .pf-reset {border-top:1px solid #ddd}
+.pf-form .field {position:relative;min-width:0}
+.pf-form .pf-validate {position:absolute;bottom:0;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none}
+body:has(.pf-workspace) .drawer.pf-detail {inset:0 0 0 auto;transform:none;width:min(42rem,100vw);max-height:100dvh;height:100dvh;border-radius:0;border-width:0 0 0 1px}
+body:has(.pf-workspace) .drawer.pf-create {width:min(36rem,calc(100vw - 20px))}
+body:has(.pf-workspace) .drawer.pf-update {width:min(32rem,calc(100vw - 20px))}
+.pf-detail,.pf-create,.pf-update {display:flex;flex-direction:column}
+.pf-create .drawer-header,.pf-update .drawer-header {background:#17191c;color:white}
+.pf-create .drawer-header :is(h2,button),.pf-update .drawer-header :is(h2,button) {color:inherit}
+.drawer-header p {font-size:13px;margin:6px 0 0;line-height:1.4}
+.pf-kicker,.pf-drawer-foot {display:flex;align-items:center;gap:8px}
+.pf-kicker {margin-bottom:8px}
+.pf-icon {display:inline-grid;place-items:center;background:#34373b;padding:6px;border-radius:8px;margin-bottom:8px}
+.pf-drawer-foot {justify-content:flex-end;flex-wrap:wrap;padding:12px 16px;border-top:1px solid #e5e7eb;background:#fff;margin-top:auto;flex:none}
+.pf-summary-strip,.pf-metadata {display:grid;gap:10px}
+.pf-summary-strip {grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+.pf-summary-strip>div,.pf-total,.pf-alert,.pf-facts {border:1px solid #e3e6eb;border-radius:12px;padding:12px;background:#f8f9fa}
+.pf-summary-strip :is(small,strong),.pf-total :is(small,strong),.pf-alert span,.pf-history small {display:block}
+.pf-summary-strip small,.pf-history small,.pf-facts dt {font-size:12px;color:#586171}
+.pf-summary-strip strong {margin:6px 0}
+.pf-summary-strip progress,.pf-meter progress {width:100%;height:6px;accent-color:#24785a}
+.pf-metadata dd {display:flex;gap:6px;align-items:center}
+.pf-alert {background:#fff7eb;border-left:3px solid #c08a30}
+.pf-history {margin-left:12px;padding-left:16px;border-left:2px solid #dee1e6;list-style:none}
+.pf-history li {display:flex;gap:9px;align-items:flex-start;margin-bottom:14px}
+.pf-history p {margin:4px 0}
+.pf-form :is(input:not([type=radio],[type=range],.pf-validate),textarea,select) {box-sizing:border-box;width:100%;padding:9px 13px;border:1px solid #ced3da;border-radius:8px;background:white;color:#111827;font:inherit;font-size:14px}
+.pf-form textarea {resize:vertical}
+.pf-form :is(input,textarea,button):focus-visible {outline:2px solid #505861;outline-offset:2px}
+.pf-form h3 {font-size:14px;border-bottom:1px solid #e5e7eb;padding-bottom:7px;margin:4px 0}
+.pf-create .pf-form {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pf-create .pf-form>:is(h3,p,button,fieldset,.field:has(textarea)){grid-column:1/-1}
+.pf-segments {margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:6px}
+.pf-segments legend {font-size:13px;margin-bottom:6px}
+.pf-segments label {position:relative;cursor:pointer}
+.pf-segments input {opacity:0;position:absolute;width:1px;height:1px}
+.pf-segments span {display:inline-block;padding:6px 9px;font-size:12px;border-radius:20px;border:1px solid #d1d5db}
+.pf-segments input:checked+span {background:#222;color:#fff}
+.pf-segments [data-tone=Urgent] input:checked+span {background:#9f2738}
+.pf-segments [data-tone=High] input:checked+span {background:#895500}
+.pf-segments [data-tone=Normal] input:checked+span {background:#275798}
+.pf-segments input:focus-visible+span {outline:2px solid #39475c;outline-offset:2px}
+.pf-segments input:disabled+span {opacity:.48}
+.pf-total small {margin-top:8px;color:#815007;background:#fff0cb;padding:8px;border-radius:8px}
+.pf-meter input[type=range] {accent-color:#111}
+@media(max-width:520px){.pf-create .pf-form{grid-template-columns:1fr}.pf-drawer-foot .btn{font-size:12px}.pf-choice-menu{max-width:min(230px,80vw)}}
+@media(prefers-reduced-motion:reduce){.pf-choice-menu{animation:none}}
+
+.mod-avatar .pf-avatar {width:100%;height:100%;font:inherit}
+.pf-money {display:flex;align-items:center;border:1px solid #ced3da;border-radius:8px;background:white}
+.pf-money b {padding-left:12px;color:#5a606a}
+.pf-form .pf-money input[type=number] {border:0}
+
+@supports (grid-template-rows:subgrid) {
+  @media(min-width:768px) {
+    .register-grid .project-card {display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 7;grid-template-rows:subgrid;row-gap:10px}
+    .project-card .record-owner {align-self:start}
+  }
+}

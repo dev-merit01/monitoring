@@ -1,3 +1,5 @@
+import {pastSla} from '../../modules/portfolio/reporting'
+import {Choice, Portrait, projectTitle} from './PortfolioControls'
 import { useState, type ReactNode } from 'react'
 import { Button, Empty } from '../../packages/ui'
 import {
@@ -6,7 +8,7 @@ import {
   Clock3,
   Flag,
   Search,
-  ChevronDown,
+
 } from '../../packages/ui/icons'
 import { identity } from '../../packages/shared/identity'
 import {
@@ -29,12 +31,14 @@ export const severity = (i: Issue) =>
           Low: 'Low',
         } as const
       )[i.priority]
+export const projectPillar=(p:Project)=>p.pillar?.trim() || 'General'
+export const projectProvince=(p:Project)=>p.province?.trim() || 'Harare'
 type RecordItem = Issue | Project
 const isProject = (record: RecordItem): record is Project => 'budget' in record
 const statusOf = (record: RecordItem) =>
   isProject(record) ? health(record) : severity(record)
 const coverage = (record: RecordItem) =>
-  record.province ||
+  (isProject(record) ? projectProvince(record) : record.province) ||
   (!isProject(record) &&
     provinces.find((p) =>
       record.site?.toLowerCase().includes(p.toLowerCase()),
@@ -112,7 +116,7 @@ function issueMetrics(issues: Issue[], today: string) {
     (n, i) => n + (Date.parse(i.resolved!) - Date.parse(i.opened)) / 86400000,
     0,
   )
-  const overdue = open.filter((i) => i.due < today)
+  const overdue = open.filter((i) => pastSla(i,today))
   return [
     [
       'Open Matters',
@@ -166,7 +170,7 @@ const filters = {
     {
       label: 'Strategic pillar',
       choices: pillars,
-      value: (r: RecordItem) => (isProject(r) ? (r.pillar ?? '') : ''),
+      value: (r: RecordItem) => (isProject(r) ? (projectPillar(r)) : ''),
     },
     { label: 'Status', choices: [], value: statusOf },
   ],
@@ -273,26 +277,9 @@ export function PortfolioRegister({
                 : [f.value(r)],
             )
             return (
-              <label key={f.label}>
-                <span aria-hidden="true">
-                  {f.label}: {selected[f.label] || 'All'}
-                </span>
-                <ChevronDown size={11} />
-                <select
-                  aria-label={f.label}
-                  value={selected[f.label] ?? ''}
-                  onChange={(e) =>
-                    setSelected({ ...selected, [f.label]: e.target.value })
-                  }
-                >
-                  <option value="">All</option>
-                  {[...new Set([...f.choices, ...stored].filter(Boolean))].map(
-                    (v) => (
-                      <option key={v}>{v}</option>
-                    ),
-                  )}
-                </select>
-              </label>
+              <Choice key={f.label} label={f.label} filter value={selected[f.label] || ''}
+                options={[{value:'',label:'All'}, ...new Set([...f.choices,...stored].filter(Boolean))]}
+                change={value=>setSelected({...selected,[f.label]:value})}/>
             )
           })}
         </div>
@@ -303,10 +290,10 @@ export function PortfolioRegister({
             status = statusOf(r),
             owner = identity(r.owner)
           const impact = project ? undefined : impactNote(r)
-          const tag = project ? r.pillar : r.category
+          const tag = project ? projectPillar(r) : r.category
           const canEdit = actor === r.owner || supervises(actor, r.owner)
           return (
-            <article className="register-card" key={r.id}>
+            <article className={project?"register-card project-card":"register-card"} key={r.id}>
               <header>
                 <small>{r.id}</small>
                 <span className="record-tag" data-status={status}>
@@ -316,23 +303,17 @@ export function PortfolioRegister({
               <h3>
                 <button
                   onClick={() => details(r.id)}
-                  aria-label={r.id + ' ' + r.title}
+                  aria-label={r.id + ' ' + (project?projectTitle(r.title):r.title)}
                 >
-                  {r.title}
+                  {project ? projectTitle(r.title) : r.title}
                 </button>
               </h3>
               <p className="record-meta record-tags">
                 {tag && <span className="record-kind">{tag}</span>}
-                <span>{project ? r.province : r.site || r.province}</span>
+                <span>{project ? projectProvince(r) : r.site || r.province}</span>
               </p>
               <p className="record-owner">
-                <span aria-hidden="true">
-                  {owner.name
-                    .split(' ')
-                    .slice(0, 2)
-                    .map((s) => s[0])
-                    .join('')}
-                </span>
+                <Portrait id={r.owner}/>
                 <span className="owner-name">
                   {owner.name} · {owner.role}
                 </span>
@@ -368,8 +349,9 @@ export function PortfolioRegister({
               <footer>
                 {project ? (
                   <>
-                    {canEdit && r.status === 'Active' && (
-                      <Button onClick={() => progress(r.id)}>
+                    {r.status==='Proposed' && <Button disabled={actor!==r.sponsor} title={actor!==r.sponsor?'Awaiting approval by '+identity(r.sponsor).name:undefined} onClick={()=>progress(r.id)}>Approve</Button>}
+                    {r.status !== 'Proposed' && (
+                      <Button disabled={!canEdit || r.status !== 'Active'} onClick={() => progress(r.id)}>
                         Update Progress
                       </Button>
                     )}
@@ -377,7 +359,7 @@ export function PortfolioRegister({
                   </>
                 ) : (
                   <>
-                    <Button onClick={() => details(r.id)}>
+                    <Button onClick={() => canEdit ? progress(r.id) : details(r.id)}>
                       {canEdit ? 'Update' : 'View Details'}
                     </Button>
                     {canEdit && (
