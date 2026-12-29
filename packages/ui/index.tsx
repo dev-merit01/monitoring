@@ -66,12 +66,12 @@ export function Empty({title,detail,children}: {title: ReactNode;detail?: ReactN
   </div>
 }
 
-export function Drawer({title,children,onClose}: {title:ReactNode;children:ReactNode;onClose:()=>void}) {
+export function Drawer({title,children,onClose,className="",footer,kicker,subtitle}: {className?:string;footer?:ReactNode;kicker?:ReactNode;subtitle?:ReactNode;title:ReactNode;children:ReactNode;onClose:()=>void}) {
   const opener = useRef(typeof document !== 'undefined' ? document.activeElement : null)
   return <Dialog.Root open onOpenChange={open=>{if (!open) onClose()}}>
     <Dialog.Portal>
       <Dialog.Overlay className="overlay"/>
-      <Dialog.Content className="drawer" aria-describedby={undefined}
+      <Dialog.Content className={'drawer '+className} aria-describedby={undefined}
         onCloseAutoFocus={event=>{
           if(opener.current instanceof HTMLElement && opener.current.isConnected) {
             event.preventDefault()
@@ -79,10 +79,10 @@ export function Drawer({title,children,onClose}: {title:ReactNode;children:React
           }
         }}>
         <div className="spread drawer-header">
-          <Dialog.Title>{title}</Dialog.Title>
+          <div>{kicker}<Dialog.Title>{title}</Dialog.Title>{subtitle && <p>{subtitle}</p>}</div>
           <Dialog.Close className="btn btn-quiet icon-button" aria-label="Close"><X size={20} aria-hidden="true"/></Dialog.Close>
         </div>
-        <div className="drawer-content stack">{children}</div>
+        <div className="drawer-content stack">{children}</div>{footer && <footer className="pf-drawer-foot">{footer}</footer>}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>

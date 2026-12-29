@@ -20,6 +20,9 @@ export const sources = [
   'Operations',
 ] as const
 export const priorities = ['Low', 'Normal', 'High', 'Urgent'] as const
+export function milestonesVerified(p:Project) {
+  return p.milestones.length > 0 && p.milestones.every(m=>m.status==='Verified')
+}
 export const portfolioToday = () =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Harare',
@@ -28,6 +31,7 @@ export const portfolioToday = () =>
     day: '2-digit',
   }).format(new Date())
 type Event = {
+  timestamp?: string
   by: string
   date: string
   action: string
@@ -43,6 +47,7 @@ export interface Issue extends RecordBase {
   description: string
   reporter: string
   opened: string
+  dueTime?: string
   due: string
   status: 'Open' | 'In progress' | 'Awaiting verification' | 'Resolved'
   resolved?: string
@@ -160,6 +165,7 @@ const schema = z.discriminatedUnion('op', [
     reference: z.string().trim().max(150),
     priority: z.enum(priorities),
     owner: title,
+    dueTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
     due: date,
   }),
   z.strictObject({
@@ -212,7 +218,7 @@ const schema = z.discriminatedUnion('op', [
     milestone: title,
     note: str,
   }),
-  z.strictObject({...key,op:z.literal('health'),health:z.enum(['On Track','Delayed','Critical']),progress:z.number().int().min(0).max(100),note:str}),
+  z.strictObject({...key,op:z.literal('health'),expenditure:money.optional(),health:z.enum(['On Track','Delayed','Critical','Completed']),progress:z.number().int().min(0).max(100),note:str}),
   z.strictObject({...key,op:z.literal('incidentPlan'),cause:str,plan:str,note:str}),
   z.strictObject({...key,op:z.literal('severity'),priority:z.enum(priorities),note:str}),
   z.strictObject({ ...key, op: z.literal('spend'), value: money, note: str }),
@@ -228,6 +234,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
   const stamp = (action: string, note: string): Event => ({
     by: a,
     date: today,
+    timestamp:new Date().toISOString(),
     action,
     note,
   })
@@ -259,7 +266,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
       owner: c.owner,
       reporter: a,
       opened: today,
-      due: c.due,
+      dueTime:c.dueTime, due: c.due,
       status: 'Open',
       proposals: [],
       reopens: 0,
@@ -374,7 +381,21 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
   check(p)
   switch (c.op) {
     case 'health':
-      check(a===p.owner || supervises(a,p.owner));ensure(p.status==='Active','Project must be active.');p.health=c.health;p.progress=c.progress;break
+      check(a === p.owner || supervises(a,p.owner))
+      ensure(p.status === 'Active','Project must be active.')
+      if (c.health === 'Completed') {
+        check(a === p.sponsor)
+        ensure(milestonesVerified(p) && c.progress === 100,'Verify all milestones and record 100% completion before acceptance.')
+      }
+      if (c.expenditure) {
+        check(a===p.owner)
+        ensure(p.spend+c.expenditure<=1e12,'Expenditure exceeds the supported total.')
+        p.spend=Math.round((p.spend+c.expenditure)*100)/100
+      }
+      if(c.health==='Completed')p.status='Completed'
+      p.health=c.health
+      p.progress=c.progress
+      break
     case 'approve':
     case 'reject':
       check(a === p.sponsor)
@@ -385,8 +406,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
       check(a === p.sponsor)
       ensure(
         p.status === 'Active' &&
-          p.milestones.length > 0 &&
-          p.milestones.every((m) => m.status === 'Verified'),
+          milestonesVerified(p),
         'Verify all milestones before acceptance.',
       )
       p.status = 'Completed'
@@ -449,7 +469,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
   p.history.push(
     stamp(
       c.op,
-      c.op==='health' ? c.health+' · '+c.progress+'% · '+c.note : 'milestone' in c
+      c.op==='health' ? c.health+' · '+c.progress+'% · '+(c.expenditure?p.currency+' '+c.expenditure+' expenditure · ':'')+c.note : 'milestone' in c
         ? c.milestone + ' · ' + c.note
         : 'value' in c
           ? c.value + ' · ' + c.note

@@ -1,4 +1,5 @@
 'use client'
+import {Portrait} from './PortfolioControls'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
@@ -301,7 +302,7 @@ export default function ModuleShell({
         }}>
         <button title="Account options" aria-expanded={dialog === 'account'}
           onClick={() => setDialog(dialog === 'account' ? null : 'account')}>
-          <span className="mod-avatar">{user.name.split(' ').slice(0,2).map(n=>n[0]).join('')}</span>
+          <span className="mod-avatar"><Portrait id={actor}/></span>
           {!folded && <>
             <span className="mod-role"><b>{user.name}</b><small>{user.role}</small></span>
             <ChevronDown className="shell-account-chevron" size={13} />
