@@ -1,13 +1,17 @@
-import type { Portfolio } from './workflow'
+import type { Issue, Portfolio } from './workflow'
 import { supervises } from './workflow'
 const elapsed = (start: string, end: string) =>
   Math.round((Date.parse(end) - Date.parse(start)) / 86400000)
+export const slaDeadline = (issue:Issue) =>
+  Date.parse(issue.due+'T'+(issue.dueTime || '23:59')+':00+02:00')
+export const pastSla = (issue:Issue,today:string,now=Date.now()) =>
+  issue.due < today || (issue.due === today && !!issue.dueTime && now >= slaDeadline(issue))
 export function issueMetrics(data: Portfolio, today: string) {
   const open = data.issues.filter((i) => i.status !== 'Resolved')
   const resolved = data.issues.filter((i) => i.resolved)
   return {
     open: open.length,
-    overdue: open.filter((i) => i.due < today).length,
+    overdue: open.filter((i) => pastSla(i,today)).length,
     escalated: open.filter((i) => i.escalatedTo).length,
     oldest: open.length
       ? Math.max(...open.map((i) => elapsed(i.opened, today)))

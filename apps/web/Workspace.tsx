@@ -207,7 +207,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   )
 }
 function Content(x: Screen) {
-  if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page+(x.returnId??'')} {...x}/>
+  if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page} {...x}/>
   if (x.page === 'organisation') return <Organisation />
   if (x.page === 'returns') return <>
     {participates(x.actor) && <nav className="pf-dashboard-links" aria-label="Activities and issues shortcuts">
