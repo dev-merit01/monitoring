@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button, Empty } from '../../packages/ui'
 import {
   FolderKanban,
@@ -6,12 +6,12 @@ import {
   Clock3,
   Flag,
   Search,
+  ChevronDown,
 } from '../../packages/ui/icons'
 import { identity } from '../../packages/shared/identity'
 import {
   type Issue,
   type Project,
-  type Portfolio,
   supervises,
 } from '../../modules/portfolio/workflow'
 import { categories, pillars, provinces } from '../../modules/portfolio/demo'
@@ -47,6 +47,22 @@ const compact = new Intl.NumberFormat('en', {
 })
 const percent = (part: number, total: number) =>
   total ? Math.round((100 * part) / total) + '%' : '—'
+function amount(currency: string, value: number, abbreviated = false) {
+  const prefix = currency === 'USD' ? '$' : currency + ' '
+  return (
+    prefix +
+    (abbreviated
+      ? compact.format(value).replace(/K$/, 'k')
+      : number.format(value))
+  )
+}
+function impactNote(issue: Issue) {
+  const normalized = (text: string) =>
+    text.trim().replace(/\s+/g, ' ').toLowerCase()
+  return [issue.description, issue.cause].find(
+    (text) => text?.trim() && normalized(text) !== normalized(issue.title),
+  )
+}
 function projectMetrics(projects: Project[]) {
   const totals = new Map<string, { spent: number; budget: number }>()
   for (const p of projects) {
@@ -56,11 +72,10 @@ function projectMetrics(projects: Project[]) {
     totals.set(p.currency, sum)
   }
   const money = [...totals].map(([currency, sum]) => ({
-    value: currency + ' ' + compact.format(sum.spent),
+    value: amount(currency, sum.spent, true),
     note:
-      currency +
-      ' ' +
-      compact.format(sum.budget) +
+      'of ' +
+      amount(currency, sum.budget, true) +
       ' budget (' +
       percent(sum.spent, sum.budget) +
       ')',
@@ -68,19 +83,18 @@ function projectMetrics(projects: Project[]) {
   const onTrack = projects.filter((p) => health(p) === 'On Track').length
   return [
     [
-      'Portfolio projects',
+      'Portfolio Projects',
       projects.length,
       projects.filter((p) => p.status === 'Completed').length + ' completed',
     ],
-    ['On track', onTrack, percent(onTrack, projects.length) + ' of portfolio'],
+    ['On Track', onTrack, percent(onTrack, projects.length) + ' of portfolio'],
     [
-      'Delayed / at risk',
-      projects.filter((p) => ['Critical', 'Delayed'].includes(health(p)))
-        .length,
+      'Delayed / At Risk',
+      projects.filter((p) => health(p) === 'Delayed').length,
       'Needs attention',
     ],
     [
-      'CapEx utilized',
+      'CapEx Utilized',
       money.map((v) => v.value).join(' · ') || '0',
       money.map((v) => v.note).join(' · ') || 'No budget recorded',
     ],
@@ -101,23 +115,23 @@ function issueMetrics(issues: Issue[], today: string) {
   const overdue = open.filter((i) => i.due < today)
   return [
     [
-      'Open matters',
+      'Open Matters',
       open.length,
       issues.filter((i) => i.opened >= start && i.opened <= today).length +
         ' logged this week',
     ],
     [
-      'Critical matters',
+      'Critical / Off-Air',
       open.filter((i) => severity(i) === 'Critical').length,
-      'Immediate attention needed',
+      'Immediate action needed',
     ],
     [
-      'Overdue matters',
+      'Overdue (Past SLA)',
       overdue.length,
       overdue.filter((i) => i.escalatedTo).length + ' escalated',
     ],
     [
-      'Resolved this month',
+      'Resolved This Month',
       resolved.length,
       resolved.length
         ? 'Average resolution: ' +
@@ -127,18 +141,7 @@ function issueMetrics(issues: Issue[], today: string) {
     ],
   ]
 }
-export function RegisterSummary({
-  data,
-  projects,
-  today,
-}: {
-  data: Portfolio
-  projects: boolean
-  today: string
-}) {
-  const metrics = projects
-    ? projectMetrics(data.projects)
-    : issueMetrics(data.issues, today)
+function RegisterSummary({ metrics }: { metrics: (string | number)[][] }) {
   return (
     <dl className="register-kpis">
       {metrics.map(([name, value, note], idx) => {
@@ -186,6 +189,8 @@ const provinceFilter = {
   value: coverage,
 }
 type RegisterProps = {
+  today: string
+  children: ReactNode
   records: RecordItem[]
   projects: boolean
   actor: string
@@ -194,6 +199,8 @@ type RegisterProps = {
   convert: (id: string) => void
 }
 export function PortfolioRegister({
+  today,
+  children,
   records,
   projects,
   actor,
@@ -236,49 +243,67 @@ export function PortfolioRegister({
   })
   return (
     <>
+      <RegisterSummary
+        metrics={
+          projects
+            ? projectMetrics(rows.filter(isProject))
+            : issueMetrics(
+                rows.filter((r): r is Issue => !isProject(r)),
+                today,
+              )
+        }
+      />
+      {children}
       <div className="register-tools">
         <label className="register-search">
           <Search size={15} />
           <input
             type="search"
             aria-label="Search register"
-            placeholder={projects ? 'Search projects…' : 'Search matters…'}
+            placeholder={projects ? 'Search projects...' : 'Search matters...'}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        {fields.map((f) => {
-          const stored = records.flatMap((r) =>
-            f.label === 'Province'
-              ? coverage(r).split(/\s*&\s*|,\s*/)
-              : [f.value(r)],
-          )
-          return (
-            <label key={f.label}>
-              {f.label}
-              <select
-                aria-label={f.label}
-                value={selected[f.label] ?? ''}
-                onChange={(e) =>
-                  setSelected({ ...selected, [f.label]: e.target.value })
-                }
-              >
-                <option value="">All</option>
-                {[...new Set([...f.choices, ...stored].filter(Boolean))].map(
-                  (v) => (
-                    <option key={v}>{v}</option>
-                  ),
-                )}
-              </select>
-            </label>
-          )
-        })}
+        <div className="register-filters">
+          {fields.map((f) => {
+            const stored = records.flatMap((r) =>
+              f.label === 'Province'
+                ? coverage(r).split(/\s*&\s*|,\s*/)
+                : [f.value(r)],
+            )
+            return (
+              <label key={f.label}>
+                <span aria-hidden="true">
+                  {f.label}: {selected[f.label] || 'All'}
+                </span>
+                <ChevronDown size={11} />
+                <select
+                  aria-label={f.label}
+                  value={selected[f.label] ?? ''}
+                  onChange={(e) =>
+                    setSelected({ ...selected, [f.label]: e.target.value })
+                  }
+                >
+                  <option value="">All</option>
+                  {[...new Set([...f.choices, ...stored].filter(Boolean))].map(
+                    (v) => (
+                      <option key={v}>{v}</option>
+                    ),
+                  )}
+                </select>
+              </label>
+            )
+          })}
+        </div>
       </div>
       <div className="register-grid">
         {rows.map((r) => {
           const project = isProject(r),
             status = statusOf(r),
             owner = identity(r.owner)
+          const impact = project ? undefined : impactNote(r)
+          const tag = project ? r.pillar : r.category
           const canEdit = actor === r.owner || supervises(actor, r.owner)
           return (
             <article className="register-card" key={r.id}>
@@ -296,11 +321,9 @@ export function PortfolioRegister({
                   {r.title}
                 </button>
               </h3>
-              <p className="record-meta">
-                {project ? r.pillar : r.category}
-                {(project ? r.province : r.site) && (
-                  <> · {project ? r.province : r.site}</>
-                )}
+              <p className="record-meta record-tags">
+                {tag && <span className="record-kind">{tag}</span>}
+                <span>{project ? r.province : r.site || r.province}</span>
               </p>
               <p className="record-owner">
                 <span aria-hidden="true">
@@ -310,12 +333,14 @@ export function PortfolioRegister({
                     .map((s) => s[0])
                     .join('')}
                 </span>
-                {owner.name} · {owner.role}
+                <span className="owner-name">
+                  {owner.name} · {owner.role}
+                </span>
               </p>
               {project ? (
                 <>
                   <label className="record-progress">
-                    Physical completion · {r.progress ?? 0}%
+                    Physical completion: {r.progress ?? 0}%
                     <progress
                       data-status={status}
                       value={r.progress ?? 0}
@@ -323,19 +348,21 @@ export function PortfolioRegister({
                     />
                   </label>
                   <p>
-                    Budget spent · {r.currency} {number.format(r.spend)} of{' '}
-                    {number.format(r.budget)} ({percent(r.spend, r.budget)})
+                    Budget Spent: {amount(r.currency, r.spend)} of{' '}
+                    {amount(r.currency, r.budget)} ({percent(r.spend, r.budget)}
+                    )
                   </p>
                 </>
               ) : (
                 <>
-                  <p>
-                    Due {r.due} · {r.status}
+                  <p className="record-meta record-date">
+                    Due: {r.due} • Logged: {r.opened}
                   </p>
-                  <p>{r.description}</p>
-                  <p className="record-meta">
-                    Logged {r.opened} · {r.source}
-                  </p>
+                  {impact && (
+                    <p className="record-meta record-impact" title={impact}>
+                      Impact: {impact}
+                    </p>
+                  )}
                 </>
               )}
               <footer>
@@ -343,19 +370,19 @@ export function PortfolioRegister({
                   <>
                     {canEdit && r.status === 'Active' && (
                       <Button onClick={() => progress(r.id)}>
-                        Update progress
+                        Update Progress
                       </Button>
                     )}
-                    <Button onClick={() => details(r.id)}>View details</Button>
+                    <Button onClick={() => details(r.id)}>View Details</Button>
                   </>
                 ) : (
                   <>
                     <Button onClick={() => details(r.id)}>
-                      {canEdit ? 'Update' : 'View details'}
+                      {canEdit ? 'Update' : 'View Details'}
                     </Button>
                     {canEdit && (
                       <Button onClick={() => convert(r.id)}>
-                        Convert to project
+                        Convert to Project
                       </Button>
                     )}
                   </>

@@ -1,4 +1,4 @@
-import { PortfolioRegister, RegisterSummary, health, severity } from './PortfolioRegister'
+import { PortfolioRegister, health, severity } from './PortfolioRegister'
 import {FolderKanban, CircleCheck, Clock3, Flag, Plus} from '../../packages/ui/icons'
 import { useState, type ReactNode, type FormEvent } from 'react'
 import {
@@ -659,10 +659,10 @@ export default function PortfolioScreen(x: Screen) {
         title="Activities and Issues" subtitle="Strategic RBM projects and executive escalations"
         actions={canWork(x.actor)&&<Button variant="primary" onClick={()=>select('new')}><Plus size={16}/>{projects?'Create New Project':'Log Arising Matter'}</Button>}
       />
-      <RegisterSummary data={d} projects={projects} today={portfolioToday()}/>
-      <nav className="pf-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><a key={id} href={(x.offline?'#?':'?')+'tab='+(id==='projects'?'projects':'matters')} aria-current={id===x.page?'page':undefined} onClick={e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();x.go(String(id))}}>{title} <b>({count})</b></a>)}</nav>
       <PortfolioRegister records={projects ? d.projects : d.issues} projects={projects} actor={x.actor}
-        details={select} progress={setQuick} convert={id=>x.go('projects','propose/'+id)}/>
+        today={portfolioToday()} details={select} progress={setQuick} convert={id=>x.go('projects','propose/'+id)}>
+      <nav className="pf-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><a key={id} href={(x.offline?'#?':'?')+'tab='+(id==='projects'?'projects':'matters')} aria-current={id===x.page?'page':undefined} onClick={e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();x.go(String(id))}}>{title} <b>({count})</b></a>)}</nav>
+      </PortfolioRegister>
       {quickRecord && <Drawer title="Status update" onClose={()=>setQuick('')}><strong>{quickRecord.title}</strong>
         {(x.actor===quickRecord.owner||supervises(x.actor,quickRecord.owner)) && quickRecord.status==='Active' ?
         <CommandForm x={x} op="health" id={quickRecord.id} action="Save status" after={()=>setQuick('')}>
