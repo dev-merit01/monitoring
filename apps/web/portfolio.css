@@ -255,7 +255,7 @@ body:has(.pf-workspace) .drawer.pf-update {width:min(32rem,calc(100vw - 20px))}
 
 @supports (grid-template-rows:subgrid) {
   @media(min-width:768px) {
-    .register-grid .project-card {display:grid;grid-row:span 7;grid-template-rows:subgrid;row-gap:10px}
+    .register-grid .project-card {display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 7;grid-template-rows:subgrid;row-gap:10px}
     .project-card .record-owner {align-self:start}
   }
 }
