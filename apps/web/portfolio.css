@@ -120,3 +120,46 @@
 .pf-workspace .pf-filters :is(input,select){background-color:#fff;border:1px solid #e5e5e5;border-radius:var(--radius)}
 .pf-workspace .pf-record h3{display:flex;align-items:center;gap:.7rem}
 .pf-monogram{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;color:#111;background:#eef0f3;font-size:.7rem;font-weight:650}
+
+/* Portfolio registers share their layout across both routes. */
+.register-kpis, .register-grid {display:grid;gap:clamp(10px,1.2vw,18px);min-width:0}
+.register-kpis {margin:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
+.register-kpis > div,.register-card {background:white;border:1px solid var(--line);border-radius:12px;padding:clamp(14px,1.4vw,22px)}
+.register-kpis dt,.register-card header {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.register-kpis dt {font-size:.875rem;font-weight:500}
+.register-kpis dt svg {color:var(--muted)}
+.register-kpis dd {margin:6px 0 0;font-size:1.875rem;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
+.register-kpis .kpi-note,.record-meta {font-size:.8rem;font-weight:400;color:var(--muted)}
+.pf-workspace .pf-tabs {align-self:flex-start;background:#efeff0;gap:2px;padding:3px;border-radius:9px}
+.pf-workspace .pf-tabs a {padding:.4rem .65rem;border-radius:7px;background:transparent;gap:4px}
+.pf-workspace .pf-tabs a[aria-current=page] {background:#111;color:white}
+.pf-workspace .pf-tabs b {display:inline;min-width:0;height:auto;background:transparent;color:inherit;font-size:inherit;font-weight:inherit}
+.register-tools {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.register-tools > label {display:flex;align-items:center;gap:6px;max-width:100%;padding:0 10px;border:1px solid var(--line);background:white;border-radius:8px;font-size:.8rem;white-space:nowrap}
+.register-tools .register-search {flex:1 1 16rem;max-width:24rem;margin-right:auto;color:var(--muted)}
+.register-tools input[type=search],.register-tools select:not([multiple]) {width:auto;min-width:0;border:0;min-height:40px;padding-block:5px;font:inherit}
+.register-tools select:not([multiple]) {max-width:13rem;flex:1}
+.register-tools input[type=search] {width:100%}
+.register-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,17.5rem),1fr));align-items:stretch}
+.register-card {display:flex;flex-direction:column;min-width:0;gap:10px;overflow-wrap:anywhere}
+.register-card h3 {font-size:1rem;line-height:1.4}
+.register-card h3 button {font:inherit;text-align:left}
+.register-card header small,.record-tag {font-size:.75rem;border-radius:1rem;background:#f3f4f6;padding:3px 8px}
+.record-tag[data-status="Critical"] {background:#fce3e3;color:#87202b}
+.record-tag:is([data-status="High"],[data-status="Delayed"]) {background:#fff0c4;color:#754a06}
+.record-tag:is([data-status="On Track"],[data-status="Completed"],[data-status="Resolved"]) {background:#ddf5e8;color:#155c3a}
+.record-tag[data-status="Medium"] {background:#e2edff;color:#274e83}
+.record-owner {display:flex;align-items:center;gap:7px;padding-top:6px}
+.record-owner span {flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#eef0f3;font-size:.7rem;font-weight:600}
+.register-card p,.record-progress {font-size:.8125rem}
+.record-progress progress {display:block;width:100%;height:8px;margin-top:6px;accent-color:#3971bc}
+.record-progress progress[data-status="On Track"] {accent-color:#27865a}
+.record-progress progress[data-status="Delayed"] {accent-color:#b37b10}
+.register-card footer {display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
+.register-card footer button {flex:1 1 7rem;font-size:.8rem}
+@media(max-width:600px) {
+  .register-tools .register-search {flex-basis:100%;max-width:none}
+  .register-tools > label {flex:1 1 9rem}
+  .register-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .register-kpis dd {font-size:1.5rem}
+}

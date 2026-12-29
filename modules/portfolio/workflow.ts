@@ -36,7 +36,7 @@ type Event = {
 }
 type RecordBase = { id: string; title: string; owner: string; contact?:string; history: Event[] }
 export interface Issue extends RecordBase {
-  directorate?:string; category?:string; site?:string; cause?:string; plan?:string
+  province?:string; directorate?:string; category?:string; site?:string; cause?:string; plan?:string
   source: (typeof sources)[number]
   priority: (typeof priorities)[number]
   reference: string
@@ -154,7 +154,7 @@ const schema = z.discriminatedUnion('op', [
     ...base,
     op: z.literal('issue'),
     title,
-    contact:z.string().trim().max(150).optional(), directorate:title.optional(), category:title.optional(), site:title.optional(), cause:z.string().trim().max(1000).optional(), plan:str.optional(),
+    province:title.optional(), contact:z.string().trim().max(150).optional(), directorate:title.optional(), category:title.optional(), site:title.optional(), cause:z.string().trim().max(1000).optional(), plan:str.optional(),
     description: str,
     source: z.enum(sources),
     reference: z.string().trim().max(150),
@@ -251,7 +251,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
     d.issues.push({
       id: 'MA-' + String(d.issues.length + 1).padStart(4, '0'),
       title: c.title,
-      contact:c.contact,directorate:c.directorate,category:c.category,site:c.site,cause:c.cause,plan:c.plan,
+      province:c.province,contact:c.contact,directorate:c.directorate,category:c.category,site:c.site,cause:c.cause,plan:c.plan,
       description: c.description,
       source: c.source,
       reference: c.reference,
