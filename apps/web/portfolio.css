@@ -126,7 +126,7 @@
 .register-kpis {margin:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
 .register-kpis > div,.register-card {background:white;border:1px solid var(--line);border-radius:12px;padding:clamp(14px,1.4vw,22px)}
 .register-kpis dt,.register-card header {display:flex;align-items:center;justify-content:space-between;gap:8px}
-.register-kpis dt {font-size:.875rem;font-weight:500}
+.pf-workspace .register-kpis dt {color:#4b5563;font-size:.875rem;font-weight:500}
 .register-kpis dt svg {color:var(--muted)}
 .register-kpis dd {margin:6px 0 0;font-size:1.875rem;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
 .register-kpis .kpi-note,.record-meta {font-size:.8rem;font-weight:400;color:var(--muted)}
@@ -134,32 +134,50 @@
 .pf-workspace .pf-tabs a {padding:.4rem .65rem;border-radius:7px;background:transparent;gap:4px}
 .pf-workspace .pf-tabs a[aria-current=page] {background:#111;color:white}
 .pf-workspace .pf-tabs b {display:inline;min-width:0;height:auto;background:transparent;color:inherit;font-size:inherit;font-weight:inherit}
-.register-tools {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.register-tools > label {display:flex;align-items:center;gap:6px;max-width:100%;padding:0 10px;border:1px solid var(--line);background:white;border-radius:8px;font-size:.8rem;white-space:nowrap}
-.register-tools .register-search {flex:1 1 16rem;max-width:24rem;margin-right:auto;color:var(--muted)}
-.register-tools input[type=search],.register-tools select:not([multiple]) {width:auto;min-width:0;border:0;min-height:40px;padding-block:5px;font:inherit}
-.register-tools select:not([multiple]) {max-width:13rem;flex:1}
-.register-tools input[type=search] {width:100%}
-.register-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,17.5rem),1fr));align-items:stretch}
-.register-card {display:flex;flex-direction:column;min-width:0;gap:10px;overflow-wrap:anywhere}
-.register-card h3 {font-size:1rem;line-height:1.4}
-.register-card h3 button {font:inherit;text-align:left}
+.pf-workspace {container-type:inline-size}
+.register-tools,.register-filters {display:flex;align-items:center;min-width:0}
+.register-tools {justify-content:space-between;gap:16px}
+.register-filters {gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.register-tools label {display:inline-flex;align-items:center;gap:6px;height:36px;max-width:100%;min-width:0;padding:0 12px;background:white;border:1px solid var(--line);border-radius:8px;font-size:.8125rem}
+.register-tools label:focus-within {outline:2px solid var(--focus);outline-offset:2px}
+.register-tools .register-search {flex:1 1 12rem;max-width:320px;color:var(--muted)}
+.register-tools input[type=search] {width:100%;min-width:0;border:0;outline:0;padding:0;min-height:0;height:100%;font:inherit}
+.register-filters label {position:relative;cursor:pointer}
+.register-filters label span,.owner-name,.record-impact,.record-tags span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.register-filters select:not([multiple]) {position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;cursor:pointer}
+.register-grid {grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:768px) {.register-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1024px) {.register-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:40rem) {
+  .register-tools {flex-wrap:wrap;gap:8px}
+  .register-tools .register-search {flex-basis:100%}
+  .register-filters {justify-content:flex-start}
+}
+.register-card {display:flex;flex-direction:column;min-width:0;gap:10px;padding:16px;line-height:1.25}
+.register-card h3 {font-size:14px;font-weight:600;line-height:1.35;color:#111827}
+.register-card h3 button {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:inherit;text-align:left;overflow-wrap:anywhere}
 .register-card header small,.record-tag {font-size:.75rem;border-radius:1rem;background:#f3f4f6;padding:3px 8px}
 .record-tag[data-status="Critical"] {background:#fce3e3;color:#87202b}
 .record-tag:is([data-status="High"],[data-status="Delayed"]) {background:#fff0c4;color:#754a06}
 .record-tag:is([data-status="On Track"],[data-status="Completed"],[data-status="Resolved"]) {background:#ddf5e8;color:#155c3a}
 .record-tag[data-status="Medium"] {background:#e2edff;color:#274e83}
-.record-owner {display:flex;align-items:center;gap:7px;padding-top:6px}
-.record-owner span {flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#eef0f3;font-size:.7rem;font-weight:600}
-.register-card p,.record-progress {font-size:.8125rem}
+.record-owner {display:flex;align-items:center;gap:7px;color:#4b5563}
+.record-owner span[aria-hidden] {flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#eef0f3;font-size:.7rem;font-weight:600}
+.register-card p,.record-progress {font-size:12px;margin:0}
+.record-tags {display:flex;align-items:center;gap:6px}
+.record-kind {padding:3px 7px;border-radius:12px;background:#f3f4f6}
+.record-date,.record-impact {color:#626975}
+.record-date {font-variant-numeric:tabular-nums}
+
 .record-progress progress {display:block;width:100%;height:8px;margin-top:6px;accent-color:#3971bc}
 .record-progress progress[data-status="On Track"] {accent-color:#27865a}
 .record-progress progress[data-status="Delayed"] {accent-color:#b37b10}
-.register-card footer {display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
-.register-card footer button {flex:1 1 7rem;font-size:.8rem}
+.register-card footer {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;border-top:1px solid #f0f1f3;margin-top:auto;padding-top:12px}
+.register-card footer .btn {height:32px;min-height:32px;padding:0 4px;font-size:12px;font-weight:500;white-space:nowrap}
 @media(max-width:600px) {
-  .register-tools .register-search {flex-basis:100%;max-width:none}
-  .register-tools > label {flex:1 1 9rem}
   .register-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
   .register-kpis dd {font-size:1.5rem}
+}
+@media (min-width:1024px) and (max-width:1080px) {
+  .mod-main:has(.pf-workspace) {padding-inline:8px}
 }
