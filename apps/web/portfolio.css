@@ -180,4 +180,5 @@
 }
 @media (min-width:1024px) and (max-width:1080px) {
   .mod-main:has(.pf-workspace) {padding-inline:8px}
+  .register-card footer .btn {padding-inline:0;letter-spacing:-.015em}
 }
