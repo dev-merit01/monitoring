@@ -1,10 +1,10 @@
+import { PortfolioRegister, RegisterSummary, health, severity } from './PortfolioRegister'
 import {FolderKanban, CircleCheck, Clock3, Flag, Plus} from '../../packages/ui/icons'
 import { useState, type ReactNode, type FormEvent } from 'react'
 import {
   Badge,
   Button,
   Drawer,
-  Empty,
   Field,
   PageTitle,
   Panel,
@@ -63,15 +63,17 @@ function Select({
   name,
   label,
   options,
+  optional = false,
 }: {
   name: string
   label: string
+  optional?: boolean
   options: (string | { value: string; label: string })[]
 }) {
   return (
     <Field label={label}>
-      <select name={name} required defaultValue="">
-        <option value="" disabled>
+      <select name={name} required={!optional} defaultValue="">
+        <option value="" disabled={!optional}>
           Select…
         </option>
         {options.map((o) =>
@@ -113,6 +115,7 @@ function CommandForm({
         if (v.size) values[k] = v
         continue
       }
+      if (k === 'province' && !v) continue
       values[k] = ['value', 'budget', 'baseline', 'target','progress'].includes(k)
         ? Number(v)
         : String(v)
@@ -562,29 +565,16 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
     </>
   )
 }
-const severity=(i:Issue)=>i.status==='Resolved'?'Resolved':i.priority==='Urgent'?'Critical':'Amber'
-const health=(p:Project)=>p.status==='Completed'?'Completed':p.health??p.status
 const contact=(owner:string,detail?:string)=>label(owner)+' · '+identity(owner).role+' · '+(detail||'Workspace username: '+owner)
-const colour=(v:string)=>v==='Critical'?'red':['Delayed','Amber'].includes(v)?'amber':['Completed','Resolved','On Track'].includes(v)?'green':'neutral'
-function Filter({label,value,options,onChange}:{label:string;value:string;options:string[];onChange:(v:string)=>void}){
- return <label>{label}<select aria-label={label} value={value} onChange={e=>onChange(e.target.value)}><option value="">All</option>{options.map(v=><option key={v}>{v}</option>)}</select></label>
-}
 export default function PortfolioScreen(x: Screen) {
   const d = x.state.portfolio ?? emptyPortfolio(),
     projects = x.page === 'projects',
     stats = issueMetrics(d, portfolioToday())
-  const [selected, select] = useState(x.returnId ?? ''),
-    [query, search] = useState('')
+  const [selected, select] = useState(x.returnId ?? '')
   const i = d.issues.find((i) => i.id === selected),
     p = d.projects.find((p) => p.id === selected)
-  const [first,setFirst]=useState(''),[second,setSecond]=useState(''),[third,setThird]=useState('')
-  const [quick,setQuick]=useState(''),[alerts,setAlerts]=useState('')
-  const rows=(projects?d.projects:d.issues).filter(r=>{
-    const tags='budget' in r?[r.pillar,health(r),r.province]:[severity(r),r.directorate,r.category]
-    return [first,second,third].every((v,n)=>!v || (projects && n===2 ? tags[n]?.includes(v):tags[n]===v)) &&
-      [r.id,r.title,label(r.owner),identity(r.owner).role,r.status,...tags,'budget' in r?r.sites:r.site].join(' ').toLowerCase().includes(query.trim().toLowerCase())
-  })
-  const quickRecord=(projects?d.projects:d.issues).find(r=>r.id===quick)
+  const [quick,setQuick]=useState('')
+  const quickRecord = d.projects.find(project => project.id === quick)
   const dismiss=()=>{select('');if(x.returnId)x.go(x.page)}
   const create = selected === 'new' || selected.startsWith('propose/')
   const issueStats: [string, number | string][] = [
@@ -669,38 +659,16 @@ export default function PortfolioScreen(x: Screen) {
         title="Activities and Issues" subtitle="Strategic RBM projects and executive escalations"
         actions={canWork(x.actor)&&<Button variant="primary" onClick={()=>select('new')}><Plus size={16}/>{projects?'Create New Project':'Log Arising Matter'}</Button>}
       />
-      <Stats values={projects ? [
-        ['Portfolio projects',d.projects.length],
-        ['On track',d.projects.filter(p=>health(p)==='On Track').length],
-        ['Delayed or critical',d.projects.filter(p=>['Delayed','Critical'].includes(health(p))).length],
-        ['Completed',d.projects.filter(p=>p.status==='Completed').length],
-      ] : issueStats.slice(0,4)}/>
+      <RegisterSummary data={d} projects={projects} today={portfolioToday()}/>
       <nav className="pf-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><a key={id} href={(x.offline?'#?':'?')+'tab='+(id==='projects'?'projects':'matters')} aria-current={id===x.page?'page':undefined} onClick={e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();x.go(String(id))}}>{title} <b>({count})</b></a>)}</nav>
-      {!projects && <div className="pf-alerts"><strong>Executive escalations</strong>{['Critical','Amber'].map(v=><button key={v} className={'rag '+colour(v)} onClick={()=>setAlerts(v)}>{d.issues.filter(i=>severity(i)===v).length} {v}</button>)}</div>}
-      <div className="pf-filters"><InputSearch value={query} change={search}/>
-        <Filter label={projects?'Strategic pillar':'Severity'} value={first} onChange={setFirst} options={projects?pillars:['Critical','Amber','Resolved']}/>
-        <Filter label={projects?'Status':'Directorate'} value={second} onChange={setSecond} options={projects?['On Track','Delayed','Critical','Completed','Proposed','Active','Rejected']:directorates}/>
-        <Filter label={projects?'Province':'Category'} value={third} onChange={setThird} options={projects?provinces:categories}/>
-      </div>
-      <div className={projects?'pf-cards':'pf-register'}>{rows.map(r=>{
-        const project='budget' in r, status=project?health(r):severity(r)
-        return <article key={r.id} className="pf-record" onClick={()=>select(r.id)}>
-          <div className="spread"><small>{r.id} · {project?r.pillar:r.category}</small><button className={'rag '+colour(status)} onClick={e=>{e.stopPropagation();setQuick(r.id)}}>{status}</button></div>
-          <h3><span className="pf-monogram" aria-hidden="true">{r.title.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()}</span><button aria-label={r.id+' '+r.title} onClick={()=>select(r.id)}>{r.title}</button></h3>
-          {project?<><p>{r.province||'Coverage pending'} · {identity(r.owner).dept}</p>
-          <label>Physical completion · {r.progress??0}%<progress value={r.progress??0} max={100}/></label>
-          <p>Capex · {r.currency} {r.spend.toLocaleString()} / {r.budget.toLocaleString()}</p></>:<p>{r.directorate||identity(r.owner).dept} · Due {r.due}</p>}
-          <div className="spread"><small>{label(r.owner)} · {identity(r.owner).role}</small><Button onClick={()=>select(r.id)}>{project?'View details':'Inspect / Update'}</Button></div>
-        </article>
-      })}</div>
-      {!rows.length && <Empty title="No matching records" />}
-      {alerts && <Drawer title={alerts+' matters'} onClose={()=>setAlerts('')}>{d.issues.filter(i=>severity(i)===alerts).map(i=><Button key={i.id} onClick={()=>{setAlerts('');select(i.id)}}>{i.title}</Button>)}{!d.issues.some(i=>severity(i)===alerts)&&<p>No outstanding matters at this severity.</p>}</Drawer>}
+      <PortfolioRegister records={projects ? d.projects : d.issues} projects={projects} actor={x.actor}
+        details={select} progress={setQuick} convert={id=>x.go('projects','propose/'+id)}/>
       {quickRecord && <Drawer title="Status update" onClose={()=>setQuick('')}><strong>{quickRecord.title}</strong>
-        {(x.actor===quickRecord.owner||supervises(x.actor,quickRecord.owner)) && ('budget' in quickRecord?quickRecord.status==='Active':quickRecord.status!=='Resolved') ?
-        <CommandForm x={x} op={'budget' in quickRecord?'health':'severity'} id={quickRecord.id} action="Save status" after={()=>setQuick('')}>
-          {'budget' in quickRecord?<><Select name="health" label="Delivery status" options={['On Track','Delayed','Critical']}/><Input name="progress" label="Physical completion (%)" type="number" value={String(quickRecord.progress??0)}/></>:<Select name="priority" label="Severity" options={[{value:'High',label:'Amber'},{value:'Urgent',label:'Critical'}]}/>}
+        {(x.actor===quickRecord.owner||supervises(x.actor,quickRecord.owner)) && quickRecord.status==='Active' ?
+        <CommandForm x={x} op="health" id={quickRecord.id} action="Save status" after={()=>setQuick('')}>
+          <Select name="health" label="Delivery status" options={['On Track','Delayed','Critical']}/><Input name="progress" label="Physical completion (%)" type="number" value={String(quickRecord.progress??0)}/>
           <Input name="note" label="Reason for update"/>
-        </CommandForm>:<p>{'budget' in quickRecord?health(quickRecord):severity(quickRecord)}</p>}
+        </CommandForm>:<p>{health(quickRecord)}</p>}
         {x.requestError && <p role="alert">{x.requestError}</p>}
         <Button onClick={()=>{setQuick('');select(quickRecord.id)}}>Inspect record</Button></Drawer>}
       {(create || i || p) && (
@@ -733,6 +701,7 @@ export default function PortfolioScreen(x: Screen) {
               <Input name="description" label="Issue description" />
               <Select name="directorate" label="Directorate" options={directorates}/>
               <Select name="category" label="Category" options={categories}/>
+              <Select name="province" label="Province" options={provinces} optional/>
               <Input name="site" label="Location"/>
               <Input name="contact" label="Owner contact (email or extension)" required={false}/>
               <Input name="cause" label="Root cause" required={false}/>
@@ -763,23 +732,5 @@ export default function PortfolioScreen(x: Screen) {
         </Drawer>
       )}
     </section>
-  )
-}
-function InputSearch({
-  value,
-  change,
-}: {
-  value: string
-  change: (q: string) => void
-}) {
-  return (
-    <Field label="Search register">
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => change(e.target.value)}
-        placeholder="Title, reference, owner or status"
-      />
-    </Field>
   )
 }
