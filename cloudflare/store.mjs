@@ -43,6 +43,52 @@ export class WorkspaceStore {
     if (actual !== row.digest) throw Error('Workspace checksum differs.')
     return { state, revision: row.revision, digest: actual }
   }
+  async change(expected, actor, action, transform, presenter = 'presenter', file) {
+    const prior = await this.read()
+    if (expected !== null && expected !== prior.revision) throw Error('Workspace revision conflict.')
+    const state = await transform(structuredClone(prior.state))
+    const json = canonical(state)
+    if (!file && action !== 'switch' && json === canonical(prior.state)) return prior
+    const revision = prior.revision + 1
+    const previous = prior.digest
+    const event = { actor, action, presenter, at: new Date().toISOString(), request: crypto.randomUUID() }
+    const digest = await sha256(encoder.encode(canonical([this.tenant, revision, previous, event, state])))
+    // A competing writer inserts the same primary key. D1 rolls the whole batch back.
+    const statements = [this.query('INSERT INTO workspace_version VALUES (?,?,?,?,?)',
+      revision, previous, digest, JSON.stringify(event))]
+    const addChunks = (sql, key, bytes) => {
+      for (let i = 0; i < bytes.length; i += 32768) {
+        statements.push(this.query(sql, key, i / 32768, bytes.slice(i, i + 32768)))
+      }
+    }
+    addChunks('INSERT INTO state_chunk VALUES (?,?,?,?)', revision, encoder.encode(json))
+    if (file) {
+      const bytes = new Uint8Array(file.bytes)
+      if (await sha256(bytes) !== file.digest) throw Error('Upload checksum differs.')
+      statements.push(this.query('INSERT INTO document VALUES (?,?,?) ON CONFLICT DO NOTHING', file.digest, bytes.length))
+      addChunks('INSERT INTO document_chunk VALUES (?,?,?,?) ON CONFLICT DO NOTHING', file.digest, bytes)
+    }
+    if (action === 'portfolio') {
+      const priorProjects = new Map((prior.state.portfolio?.projects ?? []).map(p => [p.id, p]))
+      const priorIssues = new Map((prior.state.portfolio?.issues ?? []).map(i => [i.id, i]))
+      for (const project of state.portfolio.projects) {
+        if (canonical(project) !== canonical(priorProjects.get(project.id))) {
+          statements.push(this.query('INSERT INTO project VALUES (?,?,?) ON CONFLICT(tenant,id) DO UPDATE SET record=excluded.record',
+            project.id, JSON.stringify(project)))
+        }
+      }
+      for (const issue of state.portfolio.issues) {
+        if (canonical(issue) !== canonical(priorIssues.get(issue.id))) {
+          statements.push(this.query('INSERT INTO operational_matter VALUES (?,?,?,?) ON CONFLICT(tenant,id) DO UPDATE SET project_id=excluded.project_id, record=excluded.record',
+            issue.id, issue.projectId ?? null, JSON.stringify(issue)))
+        }
+      }
+    }
+    statements.push(this.db.prepare('UPDATE workspace_head SET revision=?,digest=? WHERE tenant=? AND revision=? AND digest=?').bind(
+      revision, digest, this.tenant, prior.revision, previous))
+    await this.db.batch(statements)
+    return { state, revision, digest }
+  }
   async document(digest) {
     const meta = await this.query('SELECT size FROM document WHERE tenant=? AND digest=?', digest).first()
     if (!meta) return null
