@@ -62,11 +62,11 @@ export class WorkspaceStore {
       }
     }
     addChunks('INSERT INTO state_chunk VALUES (?,?,?,?)', revision, encoder.encode(json))
-    if (file) {
-      const bytes = new Uint8Array(file.bytes)
-      if (await sha256(bytes) !== file.digest) throw Error('Upload checksum differs.')
-      statements.push(this.query('INSERT INTO document VALUES (?,?,?) ON CONFLICT DO NOTHING', file.digest, bytes.length))
-      addChunks('INSERT INTO document_chunk VALUES (?,?,?,?) ON CONFLICT DO NOTHING', file.digest, bytes)
+    for (const document of (Array.isArray(file)?file:file?[file]:[])) {
+      const bytes = new Uint8Array(document.bytes)
+      if (await sha256(bytes) !== document.digest) throw Error('Upload checksum differs.')
+      statements.push(this.query('INSERT INTO document VALUES (?,?,?) ON CONFLICT DO NOTHING', document.digest, bytes.length))
+      addChunks('INSERT INTO document_chunk VALUES (?,?,?,?) ON CONFLICT DO NOTHING', document.digest, bytes)
     }
     if (action === 'portfolio') {
       const priorProjects = new Map((prior.state.portfolio?.projects ?? []).map(p => [p.id, p]))

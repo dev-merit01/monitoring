@@ -38,6 +38,9 @@ type Event = {
   date: string
   action: string
   note: string
+  milestones?: string[]
+  files?: EvidenceFile[]
+  expenditure?: number
   file?: EvidenceFile
 }
 type RecordBase = { id: string; title: string; owner: string; contact?:string; history: Event[] }
@@ -61,6 +64,7 @@ export interface Issue extends RecordBase {
 }
 export interface Project extends RecordBase {
   pillar?:string; province?:string; sites?:string; progress?:number; health?:string
+  weighted?: boolean
   sponsor: string
   author: string
   scope: string
@@ -84,6 +88,9 @@ export interface Project extends RecordBase {
     owner: string
     due: string
     weight?: number
+    budgetSlice?: number
+    verifiedOn?: string
+    returnReason?: string
     returned?: boolean
     phase?:string
     status: 'Assigned' | 'Submitted' | 'Verified'
@@ -130,6 +137,11 @@ export const canSponsor = (a: string) =>
   a.startsWith('director-')
 const sameDept = (a: string, b: string) =>
   identity(a).dept !== 'Corporate' && identity(a).dept === identity(b).dept
+export function projectHealth(p:Project,today=portfolioToday()){
+  if(p.status!=='Active')return p.status
+  if(p.milestones.some(m=>m.status!=='Verified' && m.due<today))return 'Delayed'
+  return p.health??'On Track'
+}
 const visibleIssue = (i: Issue, a: string) =>
   oversight(a) ||
   [i.reporter, i.owner, i.escalatedTo].includes(a) ||
@@ -153,7 +165,7 @@ export function portfolioScope(s: State, a: string): Portfolio {
   const board = new Set(boardScope(s, a).map((m) => m.id))
   return {
     issues,
-    projects,
+    projects:projects.map(p=>({...p,health:projectHealth(p),progress:p.milestones.length?verifiedShare(p):p.progress})),
     boardLinks: data.boardLinks.filter(
       (l) => ids.has(l.project) && board.has(l.matter),
     ),
@@ -164,6 +176,23 @@ const str = z.string().trim().min(1).max(1000),
   date = z.iso.date(),
   num = z.number().finite()
 const money = num.min(0).max(1e12)
+const objective = z.strictObject({
+  id: title.optional(), title, due: date, weight: z.number().positive().max(100).multipleOf(0.01),
+  budgetSlice: money.multipleOf(0.01).optional(),
+})
+const schedule = z.array(objective).min(1).max(100)
+function validateSchedule(rows: z.infer<typeof schedule>, start:string, end:string, budget:number) {
+  ensure(rows.reduce((sum,r)=>sum+Math.round(r.weight*100),0)===10000,'Weights must total 100%.')
+  ensure(rows.every(r=>r.due>=start && r.due<=end),'Checkpoint dates must fall inside the project dates.')
+  ensure(rows.reduce((sum,r)=>sum+Math.round((r.budgetSlice??0)*100),0)<=Math.round(budget*100),'Budget slices exceed approved CapEx.')
+}
+export function checkpointState(m: Project['milestones'][number], today=portfolioToday()) {
+  if(m.status==='Verified')return !m.verifiedOn?'Verified · date unavailable':m.verifiedOn>m.due?'Verified late':'Met'
+  if(m.due<today)return 'Missed / Overdue'
+  return m.status==='Submitted'?'Pending Review':'Upcoming'
+}
+export const verifiedShare=(p:Project)=>Number(milestoneWeights(p).reduce((sum,w,i)=>sum+(p.milestones[i].status==='Verified'?w:0),0).toFixed(2))
+export const mayChangeScope=(actor:string,p:Project)=>confirmsSeverity(actor,p.owner) || (canSponsor(actor) && [p.author,p.sponsor].includes(actor))
 const base = { type: z.literal('portfolio') },
   key = { ...base, id: title }
 const schema = z.discriminatedUnion('op', [
@@ -210,6 +239,7 @@ const schema = z.discriminatedUnion('op', [
     target: num,
     period: title,
     sourceId: title.optional(),
+    objectives: schedule.optional(),
   }),
   z.strictObject({
     ...key,
@@ -231,13 +261,15 @@ const schema = z.discriminatedUnion('op', [
     milestone: title,
     note: str,
   }),
+  z.strictObject({...key,op:z.literal('scopeChange'),objectives:schedule,budget:money,note:str}),
+  z.strictObject({...key,op:z.literal('submitProgress'),milestones:z.array(title).min(1).max(100),expenditure:money.multipleOf(0.01),note:str}),
   z.strictObject({...key,op:z.literal('health'),expenditure:money.optional(),health:z.enum(['On Track','Delayed','Critical','Completed']),progress:z.number().int().min(0).max(100),note:str}),
   z.strictObject({...key,op:z.literal('incidentPlan'),cause:str,plan:str,note:str}),
   z.strictObject({...key,op:z.literal('severity'),priority:z.enum(priorities),note:str}),
   z.strictObject({ ...key, op: z.literal('spend'), value: money, note: str }),
   z.strictObject({ ...key, op: z.literal('measure'), value: num, note: str }),
 ])
-export function portfolioCommand(s: State, a: string, raw: unknown) {
+export function portfolioCommand(s: State, a: string, raw: unknown, attachment?: EvidenceFile | EvidenceFile[]) {
   const parsed = schema.safeParse(raw)
   ensure(parsed.success, 'Check the required fields, amounts and dates.')
   const c = parsed.data
@@ -297,7 +329,13 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
     ensure(c.end >= c.start, 'End date must follow the start date.')
     const source = c.sourceId ? findMatter(c.sourceId) : undefined
     const id = 'PRJ-' + String(d.projects.length + 1).padStart(4, '0')
-    const { type, op, sourceId, ...fields } = c
+    const { type, op, sourceId, objectives, ...fields } = c
+    if(objectives){
+      check(canSponsor(a) || (a==='secretary' && !!sourceId),'Only managers or the originating Secretariat can create weighted projects.')
+      ensure(c.owner!=='manager','Choose a project officer independent of M&E verification.')
+      validateSchedule(objectives,c.start,c.end,c.budget)
+      ensure(objectives.every(r=>!r.id),'New objectives cannot reference existing checkpoints.')
+    }
     d.projects.push({
       ...fields,
       id,
@@ -305,7 +343,8 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
       status: 'Proposed',
       spend: 0,
       actuals: [],
-      milestones: [],
+      weighted:!!objectives,
+      milestones: (objectives??[]).map((row,i)=>({...row,id:id+'-M'+(i+1),owner:c.owner,status:'Assigned'})),
       history: [stamp('Proposed', '')],
     })
     if (source) {
@@ -394,9 +433,53 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
   const p = d.projects.find((p) => p.id === c.id && visibleProject(p, a))
   check(p)
   switch (c.op) {
+    case 'scopeChange': {
+      check(mayChangeScope(a,p))
+      ensure(['Active','Proposed'].includes(p.status),'This project is closed.')
+      validateSchedule(c.objectives,p.start,p.end,c.budget)
+      ensure(c.budget>=p.spend,'Approved CapEx cannot fall below recorded spend.')
+      const ids=c.objectives.flatMap(r=>r.id?[r.id]:[])
+      ensure(new Set(ids).size===ids.length && ids.length===p.milestones.length && p.milestones.every(m=>ids.includes(m.id)),'Refresh the current scope before editing.')
+      let seq=p.milestones.length
+      const before=p.milestones.map((m,i)=>m.id+' '+milestoneWeights(p)[i]+'%')
+      const rows=c.objectives.map(row=>{
+        const prior=p.milestones.find(m=>m.id===row.id)
+        if(prior){
+          ensure(row.title===prior.title && row.due===prior.due,'Existing checkpoint titles and dates are locked.')
+          return {...prior,weight:row.weight,budgetSlice:row.budgetSlice}
+        }
+        return {...row,id:p.id+'-M'+(++seq),owner:p.owner,status:'Assigned' as const}
+      })
+      const previousBudget=p.budget
+      p.milestones=rows
+      p.weighted=true
+      p.budget=c.budget
+      p.progress=verifiedShare(p)
+      p.history.push(stamp('Scope changed',c.note+' · '+p.currency+' '+previousBudget+' → '+c.budget+' · '+before.join(', ')+' → '+rows.map(m=>m.title+' '+m.weight+'%').join(', ')))
+      return
+    }
+    case 'submitProgress': {
+      ensure(p.status==='Active','Approve this project before submitting progress.')
+      const files=Array.isArray(attachment)?attachment:attachment?[attachment]:[]
+      ensure(files.length && files.every(f=>/\.(pdf|docx|jpe?g|png)$/i.test(f.name)),'Upload a PDF, DOCX, JPEG or PNG file.')
+      ensure(new Set(c.milestones).size===c.milestones.length,'Select each checkpoint once.')
+      const selected=c.milestones.map(id=>{
+        const m=p.milestones.find(m=>m.id===id)
+        check(m && m.owner===a)
+        ensure(m.status==='Assigned','This checkpoint has already been submitted.')
+        return m
+      })
+      ensure(p.spend+c.expenditure<=1e12,'Expenditure exceeds the supported total.')
+      for(const m of selected){m.status='Submitted';m.returned=false;m.evidence=c.note}
+      p.spend=Math.round((p.spend+c.expenditure)*100)/100
+      p.progress=verifiedShare(p)
+      p.history.push({...stamp('Progress submitted',selected.map(m=>m.title).join(', ')+' · '+c.note),milestones:c.milestones,expenditure:c.expenditure,files,file:files[0]})
+      return
+    }
     case 'health':
       check(a === p.owner || supervises(a,p.owner))
       ensure(p.status === 'Active','Project must be active.')
+      ensure(!p.milestones.length || (c.progress===verifiedShare(p) && !c.expenditure),'Use milestone evidence to update weighted progress.')
       if (c.health === 'Completed') {
         check(a === p.sponsor)
         ensure(milestonesVerified(p) && c.progress === 100,'Verify all milestones and record 100% completion before acceptance.')
@@ -435,6 +518,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
         canWork(c.owner) &&
           (c.owner === a || sameDept(a, c.owner) || a === 'manager'),
       )
+      ensure(!p.weighted,'Use a scope change to adjust weighted objectives.')
       const allocated=p.milestones.reduce((sum,m)=>sum+(m.weight??0),0)
       ensure(allocated+(c.weight??0)<=100 && (allocated+(c.weight??0)<100 || (c.weight!==undefined && p.milestones.every(m=>m.weight!==undefined))), 'Leave a positive share for each deliverable. Total weights cannot exceed 100%.')
       p.milestones.push({
@@ -453,6 +537,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
       check(m)
       ensure(p.status === 'Active', 'Project must be active.')
       if (c.op === 'deliver') {
+        ensure(attachment && !p.weighted,'Use Update Progress and attach milestone evidence.')
         check(a === m.owner)
         ensure(m.status === 'Assigned', 'Milestone already submitted.')
         m.evidence = c.note
@@ -460,12 +545,15 @@ export function portfolioCommand(s: State, a: string, raw: unknown) {
         m.returned = false
       } else {
         check(
-          (a === p.sponsor || a === 'reviewer' || a === 'manager') &&
+          a === 'manager' &&
             identity(a).person !== identity(m.owner).person,
         )
         ensure(m.status === 'Submitted', 'Submit evidence first.')
         m.status = c.op === 'verify' ? 'Verified' : 'Assigned'
         m.returned = c.op === 'revise'
+        if(m.returned)m.returnReason=c.note
+        else m.verifiedOn=today
+        p.progress=verifiedShare(p)
       }
       break
     }

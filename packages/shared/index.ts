@@ -115,7 +115,7 @@ const commands = {
 export function isUserCommand(type: unknown): type is keyof typeof commands {
   return typeof type === 'string' && Object.hasOwn(commands, type)
 }
-export function apply(prior: State, actor: string, raw: unknown): State {
+export function apply(prior: State, actor: string, raw: unknown, attachment?: import('./evidence').EvidenceFile | import('./evidence').EvidenceFile[]): State {
   const type =
     raw && typeof raw === 'object' && 'type' in raw ? raw.type : undefined
   if (actor === 'worker') {
@@ -127,7 +127,8 @@ export function apply(prior: State, actor: string, raw: unknown): State {
   identity(actor)
   check(isUserCommand(type), 'Unavailable operation.')
   const state = structuredClone(activeState(prior))
-  commands[type](state, actor, raw)
+  if(type==='portfolio')portfolioCommand(state,actor,raw,attachment)
+  else commands[type](state, actor, raw)
   dispatch(state)
   return state
 }

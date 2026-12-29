@@ -28,7 +28,7 @@ import {
   type HubIcon,
 } from '../../packages/ui/icons'
 import { departmentLabel, roster, type View } from '../../packages/shared'
-import { Drawer } from '../../packages/ui'
+import { Button, Drawer } from '../../packages/ui'
 import { registry, type ModuleManifest } from '../../packages/platform/manifest'
 import catalog from '../../modules/catalog/index.json'
 import { openMatter } from './module-links'
@@ -339,7 +339,11 @@ export default function ModuleShell({
     </>
   )
   const notices=state.work.mail.filter(n=>n.recipient===actor && n.delivered && !n.closed)
-  const countLabel = notices.length > 99 ? '99+' : notices.length
+  const returned=(state.portfolio?.projects??[]).flatMap(p=>p.milestones
+    .filter(m=>m.owner===actor && m.returned && m.status==='Assigned')
+    .map(m=>({project:p.id,m})))
+  const noticeCount=notices.length+returned.length
+  const countLabel = noticeCount > 99 ? '99+' : noticeCount
   const q = query.trim().toLowerCase()
   const matchingPages = pages.filter(p => !p.planned && (
     p.label.toLowerCase().includes(q) || p.id === 'projects' && 'projects'.includes(q)
@@ -436,7 +440,7 @@ export default function ModuleShell({
         </form>
         <button className="shell-bell mod-icon" onClick={() => setDialog('notifications')}>
           <Bell size={18} /><span className="sr-only">Notifications</span>
-          {notices.length > 0 && <span className="shell-count">{countLabel}</span>}
+          {noticeCount > 0 && <span className="shell-count">{countLabel}</span>}
         </button>
       </header>
       <div className="mod-body">
@@ -454,7 +458,8 @@ export default function ModuleShell({
         </main>
       </div>
       {dialog==='notifications' && <Drawer title="Notifications" onClose={()=>setDialog(null)}>
-        {notices.length ? notices.map(n=><section key={n.key}><strong>{n.subject}</strong><p>{n.assignment} · Due {n.due}</p></section>) : <p>You have no outstanding notifications.</p>}
+        {returned.map(({project,m})=><section key={m.id}><strong>Evidence returned · {m.title}</strong><p>{m.returnReason}</p><Button onClick={()=>{setDialog(null);go('projects',project)}}>Open checkpoint</Button></section>)}
+        {notices.map(n=><section key={n.key}><strong>{n.subject}</strong><p>{n.assignment} · Due {n.due}</p></section>)}{noticeCount===0 && <p>You have no outstanding notifications.</p>}
       </Drawer>}
       {dialog === 'help' && (
         <Drawer title="Workspace help" onClose={() => setDialog(null)}>

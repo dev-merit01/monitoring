@@ -289,3 +289,20 @@ body:has(.pf-workspace) .drawer-header .icon-button svg {color:inherit}
 .pf-project-detail .pf-summary-strip>div {min-width:0}
 @media(min-width:640px){.pf-source-pair {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:768px){.pf-project-detail .pf-metadata{grid-template-columns:repeat(3,minmax(0,1fr))}}
+body:has(.pf-workspace) .drawer.pf-project-detail {inset:0 0 0 auto;transform:none;width:min(48rem,100vw);height:100dvh;max-height:100dvh;border-radius:0;border-width:0 0 0 1px}
+body:has(.pf-workspace) .drawer.pf-create {width:min(42rem,calc(100vw - 16px))}
+body:has(.pf-workspace) .drawer.pf-update {width:min(36rem,calc(100vw - 16px))}
+body:has(.pf-workspace) .drawer :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],.pf-validate),textarea),.pf-choice-trigger {border:1px solid #d1d5db;border-radius:.5rem;padding:.5rem .875rem;font-size:.875rem;min-width:0}
+body:has(.pf-workspace) .drawer :is(input,textarea):focus-visible,.pf-choice-trigger:focus-visible {outline:2px solid #11182726;border-color:#111827}
+.pf-choice-trigger {height:40px;background:white;box-shadow:0 1px 2px #1111}.pf-choice-menu {padding:.375rem;border-radius:.75rem;z-index:50;box-shadow:0 8px 28px #1112}
+.pf-avatar {box-shadow:0 0 0 1px #e5e7eb}.pf-avatar img {object-fit:cover;border-radius:50%}
+.pf-wizard>* {grid-column:1/-1}.pf-identity,.pf-objectives fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;min-width:0}
+.pf-identity {border:0;padding:0;margin:0}.pf-identity[hidden]{display:none}.pf-identity>:is(h3,p,.field:has(textarea)){grid-column:1/-1}
+.pf-objectives fieldset,.pf-checklist {margin:.75rem 0;padding:1rem;border:1px solid #e5e7eb;border-radius:.75rem}.pf-plan-tools {display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}.pf-plan-tools strong{margin-left:auto}
+.pf-checklist label,.pf-drop,.pf-review-card {display:flex;gap:.5rem;padding:.75rem}.pf-checklist small,.pf-review-card small {display:block}.pf-review-card,.pf-drop {flex-direction:column;background:#f8f9fa;border-radius:.75rem}.pf-drop {border:2px dashed #cbd0d7;padding:1.25rem}.pf-proof {max-width:9rem;max-height:7rem;object-fit:contain}
+.pf-month {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:1rem 0}.pf-month>div,.pf-month>b {background:#f8f8f8;padding:.4rem;font-size:.8rem}.pf-month>div{min-height:2.8rem}.pf-month i{display:inline-block;width:.5rem;height:.5rem;margin:.1rem;background:#89919a;border-radius:50%}.pf-month time{display:block}
+.pf-state{padding:.2rem .5rem;border-radius:.5rem;font-size:.8rem}.pf-month i[data-state="Met"],.pf-state[data-state="Met"]{background:#c0e6c9;color:#134428}.pf-month i[data-state="Pending Review"],.pf-state[data-state="Pending Review"]{background:#ffdfa8;color:#643e05}.pf-month i[data-state="Missed / Overdue"],.pf-month i[data-state="Verified late"],.pf-state:is([data-state="Verified late"],[data-state="Missed / Overdue"],[data-state="Returned"]){background:#ffcfcb;color:#862b24}
+.pf-source-pair .field>span:first-child,.pf-source-pair .field label{font-size:.75rem;line-height:1rem;margin:0 0 .375rem;font-weight:500}
+@media(max-width:639px){.pf-identity,.pf-objectives fieldset{grid-template-columns:1fr}}
+.pf-checklist input[type="checkbox"] {width:1rem;height:1rem;flex:none;accent-color:#111}
+.pf-file-chips {display:flex;gap:.5rem;flex-wrap:wrap}.pf-file-chips span{border:1px solid #e5e7eb;border-radius:.5rem;padding:.25rem .5rem;font-size:.85rem}.pf-file-chips .btn {min-height:24px}

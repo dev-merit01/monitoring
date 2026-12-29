@@ -87,13 +87,13 @@ test('Incident resolution, escalation, project approval, output verification and
       (a) => a.id === milestone,
     ),
   )
-  act(issue.owner, 'deliver', {
+  state=apply(state,issue.owner,{type:'portfolio',op:'submitProgress',
     id: pid,
-    milestone,
+    milestones:[milestone],expenditure:0,
     note: 'Site certificate A',
-  })
+  },{name:'certificate.pdf',size:32,digest:'a'.repeat(64)})
   assert.throws(() => act('ceo', 'complete', { id: pid, note: 'Too early' }))
-  act('reviewer', 'verify', { id: pid, milestone, note: 'Checked acceptance' })
+  act('manager', 'verify', { id: pid, milestone, note: 'Checked acceptance' })
   act('ebt-ob-manager', 'spend', {
     id: pid,
     value: 23000,
@@ -261,3 +261,4 @@ test('staff propose severity and only the responsible head or M&E manager can co
     assert.equal(apply(seed(),actor,issue).portfolio!.issues[0].severityConfirmation,'Confirmed')
   }
 })
+

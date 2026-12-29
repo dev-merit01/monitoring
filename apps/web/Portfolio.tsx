@@ -1,3 +1,4 @@
+import {Calendar, Objectives, ScopeForm, Submission, useObjectives} from './ProjectCheckpoints'
 import {Choice, Portrait, projectTitle} from './PortfolioControls'
 import { PortfolioRegister, health, severity, projectPillar, projectProvince } from './PortfolioRegister'
 import {FolderKanban, CircleCheck, Clock3, Flag, Plus} from '../../packages/ui/icons'
@@ -19,7 +20,7 @@ import {
   emptyPortfolio,
   canWork,
 
-  sourceChoices, confirmsSeverity, milestoneWeights,
+  sourceChoices, mayChangeScope, confirmsSeverity, milestoneWeights,
   supervises,
   type Issue,
   type Project,
@@ -170,8 +171,8 @@ function History({ record }: { record: Issue | Project }) {
           .reverse()
           .map((h, n) => (
             <li key={n}>
-              {roster[h.by] && <Portrait id={h.by}/>}<div><strong>{h.action}</strong><small><time dateTime={h.timestamp??h.date}>{h.timestamp && Number.isFinite(Date.parse(h.timestamp))?auditTime.format(new Date(h.timestamp)):h.date}</time> · {roster[h.by]?.name??h.by}</small><p>{h.note}</p></div>{' '}
-              <EvidenceLink file={h.file} />
+              {roster[h.by] && <Portrait id={h.by}/>}<div><strong>{h.action}</strong><small><time dateTime={h.timestamp??h.date}>{h.timestamp && Number.isFinite(Date.parse(h.timestamp))?auditTime.format(new Date(h.timestamp)):h.date}</time> · {roster[h.by]?.name??h.by}</small><p>{h.note}</p>{h.expenditure!==undefined && <small>Expenditure · {h.expenditure.toLocaleString()}</small>}</div>{' '}
+              {(h.files??(h.file?[h.file]:[])).map((f,i)=><EvidenceLink key={i} file={f}/>)}
             </li>
           ))}
       </ol>
@@ -218,41 +219,48 @@ function Action({
   )
 }
 function Proposal({
-  x,
+  step,setStep,x,
   sourceId,
   after,
 }: {
   x: Screen
   sourceId?: string
+  step:number
+  setStep:(step:number)=>void
   after: () => void
 }) {
-  const [currency,setCurrency]=useState('USD')
-  const source =
-    x.state.portfolio?.issues.find((i) => i.id === sourceId) ??
-    x.state.matters.find((m) => m.id === sourceId)
-  return (
-    <CommandForm
-      x={x}
-      op="propose"
-      action="Create project"
-      extra={sourceId ? { sourceId } : {}}
-      after={after}
-    >
+  const [identityFields,setIdentityFields]=useState<Record<string,string>>({})
+  const plan=useObjectives()
+  const source=x.state.portfolio?.issues.find(i=>i.id===sourceId)??x.state.matters.find(m=>m.id===sourceId)
+  async function submit(e:FormEvent<HTMLFormElement>){
+    e.preventDefault()
+    if(step===1){
+      const fields=Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
+      if(fields.end<fields.start){const end=e.currentTarget.elements.namedItem('end') as HTMLInputElement;end.setCustomValidity('Choose an end date on or after the start date.');end.reportValidity();end.setCustomValidity('');return}
+      setIdentityFields(fields);setStep(2);return
+    }
+    const f=identityFields
+    if(await x.run({...f,type:'portfolio',op:'propose',budget:Number(f.budget),baseline:Number(f.baseline),target:Number(f.target),sourceId,objectives:plan.objectives},'Project created.'))after()
+  }
+  return (<form className="pf-form pf-wizard" onSubmit={submit}>
+
+    <fieldset className="pf-identity" hidden={step!==1} disabled={step!==1}>
       {source && <p>Originating matter · {source.id}</p>}
       <h3>Project identity</h3>
       <Input name="title" label="Project title" value={source?.title}/>
-      <Select name="pillar" label="Strategic pillar" options={['RBM 1 - Digitization','RBM 2 - Transmission','RBM 3 - Content','RBM 4 - Revenue',...pillars]}/>
+      <Select name="pillar" label="Strategic pillar" options={pillars.map((v,i)=>'RBM '+(i+1)+' - '+v)}/>
       <Select name="province" label="Province" options={provinces}/>
       <Input name="sites" label="Station / site and dependencies" required={false}/>
       <h3>Ownership &amp; timeline</h3>
-      <Select name="owner" label="Project manager" options={personOptions(people.filter(p=>canAssign(x.actor,p.id)))}/>
+      <div className="field"><span>Creating Manager</span><strong><Portrait id={x.actor}/> {label(x.actor)}</strong></div>
+      <Select name="owner" label="Assigned project officer" options={personOptions(people.filter(p=>p.id!=='manager' && canAssign(x.actor,p.id)))}/>
       <Select name="sponsor" label="Approving sponsor" options={personOptions(people.filter(p=>p.person!==identity(x.actor).person && canSponsor(p.id)))}/>
       <Input name="contact" label="Owner contact (email or extension)" required={false}/>
       <Input name="start" label="Start date" type="date"/>
       <Input name="end" label="Target completion date" type="date"/>
       <h3>Financial allocation</h3>
-      <div className="field"><span>Currency</span><Choice label="Currency" value={currency} change={setCurrency} options={['USD','ZWG']}/><input type="hidden" name="currency" value={currency}/></div>
-      <label className="field">CapEx budget<span className="pf-money"><b aria-hidden="true">{currency==='USD'?'$':'ZWG'}</b><input aria-label="CapEx budget" name="budget" type="number" min="0" step=".01" max="1000000000000" required/></span></label>
+      <input type="hidden" name="currency" value="USD"/>
+      <label className="field">Total approved CapEx (USD)<span className="pf-money"><b>$</b><input aria-label="CapEx budget" name="budget" type="number" min="0" step=".01" max="1000000000000" required/></span></label>
       <Input name="scope" label="Project scope" value={source && ('description' in source?source.description:source.resolution)}/>
       <h3>Results &amp; reporting</h3>
       <Input name="output" label="Planned output"/>
@@ -262,7 +270,11 @@ function Proposal({
       <Input name="baseline" label="Baseline" type="number" />
       <Input name="target" label="Target" type="number" />
       <Input name="period" label="Reporting period" />
-    </CommandForm>
+    </fieldset>
+    {step===2 && <Objectives plan={plan} start={identityFields.start} end={identityFields.end}/>}
+    <div className="pf-plan-tools">{step===2 && <Button type="button" onClick={()=>setStep(1)}>Back</Button>}
+      <Button type="submit" variant="primary" disabled={x.busy || (step===2 && plan.total!==100)}>{step===1?'Next':'Create Project'}</Button></div>
+    </form>
   )
 }
 function RelatedActions({ x, id }: { x: Screen; id: string }) {
@@ -272,9 +284,9 @@ function RelatedActions({ x, id }: { x: Screen; id: string }) {
   )
   return (
     <>
-      <Button onClick={() => x.go('projects', 'propose/' + id)}>
+      {(canSponsor(x.actor)||x.actor==='secretary') && <Button onClick={() => x.go('projects', 'propose/' + id)}>
         Create New Project
-      </Button>
+      </Button>}
       {projects.length > 0 && (
         <>
           <Button onClick={()=>setLinking(true)}>Link to an existing project</Button>
@@ -325,7 +337,7 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
         {Object.entries({
           Source: i.source,
           Reference: i.reference || '—',
-          [i.severityConfirmation==='Proposed'?'Proposed Severity':'Severity Level']: severityOptions.find(o=>o.value===i.priority)?.label,
+          [i.severityConfirmation==='Proposed'?'Proposed Severity':'Severity']: severityOptions.find(o=>o.value===i.priority)?.label,
           'Reported by': label(i.reporter),
 
           'Escalated to': i.escalatedTo ? label(i.escalatedTo) : '—',
@@ -388,6 +400,7 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
   const [linkedBoard,setLinkedBoard]=useState('')
   const linkedMatter=x.state.matters.find(m=>m.id===linkedBoard)
   const [adding,setAdding]=useState(false)
+  const [returnId,setReturnId]=useState('')
   const d = x.state.portfolio ?? emptyPortfolio(),
     active = p.status === 'Active',
     owner = p.owner === x.actor,
@@ -410,7 +423,7 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
             e.currentTarget.parentElement?.querySelectorAll('button')[next].focus()
           }}>{name}</button>)}
       </div><div className="stack" role="tabpanel" id="project-detail-panel" aria-labelledby={'detail-tab-'+views.indexOf(tab)}>
-      {tab==='Checkpoint Calendar' && <CheckpointCalendar project={p}/>}
+      {tab==='Checkpoint Calendar' && <Calendar project={p}/>}
       {tab==='Audit & Activity Log' && <History record={p}/>}
       {tab==='Weighted Deliverables & Evidence' && <>
       <h3>Weighted deliverables</h3>
@@ -422,38 +435,17 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
           <p>
             {formatPercent(milestoneWeights(p)[index])}% weight · {milestoneStatus(m)} · {label(m.owner)} · {m.due}
           </p>
-          {p.history.filter(h=>h.action==='deliver' && h.note.startsWith(m.id+' · ') && h.file).map((h,n)=><EvidenceLink key={n} file={h.file}/>)}
-          {m.evidence && <p>{m.evidence}</p>}
-          {active && m.status === 'Assigned' && m.owner === x.actor && (
-            <Action
-              x={x}
-              record={p}
-              op="deliver"
-              extra={{ milestone: m.id }}
-              title="Submit milestone"
-            />
-          )}
-          {active &&
-            m.status === 'Submitted' &&
-            x.actor !== m.owner &&
-            [p.sponsor, 'manager', 'reviewer'].includes(x.actor) && (
-              <>
-                <Action
-                  x={x}
-                  record={p}
-                  op="verify"
-                  extra={{ milestone: m.id }}
-                  title="Approve"
-                />
-                <Action
-                  x={x}
-                  record={p}
-                  op="revise"
-                  extra={{ milestone: m.id }}
-                  title="Return with Reason"
-                />
-              </>
-            )}
+          {p.history.filter(h=>h.milestones?.includes(m.id) || (h.action==='deliver' && h.note.startsWith(m.id+' · '))).slice(-1).map((h,n)=><div className="pf-review-card" key={n}>
+            <strong>{m.status==='Submitted'?'Pending Verification':'Implementation evidence'}</strong><p>{m.evidence}</p>
+            {h.file && /\.(jpg|jpeg|png)$/i.test(h.file.name) && <img className="pf-proof" alt={h.file.name} src={'/api/evidence/'+h.file.digest}/>}
+            {(h.files??(h.file?[h.file]:[])).map((f,i)=><EvidenceLink key={i} file={f}/>)}{h.expenditure!==undefined && <small>Submission expenditure · {p.currency} {h.expenditure.toLocaleString()}</small>}
+          </div>)}
+          {m.returned && <p className="pf-state" data-state="Returned" role="status">Returned · {m.returnReason||'See the audit log.'}</p>}
+          {active && m.status==='Submitted' && x.actor==='manager' && identity(x.actor).person!==identity(m.owner).person && <div className="pf-plan-tools">
+            <Button disabled={x.busy} onClick={()=>x.run({type:'portfolio',op:'verify',id:p.id,milestone:m.id,note:'Evidence approved by M&E.'},'Checkpoint verified.')}>Approve &amp; Verify</Button>
+            <Button onClick={()=>setReturnId(m.id)}>Return Update</Button>
+            {returnId===m.id && <CommandForm x={x} op="revise" id={p.id} extra={{milestone:m.id}} action="Confirm return" after={()=>setReturnId('')}><Input name="note" label="Return Reason"/></CommandForm>}
+          </div>}
         </section>
       ))}
       <section><h3>Provincial delivery</h3><ul>{(p.sites||'Site breakdown pending').split(';').map((site,n)=><li key={n}>{site.trim()}</li>)}</ul></section>
@@ -489,31 +481,10 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
           />
         </Action>
       )}
-      {active && owner && (
-        <>
-          <Button onClick={()=>setAdding(true)}>Add milestone</Button>
-          {adding && <Drawer title="Add milestone" onClose={()=>setAdding(false)}>
-          <CommandForm x={x} op="milestone" id={p.id} action="Assign milestone" after={()=>setAdding(false)}>
-            <Input name="title" label="Deliverable" />
-            <Select
-              name="owner"
-              label="Assigned employee"
-              options={personOptions(
-                people.filter(
-                  (v) =>
-                    canWork(v.id) &&
-                    (x.actor === 'manager' ||
-                      v.id === x.actor ||
-                      (v.dept !== 'Corporate' &&
-                        v.dept === identity(x.actor).dept)),
-                ),
-              )}
-            />
-            <Input name="weight" label="Weight (%) · optional" type="number" required={false}/>
-            <Input name="due" label="Due date" type="date" />
-          </CommandForm>
-        </Drawer>}</>
-      )}
+      {mayChangeScope(x.actor,p) && ['Active','Proposed'].includes(p.status) && <>
+        <Button onClick={()=>setAdding(true)}>+ Add Objective / Scope Change</Button>
+        {adding && <Drawer title="Add objective / scope change" onClose={()=>setAdding(false)}><ScopeForm x={x} p={p} close={()=>setAdding(false)}/></Drawer>}
+      </>}
       {active &&
         sponsor &&
         milestonesVerified(p) && (
@@ -570,13 +541,14 @@ export default function PortfolioScreen(x: Screen) {
     projects = x.page === 'projects',
     stats = issueMetrics(d, portfolioToday())
   const [localSelection, select] = useState('')
+  const [wizardStep,setWizardStep]=useState(1)
   const selected = localSelection || x.returnId || ''
   const i = d.issues.find((i) => i.id === selected),
     p = d.projects.find((p) => p.id === selected)
   const [quick,setQuick]=useState('')
   const quickRecord = d.projects.find(project => project.id === quick)
   const quickIssue=d.issues.find(issue=>issue.id===quick)
-  const dismiss=()=>{select('');if(x.returnId)x.go(x.page)}
+  const dismiss=()=>{setWizardStep(1);select('');if(x.returnId)x.go(x.page)}
   const create = selected === 'new' || selected.startsWith('propose/')
   const issueStats: [string, number | string][] = [
     ['Open matters', stats.open],
@@ -658,7 +630,7 @@ export default function PortfolioScreen(x: Screen) {
     <section className="stack pf-workspace">
       <PageTitle
         title="Activities and Issues" subtitle="Strategic RBM projects and executive escalations"
-        actions={canWork(x.actor)&&<Button variant="primary" onClick={()=>select('new')}><Plus size={16}/>{projects?'Create New Project':'Log Arising Matter'}</Button>}
+        actions={(projects?canSponsor(x.actor):canWork(x.actor))&&<Button variant="primary" onClick={()=>select('new')}><Plus size={16}/>{projects?'Create New Project':'Log Arising Matter'}</Button>}
       />
       <PortfolioRegister records={projects ? d.projects : d.issues} projects={projects} actor={x.actor}
         today={portfolioToday()} details={id=>x.go(x.page,id)} progress={setQuick} convert={id=>x.go('projects','propose/'+id)}>
@@ -666,7 +638,7 @@ export default function PortfolioScreen(x: Screen) {
       </PortfolioRegister>
       {quickRecord && <Drawer className="pf-update" title={quickRecord.status==='Proposed'?'Approve proposal':'Update Progress'} subtitle={projectTitle(quickRecord.title)} onClose={()=>setQuick('')}>
         {quickRecord.status==='Proposed' ? <CommandForm x={x} op="approve" id={quick} action="Approve" after={()=>setQuick('')}><Input name="note" label="Approval note"/></CommandForm> :
-        <ProgressUpdate x={x} project={quickRecord} close={()=>setQuick('')}/>}
+        <Submission x={x} project={quickRecord} close={()=>setQuick('')}/>}
         {x.requestError && <p role="alert">{x.requestError}</p>}</Drawer>}
       {quickIssue && <Drawer className="pf-update" title="Update Matter" subtitle={quickIssue.title} onClose={()=>setQuick('')}>
         <MatterUpdate x={x} issue={quickIssue} close={()=>setQuick('')}/>
@@ -674,10 +646,10 @@ export default function PortfolioScreen(x: Screen) {
       {(create || i || p) && (
         <Drawer
           className={create?'pf-create':p?'pf-detail pf-project-detail':'pf-detail'}
-          subtitle={create?(projects?'Define the project, assign ownership and set its budget.':'Record the impact, assign a resolver and set the SLA target.'):undefined}
+          subtitle={create?(projects?'Step '+wizardStep+' of 2 · '+(wizardStep===1?'Project identity & assignment':'Deliverables & checkpoint schedule'):'Record the impact, assign a resolver and set the SLA target.'):undefined}
           kicker={create?<span className="pf-icon"><FolderKanban size={18}/></span>:<div className="pf-kicker"><small>{selected}</small><span className="record-tag" data-status={p?health(p):severity(i!)}>{p?health(p):severity(i!)}</span></div>}
-          footer={!create && <><Button onClick={dismiss}>Close</Button>{i && (i.owner===x.actor||supervises(x.actor,i.owner)) && <Button onClick={()=>x.go('projects','propose/'+i.id)}>Convert to Project</Button>}
-            {p && <Button variant="primary" disabled={p.status!=='Active' || !(p.owner===x.actor||supervises(x.actor,p.owner))} title={p.status==='Proposed'?'Available after sponsor approval':undefined} onClick={()=>setQuick(selected)}>Update Progress</Button>}
+          footer={!create && <><Button onClick={dismiss}>Close</Button>{i && canSponsor(x.actor) && (i.owner===x.actor||supervises(x.actor,i.owner)) && <Button onClick={()=>x.go('projects','propose/'+i.id)}>Convert to Project</Button>}
+            {p && <Button variant="primary" disabled={p.status!=='Active' || !p.milestones.some(m=>m.owner===x.actor && m.status==='Assigned')} title={p.status==='Proposed'?'Available after sponsor approval':undefined} onClick={()=>setQuick(selected)}>Update Progress</Button>}
             {i && (i.owner===x.actor||supervises(x.actor,i.owner)) && <Button variant="primary" onClick={()=>setQuick(selected)}>Update Status</Button>}</>}
           title={
             create
@@ -691,7 +663,7 @@ export default function PortfolioScreen(x: Screen) {
           {x.requestError && <div role="alert">{x.requestError}</div>}
           {create && projects && (
             <Proposal
-              x={x}
+              step={wizardStep} setStep={setWizardStep} x={x}
               sourceId={selected.split('/')[1]}
               after={dismiss}
             />
@@ -703,8 +675,8 @@ export default function PortfolioScreen(x: Screen) {
               action="Record matter"
               after={dismiss}
             >
-              <Segments name="priority" label={confirmsSeverity(x.actor,x.actor)?'Severity Level':'Proposed Severity'} choices={severityOptions} initial="Normal"/>
-              {!confirmsSeverity(x.actor,x.actor) && <p className="muted small">Final severity is confirmed by the Department Manager.</p>}<h3>Core details</h3><Input name="title" label="Matter title" />
+              <Segments name="priority" label={confirmsSeverity(x.actor,x.actor)?'Severity':'Proposed Severity'} choices={severityOptions} initial="Normal"/>
+              {!confirmsSeverity(x.actor,x.actor) && <p className="muted small">Confirmed by Department Manager</p>}<h3>Core details</h3><Input name="title" label="Matter title" />
               <Input name="description" label="Immediate operational impact" />
               <Select name="directorate" label="Directorate" options={directorates}/>
               <Select name="category" label="Category" options={[...categories,'Technical / Transmitter','Editorial / Legal','Executive Directive']}/>
@@ -714,7 +686,7 @@ export default function PortfolioScreen(x: Screen) {
               <Input name="cause" label="Root cause" required={false}/>
               <Input name="plan" label="Mitigation plan"/>
               <div className="pf-source-pair">
-                <Field label="Source"><select name="source" defaultValue="" required><option value="" disabled>Select…</option>{sourceChoices.map(v=><option key={v}>{v}</option>)}</select></Field>
+                <Select label="Source" name="source" options={[...sourceChoices]}/>
                 <Input name="reference" label="Source Reference" placeholder="e.g. Board Minute #14 or Incident Ref" required={false}/>
               </div>
               <h3>Ownership &amp; SLA</h3>
@@ -745,22 +717,6 @@ function Segments({name,label,choices,initial}:{name:string;label:string;choices
     <label key={v.value} data-tone={v.value}><input type="radio" name={name} value={v.value} defaultChecked={initial===v.value} disabled={v.disabled}/><span>{v.label}</span></label>
   )}</fieldset>
 }
-function ProgressUpdate({x,project:p,close}:{x:Screen;project:Project;close:()=>void}) {
-  const [progress,setProgress]=useState(p.progress??0)
-  const [delta,setDelta]=useState('')
-  const spent=p.spend+Number(delta)
-  const ratio=p.budget?100*spent/p.budget:0
-  const money=(n:number)=>new Intl.NumberFormat('en',{style:'currency',currency:p.currency,maximumFractionDigits:2}).format(n)
-  return <CommandForm x={x} op="health" id={p.id} action="Save status" after={close}>
-    <div className="pf-meter"><Field label="Physical completion (%)"><input name="progress" type="number" min="0" max="100" required value={progress} onChange={e=>setProgress(Math.max(0,Math.min(100,Number(e.target.value))))}/></Field>
-    <input type="range" aria-label="Adjust physical completion" min="0" max="100" value={progress} onChange={e=>setProgress(Number(e.target.value))}/><progress value={progress} max={100}/></div>
-    {x.actor===p.owner && <Field label={'New CapEx expenditure ('+p.currency+')'}><input type="number" name="expenditure" min="0" max="1000000000000" step=".01" placeholder="0.00" value={delta} onChange={e=>setDelta(e.target.value)}/></Field>}
-    <div className="pf-total" aria-live="polite">New total <strong>{money(spent)} of {money(p.budget)} ({p.budget?Math.round(ratio)+'%':'—'})</strong>
-    {(ratio-progress>15 || (!p.budget && spent>0)) && <small>Spending is ahead of physical delivery. Review the variance before saving.</small>}</div>
-    <Segments label="Delivery status" name="health" initial={p.health??'On Track'} choices={['Proposed','On Track','Delayed','Critical','Completed'].map(v=>({value:v,label:v,disabled:v==='Proposed'||(v==='Completed' && !(x.actor===p.sponsor && milestonesVerified(p) && progress===100))}))}/>
-    <Input name="note" label="Implementation evidence summary" narrative/>
-  </CommandForm>
-}
 function MatterUpdate({x,issue:i,close}:{x:Screen;issue:Issue;close:()=>void}) {
   const owner=x.actor===i.owner
   const actions:{value:string;label:string}[]=[]
@@ -773,20 +729,13 @@ function MatterUpdate({x,issue:i,close}:{x:Screen;issue:Issue;close:()=>void}) {
   if(!op)return <p>This matter is resolved. A supervisor can reopen it.</p>
   return <CommandForm x={x} op={op} id={i.id} action="Save update" after={close}>
     <Choice label="Matter action" options={actions} value={op} change={setOp}/>
-    {op==='severity' && <Segments name="priority" label="Severity Level" choices={severityOptions} initial={i.priority}/>}
+    {op==='severity' && <Segments name="priority" label="Severity" choices={severityOptions} initial={i.priority}/>}
     <Input name="note" label={op==="submit"?"Implementation evidence summary":"Reason for update"} narrative={op==="submit"}/>
     {op==='submit' && !x.offline && <EvidenceInput/>}
   </CommandForm>
 }
 const formatPercent=(n:number)=>Number(n.toFixed(1))
-const milestoneStatus=(m:Project['milestones'][number])=>m.status==='Verified'?'Verified':m.status==='Submitted'?'Pending Review':m.returned||m.evidence?'Returned':'Pending'
-function CheckpointCalendar({project}:{project:Project}) {
-  const today=portfolioToday()
-  return <section><h3>Checkpoint Calendar</h3>{!project.milestones.length && <p>No checkpoints scheduled.</p>}
-    <ol className="pf-calendar">{[...project.milestones].sort((a,b)=>a.due.localeCompare(b.due)).map(m=><li key={m.id}>
-      <time dateTime={m.due}>{m.due}</time><strong>{m.title}</strong><span>{m.status==='Verified'?'Met':m.due<today?'Overdue':m.due===today?'Due today':'Upcoming'}</span>
-    </li>)}</ol></section>
-}
+const milestoneStatus=(m:Project['milestones'][number])=>m.status==='Verified'?'Verified':m.status==='Submitted'?'Pending Verification':m.returned||m.evidence?'Returned':'Pending'
 function ProjectSummary({project:p}:{project:Project}) {
   const weights=milestoneWeights(p)
   const share=(status:string)=>formatPercent(p.milestones.reduce((sum,m,i)=>sum+(m.status===status?weights[i]:0),0))
@@ -795,10 +744,10 @@ function ProjectSummary({project:p}:{project:Project}) {
   const days=Math.round((Date.parse(p.end)-Date.parse(portfolioToday()))/86400000)
   return <><div className="pf-summary-strip">
     <div><small>Verified Physical Completion</small><strong>{verified}%</strong><div className="pf-weight-bar" aria-hidden="true"><i style={{width:verified+'%'}}/><i style={{width:pending+'%'}}/></div><small>{pending}% pending M&amp;E review</small></div>
-    <div><small>CapEx Budget Utilization</small><strong>{amount(p.spend)} / {amount(p.budget)}</strong><small>{amount(p.budget-p.spend)} remaining</small></div>
+    <div><small>CapEx Budget Utilization</small><strong>{amount(p.spend)} / {amount(p.budget)}</strong><small>{p.budget?Math.round(100*p.spend/p.budget)+'% utilized · ':''}{amount(p.budget-p.spend)} remaining</small></div>
     <div><small>Timeline &amp; Target End Date</small><strong>{p.end}</strong><small>{p.start} → {p.end}</small><span className="record-tag">{p.status==='Completed'?'Completed':days<0?Math.abs(days)+' days overdue':days+' days remaining'}</span></div>
   </div><dl className="pf-facts pf-metadata">
-    <div><dt>Strategic Pillar (RBM)</dt><dd>{projectPillar(p)}</dd></div><div><dt>Station / Province</dt><dd>{p.province||'Unspecified'}</dd></div>
+    <div><dt>Strategic Pillar (RBM)</dt><dd>{projectPillar(p)}</dd></div><div><dt>Station / Province</dt><dd>{[p.sites,p.province].filter(Boolean).join(' · ')||'Unspecified'}</dd></div>
     {([['Creating Manager',p.author],['Assigned Project Officer',p.owner]] as const).map(([role,id])=><div key={role}><dt>{role}</dt><dd>{roster[id] && <Portrait id={id}/>} {roster[id]?.name??'Unspecified'}</dd></div>)}
     <div><dt>Department</dt><dd>{identity(p.owner).dept}</dd></div></dl></>
 }

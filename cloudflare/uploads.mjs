@@ -1,3 +1,4 @@
+import {validProgressFiles} from '../packages/shared/evidence'
 import { apply, Denied, project } from '../packages/shared/index.ts'
 import { sendMinutes } from '../modules/matters/minutes'
 
@@ -36,7 +37,7 @@ export async function upload(request,store,actor,minutes){
   if(!body || body.actor!==actor)throw new Denied('This submission belongs to another workspace.')
   if(!Number.isSafeInteger(body.revision)||body.revision<1)throw new UploadError('Invalid revision.',400)
   const c=body.command
-  const portfolio=c?.type==='portfolio' && ['submit','deliver','measure'].includes(c.op)
+  const portfolio=c?.type==='portfolio' && ['submit','deliver','measure','submitProgress'].includes(c.op)
   if(minutes ? c?.type!=='uploadMinutes' : !(portfolio || c?.op==='submit' && ['departmentUpdate','board'].includes(c.type)))
     throw new Denied('Unavailable submission.')
   const bytes=new Uint8Array(await file.arrayBuffer())
@@ -46,7 +47,16 @@ export async function upload(request,store,actor,minutes){
     if(!signature.every((value,index)=>bytes[index]===value))throw new UploadError('The file does not match its document format.')
   }
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
-  const attachment={digest,name:file.name,size:file.size}
+  const selected=form.getAll('file')
+  if(c.op==='submitProgress' ? selected.some(v=>typeof v==='string') || !validProgressFiles(selected) : selected.length!==1)throw new UploadError('Choose supported evidence files up to 8 MB total.')
+  const documents=[{digest,name:file.name,size:file.size,bytes}]
+  for(const extra of selected.slice(1)){
+    const bytes=new Uint8Array(await extra.arrayBuffer())
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
+    documents.push({digest,name:extra.name,size:extra.size,bytes})
+  }
+  const attachments=documents.map(({digest,name,size})=>({digest,name,size}))
+  const attachment=attachments[0]
   const result=await store.change(body.revision,actor,minutes?'meetingMinutes':portfolio?'portfolio':'submitEvidence',prior=>{
     try{
       if(minutes){
@@ -54,7 +64,7 @@ export async function upload(request,store,actor,minutes){
         return prior
       }
       const round=prior.reporting?.requests.find(r=>r.id===c.id)?.attempts.length??0
-      const state=apply(prior,actor,c)
+      const state=apply(prior,actor,c,attachments)
       if(portfolio){
         const records=c.op==='submit'?state.portfolio.issues:state.portfolio.projects
         records.find(r=>r.id===c.id).history.at(-1).file=attachment
@@ -68,6 +78,6 @@ export async function upload(request,store,actor,minutes){
       }
       return state
     }catch(e){if(e.constructor===Error)throw new UploadError(e.message);throw e}
-  },'presenter',{digest,bytes})
+  },'presenter',documents)
   return {revision:result.revision,actor,state:project(result.state,actor)}
 }

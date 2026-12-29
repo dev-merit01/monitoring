@@ -1,4 +1,4 @@
-import {visibleEvidence} from '../../packages/shared/evidence'
+import {visibleEvidence,validProgressFiles} from '../../packages/shared/evidence'
 import {createHash} from 'node:crypto'
 import {readMinutes} from './minutes-reader'
 import {readsMinutes,sendMinutes} from '../../modules/matters/minutes'
@@ -125,15 +125,21 @@ class Commands{
      let envelope
      try {envelope=changeBody.parse(JSON.parse(String(form.get('envelope'))))} catch{return fault(res,400,'Invalid submission.')}
      const {actor,revision,command}=envelope
-     const portfolioUpload=command.type==='portfolio' && ['submit','deliver','measure'].includes(String(command.op))
+     const portfolioUpload=command.type==='portfolio' && ['submit','deliver','measure','submitProgress'].includes(String(command.op))
      if(actor!==session.actor || !(portfolioUpload || command.op==='submit' && ['board','departmentUpdate'].includes(String(command.type)))) return fault(res,403,'Unavailable submission.')
-     const bytes=Buffer.from(await file.arrayBuffer())
-     const digest=createHash('sha256').update(bytes).digest('hex')
-     const attachment={digest,name:file.name,size:file.size}
+     const files=form.getAll('file').filter((v):v is File=>typeof v!=='string')
+     const progress=portfolioUpload && command.op==='submitProgress'
+     if(progress ? !validProgressFiles(files) : files.length!==1)return fault(res,422,'Choose supported evidence files up to 8 MB total.')
+     const documents=await Promise.all(files.map(async f=>{
+       const bytes=Buffer.from(await f.arrayBuffer()),digest=createHash('sha256').update(bytes).digest('hex')
+       return {bytes,digest,name:f.name,size:f.size}
+     }))
+     const attachments=documents.map(({digest,name,size})=>({digest,name,size}))
+     const attachment=attachments[0]
      const result=await this.store.change(revision,actor,portfolioUpload?'portfolio':'submitEvidence',async prior=>{
        try {
          const round=prior.reporting?.requests.find(r=>r.id===command.id)?.attempts.length ?? 0
-         const updated=command.type==='board'||portfolioUpload ? apply(prior,actor,command) : await applyDepartmentUpdate(prior,actor,command)
+         const updated=command.type==='board'||portfolioUpload ? apply(prior,actor,command,attachments) : await applyDepartmentUpdate(prior,actor,command)
          if(portfolioUpload){
            const data=updated.portfolio!
            const record=command.op==='submit'?data.issues.find(i=>i.id===command.id):data.projects.find(p=>p.id===command.id)
@@ -149,7 +155,7 @@ class Commands{
          }
          return updated
        } catch(error){if(error instanceof Error && error.constructor===Error) throw new UserInputError(error.message);throw error}
-     },'presenter',{digest,bytes})
+     },'presenter',documents)
      res.json(view(result,actor))
    })
  }
@@ -227,3 +233,4 @@ export async function createService(env:NodeJS.ProcessEnv,now=Date.now){
  timer?.unref()
  return {app,store,db,close:async()=>{clearInterval(timer);await app.close();await db.close()}}
 }
+

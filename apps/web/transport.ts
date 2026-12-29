@@ -38,11 +38,11 @@ export const remote: Transport = {
   offline: false,
   async send(path, body) {
     const upload = path==='command' ? body?.command as {type?:string;file?:File;meeting?:string;date?:string;audience?:string} : undefined
-    const submission = body?.command as {type?: string; op?: string; file?: File} | undefined
-    if (path === 'command' && submission && ['submit','deliver','measure'].includes(submission.op??'') && submission.file instanceof File && submission.file.size) {
-      const {file, ...command} = submission
+    const submission = body?.command as {type?: string; op?: string; file?: File; files?:File[]} | undefined
+    if (path === 'command' && submission && ['submit','deliver','measure','submitProgress'].includes(submission.op??'') && submission.file instanceof File && submission.file.size) {
+      const {file, files, ...command} = submission
       const form = new FormData()
-      form.append('file', file)
+      for(const attachment of files??[file])form.append('file',attachment)
       form.append('envelope', JSON.stringify({...body, command}))
       const res = await fetch('/api/evidence', {method:'POST', credentials:'same-origin', body:form})
       const result = await res.json().catch(() => null)

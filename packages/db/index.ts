@@ -119,7 +119,7 @@ export class Store<S>{
      return {revision:v.revision,state:v.data}
    })
  }
- async change(expected:number|null, actor:string, action:string, transform:(state:S)=>S | Promise<S>,presenter='presenter',file?:{digest:string;bytes:Buffer}){
+ async change(expected:number|null, actor:string, action:string, transform:(state:S)=>S | Promise<S>,presenter='presenter',file?:{digest:string;bytes:Buffer}|{digest:string;bytes:Buffer}[]){
    return this.tx(async q=>{
      const [head]=await q<Head>('SELECT revision,digest FROM meridian.head WHERE tenant=$1 FOR UPDATE',[this.tenant])
      if(!head)throw new Error('No tenant head.')
@@ -140,7 +140,7 @@ export class Store<S>{
            await q('INSERT INTO meridian.operational_matter(tenant,id,project_id,record) VALUES ($1,$2,$3,$4) ON CONFLICT(tenant,id) DO UPDATE SET project_id=excluded.project_id,record=excluded.record',[this.tenant,issue.id,issue.projectId??null,JSON.stringify(issue)])
        }
      }
-     if(file)await q('INSERT INTO meridian.minutes_file(tenant,digest,contents) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[this.tenant,file.digest,file.bytes])
+     for(const item of (Array.isArray(file)?file:file?[file]:[]))await q('INSERT INTO meridian.minutes_file(tenant,digest,contents) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[this.tenant,item.digest,item.bytes])
      return this.append(q,head,state,{actor,action,presenter})
    })
  }
