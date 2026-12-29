@@ -86,15 +86,31 @@ export class WorkspaceStore {
     }
     statements.push(this.db.prepare('UPDATE workspace_head SET revision=?,digest=? WHERE tenant=? AND revision=? AND digest=?').bind(
       revision, digest, this.tenant, prior.revision, previous))
-    await this.db.batch(statements)
+    try {
+      await this.db.batch(statements)
+    } catch (error) {
+      const head = await this.query('SELECT revision FROM workspace_head WHERE tenant=?').first()
+      if (head && head.revision !== prior.revision) throw Error('Workspace revision conflict.')
+      throw error
+    }
     return { state, revision, digest }
   }
   async document(digest) {
     const meta = await this.query('SELECT size FROM document WHERE tenant=? AND digest=?', digest).first()
     if (!meta) return null
-    const chunks = await this.query('SELECT part,bytes FROM document_chunk WHERE tenant=? AND digest=? ORDER BY part', digest).all()
-    const bytes = combine(chunks.results)
-    if (bytes.length !== meta.size || await sha256(bytes) !== digest) throw Error('Document checksum differs.')
+    // D1 serializes BLOBs as arrays. Limit each response while reading large originals.
+    const bytes = new Uint8Array(meta.size)
+    let offset = 0, part = 0
+    while (offset < bytes.length) {
+      const chunks = await this.query('SELECT part,bytes FROM document_chunk WHERE tenant=? AND digest=? AND part>=? ORDER BY part LIMIT 8', digest, part).all()
+      if (!chunks.results.length) throw Error('Missing document chunk.')
+      for (const chunk of chunks.results) {
+        if (chunk.part !== part++ || !chunk.bytes.length) throw Error('Invalid document chunk.')
+        bytes.set(chunk.bytes, offset)
+        offset += chunk.bytes.length
+      }
+    }
+    if (await sha256(bytes) !== digest) throw Error('Document checksum differs.')
     return bytes
   }
 }

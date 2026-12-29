@@ -1,4 +1,5 @@
 // Entry point for the roster-authenticated JSON API. Deploy behind the same origin as the UI.
+import { upload, UploadError } from './uploads.mjs'
 import { TOTP } from 'otpauth'
 import { WorkspaceStore } from './store.mjs'
 import { apply, project, isUserCommand, roster, Denied } from '../packages/shared/index.ts'
@@ -81,6 +82,8 @@ async function route(request, env) {
   if(!session)return json({error:'Sign in to continue.',rosterLogin:true,rosterPasswordOnly:false,testLogin:false},401)
   const actor=session.actor
   if(!Object.hasOwn(roster,actor))return error('Unknown account.',403)
+  if(request.method==='POST' && ['/api/minutes-file','/api/evidence'].includes(path))
+    return json(await upload(request,store,actor,path==='/api/minutes-file'))
   if(path==='/api/logout' && request.method==='POST'){
     await db.prepare('DELETE FROM session WHERE key=?').bind(key).run()
     return new Response(null,{status:204,headers:{...headers,'set-cookie':cookie+'='+attributes+'; Max-Age=0'}})
@@ -114,6 +117,7 @@ export default {
   async fetch(request,env){
     try{return await route(request,env)}
     catch(e){
+      if(e instanceof UploadError)return error(e.message,e.status)
       if(e instanceof SyntaxError)return error('Invalid request.',400)
       if(e instanceof Denied)return error('Unavailable operation.',403)
       if(e.message==='Workspace revision conflict.')return error('Refresh and try again.',409)

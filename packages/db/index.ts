@@ -29,6 +29,12 @@ export async function connect({url,dir='.demo/db',backupDir}:DBConfig):Promise<E
  }
  if(dir!=='memory://') await mkdir(dir,{recursive:true,mode:0o700})
  const local=await PGlite.create(dir)
+ if(process.env.ZBC_PRIVATE_EXPORT === '1' && dir !== 'memory://'){
+   try {
+     const { snapshot } = await import('../../cloudflare/source-snapshot.mjs')
+     await snapshot(local)
+   } catch(error) { await local.close(); throw error }
+ }
  if(backupDir){
    try{
      const {rows}=await local.query<{needed:boolean}>("SELECT to_regclass('meridian.head') IS NOT NULL AND to_regclass('meridian.project') IS NULL AS needed")
@@ -162,3 +168,4 @@ export async function clearDemo(db:Engine){
  // This privileged operation is deliberately absent from the HTTP transport.
  await db.transaction(async q=>{await q('DELETE FROM meridian.head WHERE tenant=$1',[TENANT])})
 }
+
