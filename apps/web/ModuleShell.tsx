@@ -7,7 +7,6 @@ import {
   SidebarPanel,
   Briefcase,
   Layers,
-  Menu,
   Search,
   SwitchUser,
   HelpCircle,
@@ -126,7 +125,6 @@ export default function ModuleShell({
     [planned, showPlanned] = useState(false)
   const [dialog, setDialog] = useState<'search' | 'help' | 'account' | 'notifications' | null>(null),
     [query, search] = useState('')
-  const [navQuery,filterNav]=useState('')
   useEffect(()=>{onSearch(query)},[query,onSearch])
   useEffect(()=>{const clear=()=>search('');window.addEventListener('queue-clear-search',clear);return()=>window.removeEventListener('queue-clear-search',clear)},[])
   const main = useRef<HTMLElement>(null)
@@ -286,14 +284,13 @@ export default function ModuleShell({
         onFocus={event => showTip(event.target)} onBlur={() => setTip(null)}
         onMouseLeave={() => setTip(null)} onScroll={() => setTip(null)}
         onKeyDown={event => { if (event.key === 'Escape') setTip(null) }}>
-        {!folded && <input className="aq-nav-search" aria-label="Search navigation" placeholder="Search..." value={navQuery} onChange={e=>filterNav(e.target.value)}/>}
         {([
           ['Operations',[['projects','Activities & Issues'],['action-queue','My Action Queue'],['checkpoint-calendar','Checkpoint Calendar']]],
           ['Performance & RBM',[['indicators','Strategic Pillars & KPIs'],['ceo-performance','Executive Scorecards'],['work-overview','Station & Regional Rollup']]],
           ['Governance & Reports',[['reports','Board & Audit Reports'],['meetings','Meetings & Decisions'],['organisation','ZBC Directory']]],
           ['Workspace',[['my-work','My work'],['returns','Returns & Verification']]],
         ] as [string,string[][]][]).map(([group,entries])=>{
-          const links=entries.flatMap(([id,label])=>{const p=pages.find(row=>row.id===id);return p&&label.toLowerCase().includes(navQuery.toLowerCase())?[{...p,label}]:[]})
+          const links=entries.flatMap(([id,label])=>{const p=pages.find(row=>row.id===id);return p?[{...p,label}]:[]})
           return links.length>0 && <div key={group}>{!folded&&<div className="shell-nav-heading">{group.toUpperCase()}</div>}{links.map(navButton)}</div>
         })}
         <button type="button" className="mod-planned-toggle" aria-label="Planned modules"
@@ -384,15 +381,14 @@ export default function ModuleShell({
       <a className="skip-link" href="#workspace-main">
         Skip to content
       </a>
-      <header className="mod-header">
-        <Dialog.Root open={mobile} onOpenChange={setMobile}>
+      <Dialog.Root open={mobile} onOpenChange={setMobile}>
           <Dialog.Trigger asChild>
             <button
               type="button"
               className="mod-icon mod-mobile"
               aria-label="Open navigation"
             >
-              <Menu size={19} />
+              <img src="/zbc-login.svg" width="34" height="28" alt=""/>
             </button>
           </Dialog.Trigger>
           <Dialog.Portal>
@@ -405,8 +401,8 @@ export default function ModuleShell({
               {nav}
             </Dialog.Content>
           </Dialog.Portal>
-        </Dialog.Root>
-        <button className="mod-icon aq-rail-toggle" aria-label="Toggle navigation rail" aria-expanded={!collapsed} onClick={toggle}><SidebarPanel/></button>
+      </Dialog.Root>
+      <header className="mod-header">
         <form className="shell-search" role="search"
           onSubmit={event => {
             event.preventDefault()

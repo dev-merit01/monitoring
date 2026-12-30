@@ -531,7 +531,7 @@ try {
   assert.equal(new URLSearchParams(portable ? new URL(page.url()).hash.slice(2) : new URL(page.url()).search).get('tab'),'projects')
   assert.deepEqual(await page.evaluate(()=>['.mod-sidebar','.mod-header','.mod-main'].map(selector=>
     getComputedStyle(document.querySelector(selector)!).backgroundColor
-  )),['rgb(255, 255, 255)','rgb(255, 255, 255)','rgb(248, 249, 250)'])
+  )),['rgb(255, 255, 255)','rgb(248, 249, 250)','rgb(248, 249, 250)'])
   await page.locator('.mod-sidebar').getByRole('img',{name:'Zimbabwe Broadcasting Corporation'}).waitFor()
   const sidebar = page.locator('.mod-sidebar')
   assert.equal((await sidebar.boundingBox())?.width, 240)
@@ -610,7 +610,7 @@ try {
   await calendarDialog.getByRole('button',{name:'Next month'}).click()
   await page.setViewportSize({width:1440,height:960})
   await page.keyboard.press('Escape')
-  await page.getByRole('link',{name:/^Arising Matters \([0-9]+\)$/}).click()
+  await page.getByRole('link',{name:/^Arising Matters [0-9]+$/}).click()
   assert.equal(new URLSearchParams(portable ? new URL(page.url()).hash.slice(2) : new URL(page.url()).search).get('tab'),'matters')
   await page.goBack()
   await btn('Create New Project').waitFor()
