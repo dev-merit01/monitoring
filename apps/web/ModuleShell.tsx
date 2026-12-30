@@ -207,6 +207,7 @@ export default function ModuleShell({
     setTip({ label, top: bounds.top + bounds.height / 2 })
   }
 
+  const outstanding=queueItems(state,actor).filter(i=>i.owner===actor&&i.status!=='Completed').length
   const folded = collapsed && !mobile
   function navButton(p: PageEntry) {
     const Icon = p.icon
@@ -225,7 +226,7 @@ export default function ModuleShell({
         type="button"
         key={p.id}
         title={folded ? undefined : p.label}
-        aria-label={p.label}
+        aria-label={p.id==='action-queue' && !folded ? undefined:p.label}
         aria-current={active === p.id ? 'page' : undefined}
         onClick={() => navigate(p.id)}
       >
@@ -233,7 +234,7 @@ export default function ModuleShell({
         {!folded && (
           <>
             <span>{p.label}</span>
-            {p.id==='action-queue' && <><i className="aq-dot"/><b className="aq-count">{queueItems(state,actor).filter(i=>i.owner===actor&&i.status!=='Completed').length}</b></>}
+            {p.id==='action-queue' && <><i className="aq-dot"/><b className="aq-count">{' '}{outstanding}</b></>}
           </>
         )}
       </button>

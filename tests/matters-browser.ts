@@ -155,7 +155,7 @@ try {
     await btn('Sign in').click()
   }
   await page.getByRole('heading', { name:'M&E Manager workspace' }).waitFor()
-  await btn('My Action Queue').click()
+  await page.getByRole('button',{name:/^My Action Queue/}).click()
   await page.getByRole('heading',{name:'My Action Queue'}).waitFor()
   assert.equal(await page.locator('.aq-list article').count(),4)
   assert.deepEqual(await page.locator('.aq-kpis strong').allTextContents(),['1','2','1'])
@@ -558,7 +558,7 @@ try {
   await page.keyboard.press('Escape')
   const rail=page.getByRole('navigation',{name:'Primary'})
   assert.equal(await rail.locator('a,button').first().getAttribute('aria-label'),'Activities & Issues')
-  const nextLink = rail.getByRole('button', {name:'My Action Queue', exact:true})
+  const nextLink = rail.getByRole('button', {name:/^My Action Queue/})
   await nextLink.hover()
   const firstRow = await activeLink.boundingBox()
   const secondRow = await nextLink.boundingBox()
