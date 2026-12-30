@@ -381,3 +381,7 @@
 .mod-app {
   --canvas: #f8f9fa;
 }
+:is(.mod-sidebar, .mod-mobile-nav) nav button:has(.aq-count) {
+  gap: 6px;
+  padding-inline: 10px;
+}
