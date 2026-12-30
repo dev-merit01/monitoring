@@ -103,17 +103,9 @@ export function project(prior: State, actor: string): State {
   })
 }
 
-const commands = {
-  portfolio:portfolioCommand,
-  departmentUpdate,
-  meetingMinutes: sendMinutes,
-  board: boardCommand,
-  configuration: configure,
-  meetingPack: captureMeetingPack,
-  work: workCommand,
-}
-export function isUserCommand(type: unknown): type is keyof typeof commands {
-  return typeof type === 'string' && Object.hasOwn(commands, type)
+const userCommands = ['portfolio', 'departmentUpdate', 'meetingMinutes', 'board', 'configuration', 'meetingPack', 'work'] as const
+export function isUserCommand(type: unknown): type is (typeof userCommands)[number] {
+  return userCommands.some(command => command === type)
 }
 export function apply(prior: State, actor: string, raw: unknown, attachment?: import('./evidence').EvidenceFile | import('./evidence').EvidenceFile[]): State {
   const type =
@@ -127,8 +119,16 @@ export function apply(prior: State, actor: string, raw: unknown, attachment?: im
   identity(actor)
   check(isUserCommand(type), 'Unavailable operation.')
   const state = structuredClone(activeState(prior))
-  if(type==='portfolio')portfolioCommand(state,actor,raw,attachment)
-  else commands[type](state, actor, raw)
+  switch (type) {
+    case 'portfolio': portfolioCommand(state, actor, raw, attachment); break
+    case 'departmentUpdate': departmentUpdate(state, actor, raw); break
+    case 'meetingMinutes': sendMinutes(state, actor, raw); break
+    case 'board': boardCommand(state, actor, raw); break
+    case 'configuration': configure(state, actor, raw); break
+    case 'meetingPack': captureMeetingPack(state, actor, raw); break
+    case 'work': workCommand(state, actor, raw); break
+    default: throw new Error('Unavailable operation.')
+  }
   dispatch(state)
   return state
 }
