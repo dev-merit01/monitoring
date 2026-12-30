@@ -1,5 +1,6 @@
 "use client";
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -239,6 +240,7 @@ export default function Calendar({
     setMonth(
       new Date(Date.UTC(year, num - 1 + delta, 1)).toISOString().slice(0, 7),
     );
+  const WeekSection = project ? Fragment : "div";
   const nav = (
     <div className="zc-nav">
       <button aria-label="Previous month" onClick={() => adjust(-1)}>
@@ -375,59 +377,64 @@ export default function Calendar({
       {view === "Month Grid" ? (
         <>
           <div
+            key={project ? "project-grid" : month}
             className="zc-scroll"
             role="region"
             aria-label="Monthly checkpoints"
             tabIndex={0}
           >
             <div className="zc-grid">
-              {days.map((d) => (
-                <strong className="zc-weekday" key={d}>
-                  {d}
-                </strong>
-              ))}
-              {Array.from(
-                { length: Math.ceil((offset + n) / 7) * 7 },
-                (_, i) => {
-                  const day = i - offset + 1,
-                    date = month + "-" + String(day).padStart(2, "0"),
-                    due = grouped.get(date) ?? [];
-                  if (day < 1 || day > n)
-                    return <div className="zc-day zc-out" key={i} />;
-                  return (
-                    <div
-                      key={i}
-                      className="zc-day"
-                      data-window={
-                        project && date >= project.start && date <= project.end
-                      }
-                    >
-                      <div className="zc-date">
-                        <time
-                          dateTime={date}
-                          aria-current={date === today ? "date" : undefined}
-                        >
-                          {day}
-                        </time>
-                        {project?.start === date && <small>Start</small>}
-                        {project?.end === date && <small>End</small>}
+              <WeekSection>
+                {days.map((d) => (
+                  <strong className="zc-weekday" key={d}>
+                    {d}
+                  </strong>
+                ))}
+              </WeekSection>
+              <WeekSection>
+                {Array.from(
+                  { length: Math.ceil((offset + n) / 7) * 7 },
+                  (_, i) => {
+                    const day = i - offset + 1,
+                      date = month + "-" + String(day).padStart(2, "0"),
+                      due = grouped.get(date) ?? [];
+                    if (day < 1 || day > n)
+                      return <div className="zc-day zc-out" key={i} />;
+                    return (
+                      <div
+                        key={i}
+                        className="zc-day"
+                        data-window={
+                          project && date >= project.start && date <= project.end
+                        }
+                      >
+                        <div className="zc-date">
+                          <time
+                            dateTime={date}
+                            aria-current={date === today ? "date" : undefined}
+                          >
+                            {day}
+                          </time>
+                          {project?.start === date && <small>Start</small>}
+                          {project?.end === date && <small>End</small>}
+                        </div>
+                        {due.slice(0, 2).map((e) => pill(e))}
+                        {due.length > 2 && (
+                          <button
+                            className="zc-more"
+                            aria-haspopup="dialog"
+                            onClick={(e) =>
+                              pop({ anchor: e.currentTarget, date })
+                            }
+                          >
+                            +{due.length - 2} more
+                          </button>
+                        )}
                       </div>
-                      {due.slice(0, 2).map((e) => pill(e))}
-                      {due.length > 2 && (
-                        <button
-                          className="zc-more"
-                          aria-haspopup="dialog"
-                          onClick={(e) =>
-                            pop({ anchor: e.currentTarget, date })
-                          }
-                        >
-                          +{due.length - 2} more
-                        </button>
-                      )}
-                    </div>
-                  );
-                },
-              )}
+                    );
+                  },
+                )}
+              </WeekSection>
             </div>
           </div>
           {!monthly.length && (

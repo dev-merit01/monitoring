@@ -213,6 +213,33 @@ try {
   await checkLayout('checkpoint schedule list')
   await btn('Month Grid').click()
   await checkLayout('checkpoint month grid')
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height:900})
+    for (const [date, weekday] of [['2027-01-01', 'Fri'], ['2027-02-01', 'Mon']]) {
+      let displayed = await grid.locator('time').first().getAttribute('datetime')
+      while (displayed && displayed !== date) {
+        await btn(displayed < date ? 'Next month' : 'Previous month').click()
+        displayed = await grid.locator('time').first().getAttribute('datetime')
+      }
+      const headers = grid.locator('.zc-weekday')
+      assert.deepEqual(await headers.allTextContents(), ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])
+      const heading = await headers.filter({hasText: weekday}).boundingBox()
+      const firstDay = await grid.locator('.zc-day').filter({has:page.locator('time[datetime="'+date+'"]')}).boundingBox()
+      assert(heading && firstDay && Math.abs(heading.x-firstDay.x)<1)
+      const reach = await grid.evaluate(el => {
+        const monday = el.querySelector('.zc-weekday')!
+        const sunday = el.querySelectorAll('.zc-weekday')[6]
+        const left = monday.getBoundingClientRect().left
+        const frame = el.getBoundingClientRect()
+        el.scrollLeft = el.scrollWidth
+        const right = sunday.getBoundingClientRect().right
+        return {leftVisible:left >= frame.left && left < frame.left+2, rightVisible:right <= frame.right+1, scroll:el.scrollLeft}
+      })
+      assert(reach.leftVisible && reach.rightVisible)
+      if (width === 390) assert(reach.scroll>0)
+    }
+  }
+  await page.setViewportSize({width:1440,height:960})
   await btn('Today').click()
   await grid.locator('[aria-current=date]').waitFor()
   await page.setViewportSize({width:320,height:568})

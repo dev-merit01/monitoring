@@ -125,6 +125,31 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   min-width: 720px;
 }
+.zc-master .zc-scroll {
+  inline-size: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  overscroll-behavior-x: contain;
+}
+.zc-master .zc-grid {
+  display: block;
+  min-width: 0;
+}
+.zc-master .zc-grid > div {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.zc-master .zc-grid > div > :nth-child(7n) {
+  border-right: 0;
+}
+.zc-master .zc-grid > div:last-child > :nth-last-child(-n + 7) {
+  border-bottom: 0;
+}
+@media (max-width: 767px) {
+  .zc-master .zc-grid {
+    min-width: 700px;
+  }
+}
 .zc-weekday,
 .zc-day {
   border-right: 1px solid #e2e8f0;
