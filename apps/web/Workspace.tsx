@@ -11,7 +11,7 @@ import {Strategic,Scorecards} from './Performance'
 import {Reports,Settings} from './Governance'
 import ActionQueue from './ActionQueue'
 import MyMatters from './MyMatters'
-import Meetings from './Meetings'
+import GovernanceDecisions from './GovernanceDecisions'
 import Configuration from './Configuration'
 import Board from './Board'
 import PortfolioScreen from './Portfolio'
@@ -245,7 +245,7 @@ function Content(x: Screen) {
   </>
   if (x.page === 'board') return <Board {...x} />
   if (x.page === 'my-work') return <MyMatters {...x} />
-  if (x.page === 'meetings') return canReadMeetingPacks(x.actor)?<Meetings {...x}/>:<PageTitle title="Meetings & Decisions" subtitle="No meeting packs are available for this account."/>
+  if (x.page === 'meetings') return <GovernanceDecisions x={x}/>
   if (x.page === 'configuration') return <Configuration {...x} />
   const planned = modules.find((m) => m.id === x.page && !m.available)
   if (planned)

@@ -39,7 +39,7 @@ export const remote: Transport = {
   async send(path, body) {
     const upload = path==='command' ? body?.command as {type?:string;file?:File;meeting?:string;date?:string;audience?:string} : undefined
     const submission = body?.command as {type?: string; op?: string; file?: File; files?:File[]} | undefined
-    if (path === 'command' && submission && ['issue','submit','deliver','measure','submitProgress'].includes(submission.op??'') && submission.file instanceof File && submission.file.size) {
+    if (path === 'command' && submission && ['issue','submit','deliver','measure','submitProgress','decisionEvidence'].includes(submission.op??'') && submission.file instanceof File && submission.file.size) {
       const {file, files, ...command} = submission
       const form = new FormData()
       for(const attachment of files??[file])form.append('file',attachment)

@@ -126,10 +126,11 @@ class Commands{
      try {envelope=changeBody.parse(JSON.parse(String(form.get('envelope'))))} catch{return fault(res,400,'Invalid submission.')}
      const {actor,revision,command}=envelope
      const portfolioUpload=command.type==='portfolio' && ['issue','submit','deliver','measure','submitProgress'].includes(String(command.op))
-     if(actor!==session.actor || !(portfolioUpload || command.op==='submit' && ['board','departmentUpdate'].includes(String(command.type)))) return fault(res,403,'Unavailable submission.')
+     const decisionUpload=command.type==='governance' && command.op==='decisionEvidence'
+     if(actor!==session.actor || !(decisionUpload || portfolioUpload || command.op==='submit' && ['board','departmentUpdate'].includes(String(command.type)))) return fault(res,403,'Unavailable submission.')
      const files=form.getAll('file').filter((v):v is File=>typeof v!=='string')
      const progress=portfolioUpload && command.op==='submitProgress'
-     if(progress ? !validProgressFiles(files) : files.length!==1)return fault(res,422,'Choose supported evidence files up to 8 MB total.')
+     if(progress || decisionUpload ? !validProgressFiles(files) || (decisionUpload && files.length!==1) : files.length!==1)return fault(res,422,'Choose supported evidence files up to 8 MB total.')
      const documents=await Promise.all(files.map(async f=>{
        const bytes=Buffer.from(await f.arrayBuffer()),digest=createHash('sha256').update(bytes).digest('hex')
        return {bytes,digest,name:f.name,size:f.size}
@@ -139,7 +140,8 @@ class Commands{
      const result=await this.store.change(revision,actor,portfolioUpload?'portfolio':'submitEvidence',async prior=>{
        try {
          const round=prior.reporting?.requests.find(r=>r.id===command.id)?.attempts.length ?? 0
-         const updated=command.type==='board'||portfolioUpload ? apply(prior,actor,command,attachments) : await applyDepartmentUpdate(prior,actor,command)
+         const updated=command.type==='board'||portfolioUpload||decisionUpload ? apply(prior,actor,command,attachments) : await applyDepartmentUpdate(prior,actor,command)
+         if(decisionUpload)return updated
          if(portfolioUpload){
            const data=updated.portfolio!
            const record=command.op==='issue'?data.issues.at(-1):command.op==='submit'?data.issues.find(i=>i.id===command.id):data.projects.find(p=>p.id===command.id)
@@ -233,4 +235,3 @@ export async function createService(env:NodeJS.ProcessEnv,now=Date.now){
  timer?.unref()
  return {app,store,db,close:async()=>{clearInterval(timer);await app.close();await db.close()}}
 }
-

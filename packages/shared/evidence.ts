@@ -4,6 +4,7 @@ export type EvidenceFile = { digest: string; name: string; size: number }
 
 export function visibleEvidence(state: State, digest: string) {
   const files = [
+    ...(state.governance?.decisions??[]).flatMap(d=>d.evidence??[]),
     ...(state.portfolio?.issues??[]).flatMap(i=>i.history.map(h=>h.file)),
     ...(state.portfolio?.projects??[]).flatMap(p=>p.history.flatMap(h=>h.files??[h.file])),
     ...state.matters.flatMap(m => m.actions.flatMap(a => a.history.map(h => h.file))),

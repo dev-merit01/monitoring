@@ -1,103 +1,363 @@
-import { useState } from "react";
-import { identity, reportsTo, departmentLabel } from "../../packages/shared";
-import { canBoard } from "../../modules/matters/board";
-import { canConfigure } from "../../modules/matters/config";
-import { canReadMeetingPacks } from "../../modules/matters/meetings";
-import { canUseReturns } from "../../modules/returns/workflow";
-import { participates, canSponsor } from "../../modules/portfolio/workflow";
-import Configuration from "./Configuration";
-import Organisation from "./Organisation";
-import { Segments } from "./Performance";
+import { useEffect, useState } from "react";
 import type { Screen } from "./Workspace";
-export function Settings({ x }: { x: Screen }) {
-  const tabs = ["ZBC Directory", "Roles & Permissions", "System Configuration"];
-  const [tab, change] = useState(tabs[0]);
-  const p = identity(x.actor);
-  const access = [
-    ["Activities & Issues", participates(x.actor)],
-    ["Sponsor eligible projects", canSponsor(x.actor)],
-    ["Board register", canBoard(x.actor)],
-    ["Meeting packs", canReadMeetingPacks(x.actor)],
-    ["Departmental returns", canUseReturns(x.actor)],
-    ["System configuration", canConfigure(x.actor)],
-  ];
+import { periods } from "../../packages/shared/performance";
+import {
+  templates,
+  type Pack,
+  type Audit,
+} from "../../packages/shared/governance";
+import { roster } from "../../packages/shared";
+import {
+  Header,
+  Tabs,
+  Table,
+  Select,
+  Form,
+  Modal,
+  Badge,
+  useGov,
+  name,
+  download,
+} from "./GovernanceKit";
+import { exportPack } from "./GovernanceExports";
+export { Settings } from "./GovernanceSettings";
+const tabs = ["Quarterly Board Packs", "Verification & Audit Trail"];
+const auditHeaders = [
+  "Timestamp",
+  "User & Role",
+  "Action Performed",
+  "Target Entity / Project Code",
+  "Verification Notes",
+];
+export function Reports({ x }: { x: Screen }) {
+  const { g, can, run } = useGov(x),
+    [tab, setTab] = useState(tabs[0]),
+    [custom, setCustom] = useState(false),
+    [preview, setPreview] = useState(""),
+    [error, fail] = useState("");
+  const [selected, setSelected] = useState<Record<string, string>>({}),
+    [pending, setPending] = useState<{ id: string; format: "pdf" | "xlsx" }>();
+  const pack = g.packs.find((p) => p.id === preview);
+  async function file(p: Pack, format: "pdf" | "xlsx") {
+    try {
+      await exportPack(p, format);
+    } catch {
+      fail("The report could not be exported.");
+    }
+  }
+  useEffect(() => {
+    const p = pending && g.packs.find((p) => p.id === pending.id);
+    if (p && pending) {
+      setPending(undefined);
+      void file(p, pending.format);
+    }
+  }, [g.packs, pending]);
+  async function generate(
+    template: string,
+    period: string,
+    title: string,
+    format?: "pdf" | "xlsx",
+  ) {
+    const id = crypto.randomUUID();
+    if (!(await run("pack", { id, title, template, period }))) return false;
+    setCustom(false);
+    if (format) setPending({ id, format });
+    else setPreview(id);
+    return true;
+  }
   return (
-    <section className="rb">
-      <header>
-        <div>
-          <h1>Settings</h1>
-          <p>
-            Organisation directory, account permissions and system configuration
-          </p>
-        </div>
-      </header>
-      <Segments items={tabs} value={tab} change={change} />
-      {tab === tabs[0] ? (
-        <Organisation />
-      ) : tab === tabs[1] ? (
-        <div className="rb-card rb-box">
-          <small>Signed-in account</small>
-          <h2>{p.name}</h2>
-          <p>
-            {p.role} · {departmentLabel(p.dept)}
-          </p>
-          <p>Reports to · {reportsTo(p.id)?.name ?? "Not specified"}</p>
-          <dl className="rb-access">
-            {access.map(([label, open]) => (
-              <div key={String(label)}>
-                <dt>{label}</dt>
-                <dd>{open ? "Available" : "Restricted"}</dd>
+    <section className="gov">
+      <Header
+        title="Board & Audit Reports"
+        subtitle="Standardized quarterly M&E packs, compliance summaries, and verification audit logs"
+      >
+        {can("Create/Edit") && (
+          <button className="gov-primary" onClick={() => setCustom(true)}>
+            + Generate Custom Pack
+          </button>
+        )}
+      </Header>
+      {can("View") ? (
+        <>
+          <Tabs names={tabs} value={tab} onChange={setTab} />
+          {error && <p role="alert">{error}</p>}
+          {tab === tabs[0] ? (
+            <>
+              <div className="gov-grid">
+                {templates.map((t, i) => (
+                  <article className="gov-card gov-pad" key={t}>
+                    <small>Report template</small>
+                    <h2>{t}</h2>
+                    <p>
+                      {
+                        [
+                          "Projects, KPIs & RAG status",
+                          "Escalations & mitigation updates",
+                          "CEO, Board Chair & departmental attainment",
+                        ][i]
+                      }
+                    </p>
+                    <Select
+                      label="Reporting period"
+                      options={periods}
+                      value={selected[t] ?? periods[0]}
+                      onChange={(v) => setSelected({ ...selected, [t]: v })}
+                    />
+                    <div className="gov-actions">
+                      {(["pdf", "xlsx"] as const).map((f) => (
+                        <button
+                          disabled={x.busy || !can("Create/Edit")}
+                          key={f}
+                          onClick={() =>
+                            void generate(t, selected[t] ?? periods[0], t, f)
+                          }
+                        >
+                          Export {f === "pdf" ? "PDF" : "Excel"}
+                        </button>
+                      ))}
+                    </div>
+                  </article>
+                ))}
               </div>
-            ))}
-          </dl>
-        </div>
-      ) : canConfigure(x.actor) ? (
-        <Configuration {...x} />
+              <Table
+                title="Generated Reports Archive"
+                headers={[
+                  "Report Title",
+                  "Reporting Period",
+                  "Generated By",
+                  "Date Generated",
+                  "Approval Status",
+                  "Actions",
+                ]}
+                empty={!g.packs.length}
+              >
+                {g.packs.map((p) => (
+                  <tr key={p.id}>
+                    <td>{p.title}</td>
+                    <td>{p.period}</td>
+                    <td>{name(p.by)}</td>
+                    <td>{p.at.slice(0, 10)}</td>
+                    <td>
+                      <Badge value={p.approved ? "Approved" : "Draft"} />
+                    </td>
+                    <td>
+                      <div className="gov-actions">
+                        <button onClick={() => void file(p, "pdf")}>
+                          Download PDF
+                        </button>
+                        <button onClick={() => setPreview(p.id)}>
+                          Preview
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+              {!!x.state.reporting?.reports.length && (
+                <details>
+                  <summary>Departmental board snapshots</summary>
+                  {x.state.reporting.reports.map((r) => (
+                    <section className="gov-card gov-pad" key={r.id}>
+                      <h2>
+                        {r.period} · {r.id}
+                      </h2>
+                      {r.rows.map((row) => (
+                        <p key={row.id}>
+                          {row.department} · {row.title} · {row.results}
+                        </p>
+                      ))}
+                    </section>
+                  ))}
+                </details>
+              )}
+            </>
+          ) : (
+            <AuditTrail x={x} />
+          )}
+        </>
       ) : (
-        <div className="rb-card rb-box">
-          <h2>System Configuration</h2>
-          <p>Configuration changes require a Platform Admin account.</p>
-        </div>
+        <p>Reporting access is restricted.</p>
+      )}
+      {custom && (
+        <Modal title="Generate Custom Pack" close={() => setCustom(false)}>
+          <Form
+            action="Generate Report"
+            save={(fd) =>
+              generate(
+                String(fd.get("template")),
+                String(fd.get("period")),
+                String(fd.get("title")),
+              )
+            }
+          >
+            <label>
+              Report title
+              <input required name="title" maxLength={250} />
+            </label>
+            <label>
+              Template
+              <select name="template">
+                {templates.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Reporting period
+              <select name="period">
+                {periods.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+          </Form>
+        </Modal>
+      )}
+      {pack && (
+        <Modal title={pack.title} close={() => setPreview("")}>
+          <p>
+            {pack.period} · {name(pack.by)} · {pack.at.slice(0, 10)}
+          </p>
+          <Badge value={pack.approved ? "Approved" : "Draft"} />
+          <div className="gov-scroll">
+            <table>
+              <tbody>
+                {pack.rows.map((r, i) => (
+                  <tr key={i}>
+                    {r.map((c, j) => (
+                      <td key={j}>{c}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!pack.rows.length && <p>No records in this period.</p>}
+          <div className="gov-actions">
+            <button onClick={() => void file(pack, "pdf")}>Download PDF</button>
+            {!pack.approved &&
+              pack.by !== x.actor &&
+              can("Approve Board Packs") && (
+                <button onClick={() => void run("approve", { id: pack.id })}>
+                  Approve Board Pack
+                </button>
+              )}
+            <button onClick={() => setPreview("")}>Close</button>
+          </div>
+        </Modal>
       )}
     </section>
   );
 }
-export function Reports({ x }: { x: Screen }) {
-  const reports = x.state.reporting?.reports ?? [];
+function AuditTrail({ x }: { x: Screen }) {
+  const [action, setAction] = useState("All actions"),
+    [officer, setOfficer] = useState("All officers"),
+    [from, start] = useState(""),
+    [to, end] = useState("");
+  const items: Audit[] = [...(x.state.governance?.audit ?? [])];
+  for (const r of [
+    ...(x.state.portfolio?.projects ?? []),
+    ...(x.state.portfolio?.issues ?? []),
+  ])
+    for (const h of r.history) {
+      items.push({
+        at: h.timestamp || h.date,
+        by: h.by,
+        code: r.id,
+        action: h.action.toLowerCase().includes("verif")
+          ? "Checkpoint Verified"
+          : h.action.toLowerCase().includes("escalat")
+            ? "Issue Escalated"
+            : "budget" in r
+              ? "Project Modified"
+              : h.action,
+        note: h.action + " · " + h.note,
+      });
+    }
+  const ids = [...new Set(items.map((e) => e.by))];
+  const rows = items
+    .filter(
+      (e) =>
+        (action === "All actions" || action === e.action) &&
+        (officer === "All officers" || officer === name(e.by)) &&
+        (!from || e.at.slice(0, 10) >= from) &&
+        (!to || e.at.slice(0, 10) <= to),
+    )
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((e) => [
+      e.at.replace("T", " ").replace(/\.\d+Z$/, " UTC"),
+      name(e.by) + " · " + (roster[e.by]?.role ?? "System"),
+      e.action,
+      e.code,
+      e.note,
+    ]);
+  function csv() {
+    const cell = (v: string) =>
+      '"' + (/^[=+@\-\t\r]/.test(v) ? "'" : "") + v.replaceAll('"', '""') + '"';
+    download(
+      "\uFEFF" +
+        [auditHeaders, ...rows].map((r) => r.map(cell).join(",")).join("\r\n"),
+      "text/csv;charset=utf-8",
+      "ZBC-verification-audit.csv",
+    );
+  }
   return (
-    <section className="rb">
-      <header>
-        <div>
-          <h1>Board &amp; Audit Reports</h1>
-          <p>Board resolutions and departmental reporting snapshots</p>
-        </div>
-        {canBoard(x.actor) && (
-          <button onClick={() => x.go("board")}>Board register</button>
-        )}
-      </header>
-      <div className="rb-card rb-box">
-        <h2>Departmental board reports</h2>
-        {reports.length ? (
-          reports.map((r) => (
-            <details key={r.id}>
-              <summary>
-                {r.period} · {r.id} · {r.rows.length} verified returns
-              </summary>
-              {r.rows.map((row) => (
-                <p key={row.id}>
-                  <b>
-                    {row.department} · {row.title}
-                  </b>
-                  <br />
-                  {row.results}
-                </p>
-              ))}
-            </details>
-          ))
-        ) : (
-          <p>No reporting snapshots are available for this account.</p>
-        )}
+    <>
+      <div className="gov-tools">
+        <Select
+          label="Action Type"
+          value={action}
+          onChange={setAction}
+          options={[
+            "All actions",
+            ...new Set([
+              "Checkpoint Verified",
+              "Scorecard Updated",
+              "Issue Escalated",
+              "Project Modified",
+              ...items.map((e) => e.action),
+            ]),
+          ]}
+        />
+        <Select
+          label="Officer"
+          options={["All officers", ...ids.map(name)]}
+          value={officer}
+          onChange={setOfficer}
+        />
+        <label>
+          From
+          <input
+            type="date"
+            value={from}
+            max={to || undefined}
+            onChange={(e) => start(e.target.value)}
+          />
+        </label>
+        <label>
+          To
+          <input
+            type="date"
+            value={to}
+            min={from}
+            onChange={(e) => end(e.target.value)}
+          />
+        </label>
+        <button onClick={csv}>Export Audit CSV</button>
       </div>
-    </section>
+      <Table
+        title="Verification & Audit Trail"
+        headers={auditHeaders}
+        empty={!rows.length}
+      >
+        {rows.map((r, i) => (
+          <tr key={i}>
+            {r.map((c, j) => (
+              <td key={j}>{c}</td>
+            ))}
+          </tr>
+        ))}
+      </Table>
+    </>
   );
 }
