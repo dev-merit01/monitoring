@@ -6,7 +6,6 @@ import * as Dialog from '@radix-ui/react-dialog'
 import {
   SidebarPanel,
   Briefcase,
-  Layers,
   Search,
   SwitchUser,
   HelpCircle,
@@ -83,14 +82,16 @@ export function menuEntries(
     ...(overview ? [{id:'work-overview',label:'Work overview',icon:ChartNoAxesColumn}] : []),
     { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
     {id:'action-queue',label:'My Action Queue',icon:Briefcase},
+    ...(!meetings?[{id:'meetings',label:'Meetings & Decisions',icon:CalendarDays}]:[]),
+    {id:'settings',label:'Settings',icon:Settings2},
     ...(portfolio ? [{id:'checkpoint-calendar',label:'Checkpoint Calendar',icon:CalendarDays}] : []),
     ...modules
       .filter((m) => !m.available)
       .map((m) => ({
         id: m.id,
-        label: m.name,
+        label: ({indicators:'Strategic Pillars & KPIs','ceo-performance':'Executive Scorecards',reports:'Board & Audit Reports'} as Record<string,string>)[m.id] ?? m.name,
         icon: icons[m.icon],
-        planned: true,
+        planned: !['indicators','ceo-performance','reports'].includes(m.id),
       })),
   ]
 }
@@ -121,8 +122,7 @@ export default function ModuleShell({
   children,
 }: Props) {
   const [collapsed, collapse] = useState(false),
-    [mobile, setMobile] = useState(false),
-    [planned, showPlanned] = useState(false)
+    [mobile, setMobile] = useState(false)
   const [dialog, setDialog] = useState<'search' | 'help' | 'account' | 'notifications' | null>(null),
     [query, search] = useState('')
   useEffect(()=>{onSearch(query)},[query,onSearch])
@@ -155,7 +155,7 @@ export default function ModuleShell({
   }, [])
   useEffect(() => {
     if (!mobile) return
-    const compact = window.matchMedia('(max-width: 960px)')
+    const compact = window.matchMedia('(max-width: 767px)')
     const closeOnDesktop = () => {
       if (!compact.matches) setMobile(false)
     }
@@ -286,19 +286,12 @@ export default function ModuleShell({
         onKeyDown={event => { if (event.key === 'Escape') setTip(null) }}>
         {([
           ['Operations',[['projects','Activities & Issues'],['action-queue','My Action Queue'],['checkpoint-calendar','Checkpoint Calendar']]],
-          ['Performance & RBM',[['indicators','Strategic Pillars & KPIs'],['ceo-performance','Executive Scorecards'],['work-overview','Station & Regional Rollup']]],
-          ['Governance & Reports',[['reports','Board & Audit Reports'],['meetings','Meetings & Decisions'],['organisation','ZBC Directory']]],
-          ['Workspace',[['my-work','My work'],['returns','Returns & Verification']]],
+          ['Performance',[['indicators','Strategic Pillars & KPIs'],['ceo-performance','Executive Scorecards']]],
+          ['Governance',[['reports','Board & Audit Reports'],['meetings','Meetings & Decisions'],['settings','Settings']]],
         ] as [string,string[][]][]).map(([group,entries])=>{
           const links=entries.flatMap(([id,label])=>{const p=pages.find(row=>row.id===id);return p?[{...p,label}]:[]})
           return links.length>0 && <div key={group}>{!folded&&<div className="shell-nav-heading">{group.toUpperCase()}</div>}{links.map(navButton)}</div>
         })}
-        <button type="button" className="mod-planned-toggle" aria-label="Planned modules"
-          aria-expanded={planned} onClick={() => showPlanned(!planned)}>
-          <Layers size={17} />
-          {!folded && <>Planned modules <ChevronDown size={12} /></>}
-        </button>
-        {planned && pages.filter(p => p.planned).map(navButton)}
       </nav>
       {folded && tip && <span className="shell-tip" aria-hidden="true" style={{ top: tip.top }}>{tip.label}</span>}
       <div className="shell-profile"
@@ -346,6 +339,7 @@ export default function ModuleShell({
             )}
           </div>
         )}
+        <button className="shell-settings" aria-label="Open settings" onClick={()=>navigate('settings')}><Settings2 size={16}/></button>
         {!folded && persona}
       </div>
     </>

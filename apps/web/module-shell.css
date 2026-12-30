@@ -218,7 +218,7 @@
 .shell-results h3, .shell-results p { padding: 8px 12px; font-size: 13px; }
 .shell-results button { overflow-wrap: anywhere; }
 .shell-results small { flex: none; }
-@media (min-width: 961px) {
+@media (min-width: 768px) {
   .mod-app {
     display: grid;
     grid-template-columns: var(--module-rail) minmax(0, 1fr);
@@ -254,7 +254,7 @@
   }
   .mod-compact .mod-sidebar nav { scrollbar-width: none; }
 }
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   .mod-sidebar, .shell-search kbd { display: none; }
   .mod-mobile { display: grid; }
   .mod-icon { width: 44px; height: 44px; }

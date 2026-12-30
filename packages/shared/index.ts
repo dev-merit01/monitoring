@@ -1,3 +1,4 @@
+import {saveKpi,type Kpi} from './performance'
 import {queueDecision,visibleQueue,type ActionItem} from './action-queue'
 import {portfolioCommand,portfolioScope,type Portfolio} from '../../modules/portfolio/workflow'
 import { readsMinutes, sendMinutes, type Minutes } from '../../modules/matters/minutes'
@@ -25,6 +26,7 @@ import {
 
 export * from './identity'
 export interface State {
+  performance?: Kpi[]
   queue?: ActionItem[]
   portfolio?: Portfolio
   reporting?: Reporting
@@ -74,6 +76,7 @@ export function activeState(prior: State): State {
     schemaVersion: 1,
     date: prior.date,
     matters: prior.matters,
+    ...(prior.performance && {performance:prior.performance}),
     ...(prior.queue && {queue:prior.queue}),
     ...(prior.portfolio && {portfolio:prior.portfolio}),
     ...(prior.reporting && { reporting: prior.reporting }),
@@ -92,6 +95,7 @@ export function project(prior: State, actor: string): State {
   return structuredClone({
     schemaVersion: 1,
     date: state.date,
+    ...(state.performance && {performance:state.performance}),
     queue:visibleQueue(state,actor),
     matters,
     ...(state.portfolio && {portfolio:portfolioScope(state,actor)}),
@@ -107,7 +111,7 @@ export function project(prior: State, actor: string): State {
   })
 }
 
-const userCommands = ['queueDecision','portfolio', 'departmentUpdate', 'meetingMinutes', 'board', 'configuration', 'meetingPack', 'work'] as const
+const userCommands = ['performanceKpi','queueDecision','portfolio', 'departmentUpdate', 'meetingMinutes', 'board', 'configuration', 'meetingPack', 'work'] as const
 export function isUserCommand(type: unknown): type is (typeof userCommands)[number] {
   return userCommands.some(command => command === type)
 }
@@ -124,6 +128,7 @@ export function apply(prior: State, actor: string, raw: unknown, attachment?: im
   check(isUserCommand(type), 'Unavailable operation.')
   const state = structuredClone(activeState(prior))
   switch (type) {
+    case 'performanceKpi': saveKpi(state,actor,raw); break
     case 'queueDecision': queueDecision(state,actor,raw); break
     case 'portfolio': portfolioCommand(state, actor, raw, attachment); break
     case 'departmentUpdate': departmentUpdate(state, actor, raw); break

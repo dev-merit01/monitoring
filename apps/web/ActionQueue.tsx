@@ -1,4 +1,5 @@
 "use client";
+import {canUseReturns} from '../../modules/returns/workflow'
 import {openMatter} from "./module-links";
 import { useEffect, useRef, useState } from "react";
 import { Drawer } from "../../packages/ui";
@@ -23,8 +24,9 @@ import type { Screen } from "./Workspace";
 import "./action-queue.css";
 
 const tabs = [
-  "All Actions",
-  "M&E Verification",
+  "All Items",
+  "Verification Sign-offs",
+  "Requests & Reminders",
   "Pending Approval",
   "Overdue",
   "Returned to Me",
@@ -53,7 +55,9 @@ function dueText(i: ActionItem, date: string) {
   return i.status === "Upcoming" ? due : i.status + " · " + due;
 }
 function matches(i: ActionItem, tab: string, date: string) {
-  if (tab === "All Actions") return true;
+  if (tab === "All Items") return true;
+  if (tab === "Verification Sign-offs") return i.category==="M&E Verification" || i.status==="Pending Verification";
+  if (tab === "Requests & Reminders") return !!i.record?.reporting || i.target?.page==="returns" || i.category==="Assignment" || i.category==="Escalation" || i.id==="demo-spares";
   if (tab === "Overdue") return daysLeft(i, date) < 0;
   if (tab === "Returned to Me") return i.status === "Returned";
   if (tab === "Awaiting Review")
@@ -67,7 +71,7 @@ function matches(i: ActionItem, tab: string, date: string) {
   return tab === "M&E Verification" ? i.category === tab : i.status === tab;
 }
 export default function ActionQueue(x: Screen & { search: string }) {
-  const [tab, setTab] = useState("All Actions"),
+  const [tab, setTab] = useState("All Items"),
     [view, setView] = useState(views[0]),
     [station, setStation] = useState(""),
     [sort, setSort] = useState(sorts[0]);
@@ -355,6 +359,7 @@ export default function ActionQueue(x: Screen & { search: string }) {
           </button>
         ))}
       </div>
+      {tab==='Requests & Reminders' && canUseReturns(x.actor) && <button onClick={()=>x.go('returns')}>Open returns &amp; verification</button>}
       <div className="aq-filters">
         <input
           aria-label="Filter by station"

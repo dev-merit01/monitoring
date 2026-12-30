@@ -7,6 +7,8 @@ import { activePack, canConfigure } from '../../modules/matters/config'
 import { canReadMeetingPacks } from '../../modules/matters/meetings'
 import ModuleShell, { menuEntries, modules } from './ModuleShell'
 import Calendar from './CheckpointCalendar'
+import {Strategic,Scorecards} from './Performance'
+import {Reports,Settings} from './Governance'
 import ActionQueue from './ActionQueue'
 import MyMatters from './MyMatters'
 import Meetings from './Meetings'
@@ -211,6 +213,11 @@ export function Workspace({ transport }: { transport: Transport }) {
   )
 }
 function Content(x: Screen) {
+  if(x.page==='settings')return <Settings x={x}/>
+  if(x.page==='indicators')return <Strategic x={x}/>
+  if(x.page==='ceo-performance')return <Scorecards x={x}/>
+  if(x.page==='reports')return <Reports x={x}/>
+
   if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page} {...x}/>
   if(x.page==='checkpoint-calendar') return <Calendar x={x}/>
   if (x.page === 'organisation') return <Organisation />
@@ -230,7 +237,7 @@ function Content(x: Screen) {
   </>
   if (x.page === 'board') return <Board {...x} />
   if (x.page === 'my-work') return <MyMatters {...x} />
-  if (x.page === 'meetings') return <Meetings {...x} />
+  if (x.page === 'meetings') return canReadMeetingPacks(x.actor)?<Meetings {...x}/>:<PageTitle title="Meetings & Decisions" subtitle="No meeting packs are available for this account."/>
   if (x.page === 'configuration') return <Configuration {...x} />
   const planned = modules.find((m) => m.id === x.page && !m.available)
   if (planned)

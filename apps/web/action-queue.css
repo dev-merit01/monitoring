@@ -286,8 +286,8 @@
   outline-offset: 2px;
 }
 .mod-app:not(.mod-compact) {
-  --module-rail: 240px;
-  --canvas: #f8f9fa;
+  --module-rail: 256px;
+  --canvas: #f8fafc;
 }
 .aq-count {
   margin-left: auto;
@@ -305,7 +305,7 @@
 .aq-filters .pf-choice {
   min-width: 0;
 }
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   .mod-app > .mod-mobile {
     position: fixed;
     top: 12px;
@@ -373,7 +373,7 @@
   min-width: 0;
 }
 .mod-app {
-  --canvas: #f8f9fa;
+  --canvas: #f8fafc;
 }
 :is(.mod-sidebar, .mod-mobile-nav) nav button:has(.aq-count) {
   gap: 6px;
