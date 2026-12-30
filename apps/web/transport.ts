@@ -77,6 +77,8 @@ export function portable(): Transport {
   const legacyKey = 'meridian.draft-2026.v3.4'
   let saved: View = { state: presentationSeed(), revision: 0, actor: initialActor }
   let temporary = false
+  let signedOut = false
+  try { signedOut = sessionStorage.getItem(key+'.signedOut') === '1' } catch {}
   let blocked = false
   function save() {
     if (blocked) return
@@ -117,6 +119,11 @@ export function portable(): Transport {
       save()
     },
     async send(path, body) {
+      if (path === 'logout' || path === 'login') {
+        signedOut = path === 'logout'
+        try { if (signedOut) sessionStorage.setItem(key+'.signedOut','1'); else sessionStorage.removeItem(key+'.signedOut') } catch {}
+      }
+      if (signedOut) return null
       if (path === 'switch' && body?.actor) {
         project(saved.state, body.actor)
         saved.actor = body.actor

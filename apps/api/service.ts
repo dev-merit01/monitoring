@@ -41,7 +41,7 @@ class Commands{
    if(session==='invalid')return fault(res,401,'Check your sign-in details and try again.')
    const previous=this.auth.get(req)
    if(previous)this.auth.forget(previous)
-   res.json({...view(await this.store.read(),session.actor),rosterLogin:this.auth.rosterLogin})
+   res.json({...view(await this.store.read(),session.actor),rosterLogin:this.auth.rosterLogin,rosterPasswordOnly:this.auth.rosterPasswordOnly,rosterActors:this.auth.rosterActors})
  }
  private async withSession(req:Request,res:Response,handler:(s:Session)=>Promise<void>){
    const session=this.auth.get(req)
@@ -63,7 +63,7 @@ class Commands{
  }
  @Get('state')
  async state(@Req() req:Request,@Res() res:Response){
-   return this.withSession(req,res,async session=>{res.json({...view(await this.store.read(),session.actor),rosterLogin:this.auth.rosterLogin})})
+   return this.withSession(req,res,async session=>{res.json({...view(await this.store.read(),session.actor),rosterLogin:this.auth.rosterLogin,rosterPasswordOnly:this.auth.rosterPasswordOnly,rosterActors:this.auth.rosterActors})})
  }
  @Post('switch')
  @HttpCode(200)

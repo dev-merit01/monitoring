@@ -10,16 +10,6 @@
   background: #0f172a;
   color: white;
 }
-.shell-profile > button.shell-settings {
-  flex: 0 0 30px;
-  width: 30px;
-  min-width: 0;
-  justify-content: center;
-  padding: 4px;
-}
-.mod-compact .shell-profile {
-  flex-wrap: wrap;
-}
 .rb {
   display: grid;
   align-content: start;

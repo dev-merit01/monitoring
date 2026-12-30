@@ -92,8 +92,8 @@ export function Drawer({title,children,onClose,className="",footer,kicker,subtit
   </Dialog.Root>
 }
 
-export function Login({onLogin,busy=false,error,rosterLogin=false,passwordOnlyLogin=false}: {
-  rosterLogin?:boolean;passwordOnlyLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
+export function Login({onLogin,initialUsername,onCancel,busy=false,error,rosterLogin=false,passwordOnlyLogin=false}: {
+  initialUsername?:string;onCancel?:()=>void;rosterLogin?:boolean;passwordOnlyLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
 }) {
   const [visible, setVisible] = useState(false)
   return <main className="zbc-access">
@@ -105,13 +105,14 @@ export function Login({onLogin,busy=false,error,rosterLogin=false,passwordOnlyLo
         (rosterLogin || passwordOnlyLogin) ? String(data.get('username')).trim() : undefined)
     }}>
       <img src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation"/>
-      {(rosterLogin || passwordOnlyLogin) && <label><User aria-hidden="true"/><input aria-label="Username" name="username" placeholder="Username" autoComplete="username" autoCapitalize="none" maxLength={64} required/></label>}
+      {(rosterLogin || passwordOnlyLogin) && <label><User aria-hidden="true"/><input aria-label="Username" name="username" defaultValue={initialUsername} readOnly={!!initialUsername} placeholder="Username" autoComplete="username" autoCapitalize="none" maxLength={64} required/></label>}
       <label><LockKeyhole aria-hidden="true"/><input aria-label="Password" type={visible?'text':'password'} name="password" placeholder="Password" autoComplete="current-password" maxLength={256} required/>
         <button type="button" aria-label={visible?'Hide password':'Show password'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button>
       </label>
       {!passwordOnlyLogin && <label><KeyRound aria-hidden="true"/><input aria-label="One-time code" name="otp" placeholder="Six-digit authenticator code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required/></label>}
       {error && <div className="error" role="alert">{error}</div>}
       <button className="zbc-submit" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
+      {onCancel && <button type="button" disabled={busy} onClick={onCancel}>Cancel switch</button>}
       <details><summary>Forgot password?</summary>Contact your system administrator to recover access.</details>
     </form>
   </main>

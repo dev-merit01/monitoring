@@ -103,6 +103,8 @@ interface Props extends View {
   offline: boolean
   go: (id: string, record?:string) => void
   switchTo?: (id: string) => void
+  rosterActors?: string[]
+  signInAs: (id: string) => void
   reset?: () => void
   logout: () => void
   children: ReactNode
@@ -117,6 +119,8 @@ export default function ModuleShell({
   actor,
   go,
   switchTo,
+  rosterActors,
+  signInAs,
   reset,
   logout,
   children,
@@ -238,27 +242,21 @@ export default function ModuleShell({
       </button>
     )
   }
-  const persona = switchTo && (
-    <label className={folded ? 'shell-view-as' : 'mod-persona shell-switch'}>
-            {folded ? 'View as' : <SwitchUser size={14} />}
-            <select
-              aria-label="View as"
-              value={actor}
-              disabled={busy}
-              onChange={(e) => {
-                if (location.hash)
-                  history.replaceState(
-                    null,
-                    '',
-                    location.pathname + location.search,
-                  )
-                setDialog(null)
-                switchTo(e.target.value)
-              }}
-            >
-              {[...new Set(Object.values(roster).map(p => departmentLabel(p.dept)))].map((unit) => (
+  const testUsers = Object.values(roster).filter(p=>!rosterActors || rosterActors.includes(p.id))
+  const persona = testUsers.length > 1 && (
+    <label className="shell-test-switch" title="Switch test user">
+      <SwitchUser size={16} aria-hidden="true"/>
+      {!folded && <span>Switch test user</span>}
+      <select aria-label={switchTo ? 'View as' : 'Switch test user'} value={actor} disabled={busy}
+        onChange={e => {
+          setDialog(null)
+          setMobile(false)
+          if (switchTo) switchTo(e.target.value)
+          else signInAs(e.target.value)
+        }}>
+              {[...new Set(testUsers.map(p => departmentLabel(p.dept)))].map((unit) => (
                 <optgroup key={unit} label={unit}>
-                  {Object.values(roster).filter(p => departmentLabel(p.dept) === unit).map(p => <option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}
+                  {testUsers.filter(p => departmentLabel(p.dept) === unit).map(p => <option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}
                 </optgroup>
               ))}
             </select>
@@ -294,6 +292,7 @@ export default function ModuleShell({
         })}
       </nav>
       {folded && tip && <span className="shell-tip" aria-hidden="true" style={{ top: tip.top }}>{tip.label}</span>}
+      {persona}
       <div className="shell-profile"
         onBlur={event => {
           if (dialog === 'account' && !event.currentTarget.contains(event.relatedTarget)) setDialog(null)
@@ -316,31 +315,14 @@ export default function ModuleShell({
         </button>
         {dialog === 'account' && (
           <div className="shell-account shell-popover" role="group" aria-label="Account options">
-            <div className="shell-account-info">
-              <strong>{user.name}</strong>
-              <span>{user.role}</span>
-              <span>{departmentLabel(user.dept)}</span>
-            </div>
-            {folded && persona}
-            {pages.filter(p => p.id === 'configuration' || p.id === 'board').map(p => (
-              <button key={p.id} onClick={() => navigate(p.id)}><p.icon size={16} />{p.label}</button>
-            ))}
             <button onClick={() => { setMobile(false); setDialog('help') }}><HelpCircle size={16} />Help</button>
-            {offline ? (
-              <button disabled={busy} onClick={() => {
-                if (confirm('Reset your fictional workspace and local changes?')) reset?.()
-              }}><RotateCcw size={16} />Reset demo</button>
-            ) : (
               <button className="shell-logout" disabled={busy} onClick={() => {
                 setDialog(null)
                 setMobile(false)
                 logout()
               }}><LogOut size={16} />Sign out</button>
-            )}
           </div>
         )}
-        <button className="shell-settings" aria-label="Open settings" onClick={()=>navigate('settings')}><Settings2 size={16}/></button>
-        {!folded && persona}
       </div>
     </>
   )
@@ -470,7 +452,7 @@ export default function ModuleShell({
       {dialog === 'help' && (
         <Drawer title="Workspace help" onClose={() => setDialog(null)}>
           <h3>Try a resolution from start to finish</h3>
-          <p>Use the Board starter pack and a new resolution called “Review archive access”. Switch people using <strong>View as</strong>. You can return to Help between steps.</p>
+          <p>Use the Board starter pack and a new resolution called “Review archive access”. Switch people using <strong>Switch test user</strong>. You can return to Help between steps.</p>
           <ol className="guide-steps">
             <li><strong>{roster.secretary.name} · Board Secretariat.</strong> Choose <b>Record matter</b> and describe the issue raised. Use “Broadcast oversight” for the meeting, “DEMO-07” for the minute and “Board only” for visibility. Record the decision to check the archive access list. Add an action called “Verify sample access records”, assign it to {roster.hr.name}, set a deadline and enter “Signed access list” as the means of verification. Save the resolution.</li>
             <li><strong>{roster.hr.name} · HR owner.</strong> Open <b>My work</b>, choose the assignment, then its action. Add a management comment, enter “SAMPLE-A” as the evidence reference, and choose <b>Submit proof</b>.</li>
@@ -482,6 +464,7 @@ export default function ModuleShell({
             <p>
               This rehearsal saves changes in this browser. Use fictional
               information only.
+              <button onClick={()=>{if(confirm('Reset your fictional workspace and local changes?')) reset?.()}}><RotateCcw size={14}/> Reset demo</button>
             </p>
           )}
         </Drawer>

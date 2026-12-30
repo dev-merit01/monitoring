@@ -39,6 +39,8 @@ export function Workspace({ transport }: { transport: Transport }) {
     [page, show] = useState('')
   const [rosterLogin,setRosterLogin]=useState(false)
   const [passwordOnlyLogin,setPasswordOnlyLogin]=useState(false)
+  const [rosterActors,setRosterActors]=useState<string[]>([])
+  const [targetUser,setTargetUser]=useState('')
   const busy = phase !== 'idle',
     inFlight = useRef(false)
   const [queueSearch,setQueueSearch]=useState('')
@@ -85,15 +87,17 @@ export function Workspace({ transport }: { transport: Transport }) {
     try {
       const data = await transport.send(path, body)
       if (data && 'rosterLogin' in data) setRosterLogin(data.rosterLogin === true)
+      if (data && 'rosterPasswordOnly' in data) setPasswordOnlyLogin(data.rosterPasswordOnly === true)
+      if (data && 'rosterActors' in data && Array.isArray(data.rosterActors)) setRosterActors(data.rosterActors.filter((id):id is string=>typeof id==='string'))
       set(data)
-      if(path==='state'||path==='login') restoreLocation()
+      if (path==='login' && targetUser) {setTargetUser('');setQueueSearch('');go('')}
+      else if(path==='state'||path==='login') restoreLocation()
       else if(path!=='command') go('')
       if (done) announce(done)
       return true
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
-        set(null)
-        show('')
+        if (path !== 'login' || !targetUser) {set(null);show('')}
         if (path === 'state') {setRosterLogin(e.rosterLogin);setPasswordOnlyLogin(e.passwordOnlyLogin);return false}
       }
       if (e instanceof ApiError && e.status === 409) {
@@ -146,9 +150,11 @@ export function Workspace({ transport }: { transport: Transport }) {
   }, [page, transport])
   if (phase === 'starting')
     return <main className="loading" aria-busy="true"><span>Opening the workspace…</span><div className="pf-skeleton" aria-hidden="true"/></main>
-  if (!view)
+  if (!view && transport.offline)
+    return <main className="zbc-access"><button className="zbc-submit" onClick={()=>void request('login')}>Open demo workspace</button></main>
+  if (!view || targetUser)
     return (
-      <Login
+      <Login key={targetUser} initialUsername={targetUser} onCancel={targetUser ? ()=>{setTargetUser('');fail('')} : undefined}
         rosterLogin={rosterLogin} passwordOnlyLogin={passwordOnlyLogin}
         onLogin={(password, otp, username) => void request('login', { password, otp, username })}
         error={error}
@@ -186,6 +192,8 @@ export function Workspace({ transport }: { transport: Transport }) {
       busy={busy}
       offline={transport.offline}
       go={go}
+      rosterActors={rosterLogin ? rosterActors : undefined}
+      signInAs={id=>{setTargetUser(id);fail('')}}
       switchTo={rosterLogin ? undefined : (actor) => void request('switch', { actor })}
       logout={() => void request('logout')}
       reset={() => {
