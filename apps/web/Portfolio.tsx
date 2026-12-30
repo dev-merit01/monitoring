@@ -1,4 +1,5 @@
-import {Calendar, Objectives, ScopeForm, Submission, useObjectives} from './ProjectCheckpoints'
+import Calendar from "./CheckpointCalendar"
+import {Objectives, ScopeForm, Submission, useObjectives} from './ProjectCheckpoints'
 import {Choice, Portrait, projectTitle} from './PortfolioControls'
 import { PortfolioRegister, health, severity, projectPillar, projectProvince } from './PortfolioRegister'
 import {FolderKanban, CircleCheck, Clock3, Flag, Plus} from '../../packages/ui/icons'
@@ -846,7 +847,7 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
             e.currentTarget.parentElement?.querySelectorAll('button')[next].focus()
           }}>{name}</button>)}
       </div><div className="stack" role="tabpanel" id="project-detail-panel" aria-labelledby={'detail-tab-'+views.indexOf(tab)}>
-      {tab==='Checkpoint Calendar' && <Calendar project={p}/>}
+      {tab==='Checkpoint Calendar' && <Calendar x={x} project={p}/>}
       {tab==='Audit & Activity Log' && <History record={p}/>}
       {tab==='Weighted Deliverables & Evidence' && <>
       <h3>Weighted deliverables</h3>

@@ -6,6 +6,7 @@ import { canBoard } from '../../modules/matters/board'
 import { activePack, canConfigure } from '../../modules/matters/config'
 import { canReadMeetingPacks } from '../../modules/matters/meetings'
 import ModuleShell, { menuEntries, modules } from './ModuleShell'
+import Calendar from './CheckpointCalendar'
 import ActionQueue from './ActionQueue'
 import MyMatters from './MyMatters'
 import Meetings from './Meetings'
@@ -211,7 +212,7 @@ export function Workspace({ transport }: { transport: Transport }) {
 }
 function Content(x: Screen) {
   if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page} {...x}/>
-  if(x.page==='checkpoint-calendar'){const rows=(x.state.portfolio?.projects??[]).flatMap(p=>p.milestones.map(m=>({m,p}))).sort((a,b)=>a.m.due.localeCompare(b.m.due));return <div className="stack"><PageTitle title="Checkpoint Calendar" subtitle="Scheduled project deliverables"/><Panel title="Checkpoint schedule">{rows.map(({p,m})=><p key={p.id+m.id}><time>{m.due}</time> · <button className="clickable" onClick={()=>x.go('projects',p.id)}>{m.title}</button> · {p.title} · {m.status}</p>)}{!rows.length&&<p>No checkpoints scheduled.</p>}</Panel></div>}
+  if(x.page==='checkpoint-calendar') return <Calendar x={x}/>
   if (x.page === 'organisation') return <Organisation />
   if (x.page === 'returns') return <>
     {participates(x.actor) && <nav className="pf-dashboard-links" aria-label="Activities and issues shortcuts">
