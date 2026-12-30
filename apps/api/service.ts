@@ -125,7 +125,7 @@ class Commands{
      let envelope
      try {envelope=changeBody.parse(JSON.parse(String(form.get('envelope'))))} catch{return fault(res,400,'Invalid submission.')}
      const {actor,revision,command}=envelope
-     const portfolioUpload=command.type==='portfolio' && ['submit','deliver','measure','submitProgress'].includes(String(command.op))
+     const portfolioUpload=command.type==='portfolio' && ['issue','submit','deliver','measure','submitProgress'].includes(String(command.op))
      if(actor!==session.actor || !(portfolioUpload || command.op==='submit' && ['board','departmentUpdate'].includes(String(command.type)))) return fault(res,403,'Unavailable submission.')
      const files=form.getAll('file').filter((v):v is File=>typeof v!=='string')
      const progress=portfolioUpload && command.op==='submitProgress'
@@ -142,7 +142,7 @@ class Commands{
          const updated=command.type==='board'||portfolioUpload ? apply(prior,actor,command,attachments) : await applyDepartmentUpdate(prior,actor,command)
          if(portfolioUpload){
            const data=updated.portfolio!
-           const record=command.op==='submit'?data.issues.find(i=>i.id===command.id):data.projects.find(p=>p.id===command.id)
+           const record=command.op==='issue'?data.issues.at(-1):command.op==='submit'?data.issues.find(i=>i.id===command.id):data.projects.find(p=>p.id===command.id)
            record!.history.at(-1)!.file=attachment
          } else if(command.type==='board'){
            const history=updated.matters.find(m=>m.id===command.id)!.actions.find(a=>a.id===command.action)!.history

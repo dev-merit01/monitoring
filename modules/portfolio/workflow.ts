@@ -261,7 +261,7 @@ const schema = z.discriminatedUnion('op', [
     milestone: title,
     note: str,
   }),
-  z.strictObject({...key,op:z.literal('scopeChange'),objectives:schedule,budget:money,note:str}),
+  z.strictObject({...key,op:z.literal('scopeChange'),objectives:schedule,budget:money,note:str,results:z.strictObject({scope:str,output:str,outcome:str,indicator:title,unit:title,period:title,baseline:num,target:num}).optional()}),
   z.strictObject({...key,op:z.literal('submitProgress'),milestones:z.array(title).min(1).max(100),expenditure:money.multipleOf(0.01),note:str}),
   z.strictObject({...key,op:z.literal('health'),expenditure:money.optional(),health:z.enum(['On Track','Delayed','Critical','Completed']),progress:z.number().int().min(0).max(100),note:str}),
   z.strictObject({...key,op:z.literal('incidentPlan'),cause:str,plan:str,note:str}),
@@ -450,12 +450,19 @@ export function portfolioCommand(s: State, a: string, raw: unknown, attachment?:
         }
         return {...row,id:p.id+'-M'+(++seq),owner:p.owner,status:'Assigned' as const}
       })
+      const resultChanges:string[]=[]
+      if(c.results){
+        for(const key of ['scope','output','outcome','indicator','unit','period','baseline','target'] as const){
+          if(p[key]!==c.results[key])resultChanges.push(key+': '+p[key]+' → '+c.results[key])
+        }
+        Object.assign(p,c.results)
+      }
       const previousBudget=p.budget
       p.milestones=rows
       p.weighted=true
       p.budget=c.budget
       p.progress=verifiedShare(p)
-      p.history.push(stamp('Scope changed',c.note+' · '+p.currency+' '+previousBudget+' → '+c.budget+' · '+before.join(', ')+' → '+rows.map(m=>m.title+' '+m.weight+'%').join(', ')))
+      p.history.push(stamp('Scope changed',[c.note,...resultChanges].join(' · ')+' · '+p.currency+' '+previousBudget+' → '+c.budget+' · '+before.join(', ')+' → '+rows.map(m=>m.title+' '+m.weight+'%').join(', ')))
       return
     }
     case 'submitProgress': {

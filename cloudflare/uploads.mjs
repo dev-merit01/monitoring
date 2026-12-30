@@ -37,7 +37,7 @@ export async function upload(request,store,actor,minutes){
   if(!body || body.actor!==actor)throw new Denied('This submission belongs to another workspace.')
   if(!Number.isSafeInteger(body.revision)||body.revision<1)throw new UploadError('Invalid revision.',400)
   const c=body.command
-  const portfolio=c?.type==='portfolio' && ['submit','deliver','measure','submitProgress'].includes(c.op)
+  const portfolio=c?.type==='portfolio' && ['issue','submit','deliver','measure','submitProgress'].includes(c.op)
   if(minutes ? c?.type!=='uploadMinutes' : !(portfolio || c?.op==='submit' && ['departmentUpdate','board'].includes(c.type)))
     throw new Denied('Unavailable submission.')
   const bytes=new Uint8Array(await file.arrayBuffer())
@@ -67,7 +67,8 @@ export async function upload(request,store,actor,minutes){
       const state=apply(prior,actor,c,attachments)
       if(portfolio){
         const records=c.op==='submit'?state.portfolio.issues:state.portfolio.projects
-        records.find(r=>r.id===c.id).history.at(-1).file=attachment
+        const record=c.op==='issue'?state.portfolio.issues.at(-1):records.find(r=>r.id===c.id)
+        record.history.at(-1).file=attachment
       }else if(c.type==='board'){
         state.matters.find(m=>m.id===c.id).actions.find(a=>a.id===c.action).history.at(-1).file=attachment
       }else{

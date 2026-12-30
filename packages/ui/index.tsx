@@ -72,6 +72,10 @@ export function Drawer({title,children,onClose,className="",footer,kicker,subtit
     <Dialog.Portal>
       <Dialog.Overlay className="overlay"/>
       <Dialog.Content className={'drawer '+className} aria-describedby={undefined}
+        onEscapeKeyDown={event=>{
+          const pop=document.querySelector<HTMLElement>('.pf-project-detail .pf-checkpoint-pop:popover-open')
+          if(pop){event.preventDefault();pop.hidePopover()}
+        }}
         onCloseAutoFocus={event=>{
           if(opener.current instanceof HTMLElement && opener.current.isConnected) {
             event.preventDefault()
