@@ -262,10 +262,9 @@ export function queueItems(state: State, actor: string): ActionItem[] {
       })),
       files: [],
     };
-    if (p.sponsor === actor) {
+    if (p.title.trim().toLowerCase() === "studio b") {
       const demo = items.findIndex(
-        (i) =>
-          i.id === "demo-studio" && p.title.trim().toLowerCase() === "studio b",
+        (i) => i.id === "demo-studio",
       );
       if (demo >= 0) items.splice(demo, 1);
     }
