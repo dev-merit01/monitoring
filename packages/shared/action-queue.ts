@@ -1,3 +1,5 @@
+import { portfolioAssignments } from "../../modules/portfolio/reporting";
+import { currentEscalation } from "../../modules/returns/workflow";
 import { returnAssignments } from "../../modules/returns/my-work";
 import { supervises } from "../../modules/portfolio/workflow";
 import { z } from "zod";
@@ -15,7 +17,19 @@ export type QueueEvent = {
 export type ActionItem = {
   id: string;
   code: string;
-  category: "Arising Matter" | "M&E Verification" | "Proposal Approval";
+  category:
+    | "Arising Matter"
+    | "M&E Verification"
+    | "Proposal Approval"
+    | "Assignment"
+    | "Escalation"
+    | "Board decision";
+  target?: {
+    page: "board" | "returns" | "projects" | "issues";
+    id: string;
+    action?: string;
+    label: string;
+  };
   title: string;
   context: string;
   station: string;
@@ -171,6 +185,88 @@ export function queueItems(state: State, actor: string): ActionItem[] {
   const items = [...visibleQueue(state, actor)];
   const requests = state.reporting?.requests ?? [];
   const assignments = returnAssignments(requests, actor, state.date);
+  function addTask(
+    id: string,
+    code: string,
+    title: string,
+    context: string,
+    station: string,
+    due: string,
+    target: NonNullable<ActionItem["target"]>,
+    category: ActionItem["category"] = "Assignment",
+    status: ActionItem["status"] = "Upcoming",
+  ) {
+    items.push({
+      id,
+      code,
+      title,
+      context,
+      station,
+      due,
+      target,
+      category,
+      status,
+      created: state.date,
+      owner: actor,
+      submitter: actor,
+      files: [],
+      history: [],
+    });
+  }
+  for (const task of state.work.tasks) {
+    if (task.kind !== "board" || task.owner !== actor) continue;
+    const matter = state.matters.find(
+      (m) =>
+        "board:" + m.id === task.id ||
+        m.actions.some((a) => "board:" + a.id === task.id),
+    );
+    if (!matter) continue;
+    const action = matter.actions.find((a) => "board:" + a.id === task.id);
+    addTask(
+      task.id,
+      matter.id,
+      task.title,
+      matter.title,
+      matter.meeting,
+      task.due,
+      {
+        page: "board",
+        id: matter.id,
+        action: action?.id,
+        label: action
+          ? "Open board action"
+          : actor === "chair"
+            ? "Decide closure"
+            : "Record closing minute",
+      },
+      "Board decision",
+      actor === "chair" ? "Pending Approval" : "Upcoming",
+    );
+  }
+  if (state.portfolio)
+    for (const row of portfolioAssignments(state.portfolio, actor)) {
+      if (
+        [
+          "Verify milestone",
+          "Decide proposal",
+          "Verify resolution",
+          "Resubmit returned evidence",
+          "Review escalation",
+        ].includes(row.task)
+      )
+        continue;
+      const p = state.portfolio.projects.find((p) => p.id === row.reference);
+      const issue = state.portfolio.issues.find((i) => i.id === row.reference);
+      addTask(
+        "assignment/" + row.id,
+        row.reference,
+        row.title,
+        row.task,
+        p?.sites || issue?.site || "",
+        row.due,
+        { page: row.page, id: row.reference, label: row.task },
+      );
+    }
   for (const r of requests) {
     const task = assignments.find((a) => a.id === r.id)?.task;
     const follow = task === "Follow up on overdue response";
@@ -181,6 +277,32 @@ export function queueItems(state: State, actor: string): ActionItem[] {
         r.title === "Studio spares delivery",
     );
     if (demo >= 0) items.splice(demo, 1);
+    if (currentEscalation(r)?.recipient === actor) {
+      addTask(
+        "escalation/" + r.id,
+        r.id,
+        r.title,
+        currentEscalation(r)!.note,
+        r.department,
+        r.due,
+        { page: "returns", id: r.id, label: "Review escalation" },
+        "Escalation",
+      );
+    }
+    if (task && ["Correct response", "Submit results"].includes(task)) {
+      const due = assignments.find((a) => a.id === r.id)!.due;
+      addTask(
+        "assignment/" + r.id,
+        r.id,
+        r.title,
+        r.instructions,
+        r.department,
+        due,
+        { page: "returns", id: r.id, label: task },
+        "Assignment",
+        task === "Correct response" ? "Returned" : "Upcoming",
+      );
+    }
     if (!follow && task !== "Review submission" && task !== "Verify submission")
       continue;
     const last = r.attempts.at(-1);
@@ -220,6 +342,19 @@ export function queueItems(state: State, actor: string): ActionItem[] {
     });
   }
   for (const issue of state.portfolio?.issues ?? []) {
+    if (issue.escalatedTo === actor && issue.status !== "Resolved")
+      addTask(
+        "escalation/" + issue.id,
+        issue.id,
+        issue.title,
+        issue.history.filter((h) => h.action === "escalate").at(-1)?.note ||
+          "Executive decision requested",
+        issue.site || issue.province || "",
+        issue.due,
+        { page: "issues", id: issue.id, label: "Review escalation" },
+        "Escalation",
+      );
+
     if (
       issue.status !== "Awaiting verification" ||
       !supervises(actor, issue.owner) ||
@@ -263,9 +398,7 @@ export function queueItems(state: State, actor: string): ActionItem[] {
       files: [],
     };
     if (p.title.trim().toLowerCase() === "studio b") {
-      const demo = items.findIndex(
-        (i) => i.id === "demo-studio",
-      );
+      const demo = items.findIndex((i) => i.id === "demo-studio");
       if (demo >= 0) items.splice(demo, 1);
     }
     if (p.status === "Proposed" && p.sponsor === actor) {
@@ -319,6 +452,17 @@ export function decisionHistory(state: State, actor: string) {
       if (e.actor === actor) entries.push({ ...e, title: item.title });
   }
   for (const r of state.reporting?.requests ?? []) {
+    for (const escalation of r.escalations ?? []) {
+      const decision = escalation.decision;
+      if (decision?.by === actor)
+        entries.push({
+          title: r.title,
+          action: "Escalation decision",
+          actor,
+          at: decision.date,
+          note: decision.note,
+        });
+    }
     for (const f of r.followUps ?? [])
       if (f.by === actor)
         entries.push({
@@ -352,6 +496,7 @@ export function decisionHistory(state: State, actor: string) {
           "approve",
           "revise",
           "resolve",
+          "decideEscalation",
           "submitProgress",
           "deliver",
         ].includes(e.action)

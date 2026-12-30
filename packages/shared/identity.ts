@@ -162,3 +162,18 @@ export function isOwner(id: string) {
 export function isHead(id: string) {
   return responders.has(id) || identity(id).role.endsWith('department head')
 }
+
+// Reporting relationships for the fictional presentation roster.
+export function reportsTo(id: string): Identity | undefined {
+  const person = identity(id)
+  const team = people.filter(p => p.dept === person.dept)
+  if (isTechnicalChief(id)) return team.find(p => isTechnicalManager(p.id))
+  if (isOwner(id)) return team.find(p => isTechnicalChief(p.id)) ?? team.find(p => isHead(p.id))
+  if (isHead(id)) return team.find(p => p.id.startsWith('director-')) ??
+    roster[engineeringUnits.some(unit => unit === person.dept) ? 'oversea' : 'coo']
+  if (id.startsWith('director-') || id === 'oversea') return roster.coo
+  if (['coo','manager','executive'].includes(id)) return roster.ceo
+  if (id === 'reviewer') return roster.manager
+  if (['secretary','member','ceo'].includes(id)) return roster.chair
+  return undefined
+}

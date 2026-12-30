@@ -11,7 +11,7 @@ import { dispatch } from '../../packages/shared/work'
 import {
   departmentHead,
   delegates,
-  escalationContacts,
+  returnEscalationTargets,
   parseUpdate,
 } from '../../modules/returns/workflow'
 
@@ -73,7 +73,7 @@ export async function applyDepartmentUpdate(
           )
         : {},
       contacts: item
-        ? escalationContacts(item.department).map((p) => p.id)
+        ? returnEscalationTargets(item,actor).map((p) => p.id)
         : [],
       managerDepartment: isHead(actor) ? identity(actor).dept : null,
       sameSubmitter:
@@ -102,3 +102,4 @@ export async function applyDepartmentUpdate(
   dispatch(state)
   return state
 }
+

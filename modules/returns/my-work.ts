@@ -1,5 +1,5 @@
 import { identity } from '../../packages/shared/identity'
-import { activeAssignments, canRespond, departmentHead, isME, type Update } from './workflow'
+import { currentEscalation, activeAssignments, canRespond, departmentHead, isME, type Update } from './workflow'
 
 export function returnAssignments(requests: Update[], actor: string, today: string) {
   return requests.flatMap(request => {
@@ -15,7 +15,7 @@ export function returnAssignments(requests: Update[], actor: string, today: stri
       task = 'Verify submission'
     } else if (request.status === 'Manager review' && actor === departmentHead(request.department).id && last && identity(last.by).person !== identity(actor).person) {
       task = 'Review submission'
-    } else if (request.escalations?.some(e => e.recipient === actor)) {
+    } else if (currentEscalation(request)?.recipient === actor) {
       task = 'Review escalation'
     } else if (actor === 'manager' && due < today && request.status !== 'Submitted') {
       task = 'Follow up on overdue response'

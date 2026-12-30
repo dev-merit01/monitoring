@@ -7,7 +7,7 @@ import {
   identity,
   isHead,
   isOwner,
-  isTechnicalChief,
+  isTechnicalChief, reportsTo,
 } from '../../packages/shared/identity'
 import { boardScope } from '../matters/board'
 
@@ -142,15 +142,19 @@ export function projectHealth(p:Project,today=portfolioToday()){
   if(p.milestones.some(m=>m.status!=='Verified' && m.due<today))return 'Delayed'
   return p.health??'On Track'
 }
+export function issueRecipient(candidate:string, i:Issue, actor:string){
+  const director = candidate.startsWith('director-') && sameDept(candidate,i.owner)
+  return candidate!==actor && (director || supervises(candidate,i.owner) || ['coo','ceo','chair'].includes(candidate) || reportsTo(i.owner)?.id===candidate && canWork(candidate))
+}
 const visibleIssue = (i: Issue, a: string) =>
   oversight(a) ||
   [i.reporter, i.owner, i.escalatedTo].includes(a) ||
-  (isHead(a) && sameDept(a, i.owner))
+  ((isHead(a) || a.startsWith('director-')) && sameDept(a, i.owner))
 const visibleProject = (p: Project, a: string) =>
   oversight(a) ||
   [p.author, p.owner, p.sponsor].includes(a) ||
   p.milestones.some((m) => m.owner === a) ||
-  (isHead(a) && sameDept(a, p.owner))
+  ((isHead(a) || a.startsWith('director-')) && sameDept(a, p.owner))
 export function portfolioScope(s: State, a: string): Portfolio {
   const data = s.portfolio ?? emptyPortfolio()
   const projects = data.projects.filter((p) => visibleProject(p, a))
@@ -211,7 +215,7 @@ const schema = z.discriminatedUnion('op', [
   }),
   z.strictObject({
     ...key,
-    op: z.enum(['start', 'submit', 'resolve', 'return', 'reopen']),
+    op: z.enum(['start', 'submit', 'resolve', 'return', 'reopen', 'decideEscalation']),
     note: str,
   }),
   z.strictObject({
@@ -370,7 +374,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown, attachment?:
     return
   }
   if (
-    ['start', 'submit', 'resolve', 'return', 'reopen', 'escalate','severity','incidentPlan'].includes(
+    ['start', 'submit', 'resolve', 'return', 'reopen', 'decideEscalation', 'escalate','severity','incidentPlan'].includes(
       c.op,
     )
   ) {
@@ -418,10 +422,12 @@ export function portfolioCommand(s: State, a: string, raw: unknown, attachment?:
         delete i.resolved
         i.reopens++
         break
+      case 'decideEscalation':
+        check(i.escalatedTo===a && i.status!=='Resolved');delete i.escalatedTo;break
       case 'escalate':
-        check(owner || i.reporter === a || supervises(a, i.owner))
+        check(owner || i.reporter === a || supervises(a, i.owner) || i.escalatedTo===a)
         ensure(i.status !== 'Resolved', 'Matter is resolved.')
-        check((supervises(c.recipient, i.owner) || ['ceo','chair'].includes(c.recipient)) && c.recipient !== a)
+        check(issueRecipient(c.recipient,i,a))
         i.escalatedTo = c.recipient
         break
       default:

@@ -83,7 +83,7 @@ export function menuEntries(
     ...(portfolio && !board && !returns ? [{id:'my-work',label:'My work',icon:Briefcase}] : []),
     ...(overview ? [{id:'work-overview',label:'Work overview',icon:ChartNoAxesColumn}] : []),
     { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
-    ...(board || returns || portfolio ? [{id:'action-queue',label:'My Action Queue',icon:Briefcase}] : []),
+    {id:'action-queue',label:'My Action Queue',icon:Briefcase},
     ...(portfolio ? [{id:'checkpoint-calendar',label:'Checkpoint Calendar',icon:CalendarDays}] : []),
     ...modules
       .filter((m) => !m.available)

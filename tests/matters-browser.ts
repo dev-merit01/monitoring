@@ -461,7 +461,8 @@ try {
     await finish(accept ? 'Verify action' : 'Return action')
   }
   await switchTo('chair')
-  await openAction()
+  await page.getByRole('button',{name:/^My Action Queue/}).click()
+  await page.locator('.aq-list article').filter({hasText:title}).getByRole('button',{name:'Decide closure',exact:true}).click()
   await dialog
     .getByLabel('Closure decision', { exact: true })
     .fill('Proof accepted and closure recorded in the July meeting.')

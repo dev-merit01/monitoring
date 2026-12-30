@@ -21,7 +21,7 @@ import {
   canWork,
 
   sourceChoices, mayChangeScope, confirmsSeverity, milestoneWeights,
-  supervises,
+  supervises, issueRecipient,
   type Issue,
   type Project,
 } from '../../modules/portfolio/workflow'
@@ -786,7 +786,8 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
       {review && i.status === 'Resolved' && (
         <Action x={x} record={i} op="reopen" title="Reopen matter" />
       )}
-      {(owner || review || i.reporter === x.actor) &&
+      {i.escalatedTo===x.actor && i.status!=='Resolved' && <Action x={x} record={i} op="decideEscalation" title="Record escalation decision"/>}
+      {(owner || review || i.reporter === x.actor || i.escalatedTo===x.actor) &&
         i.status !== 'Resolved' && (
           <Action x={x} record={i} op="escalate" title="Escalate matter">
             <Select
@@ -794,7 +795,7 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
               label="Escalate to"
               options={personOptions(
                 people.filter(
-                  (p) => p.id !== x.actor && (supervises(p.id, i.owner) || ['ceo','chair'].includes(p.id)),
+                  (p) => issueRecipient(p.id,i,x.actor),
                 ),
               )}
             />

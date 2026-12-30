@@ -70,8 +70,12 @@ def execute(payload):
         authorize(actor == "manager")
         require(item["status"] != "Verified", "This update has already been verified.")
         item.setdefault("followUps", []).append(dict(by=actor, date=date, note=command["note"], **audit_time))
+    elif op == "decideEscalation":
+        current = (item.get("escalations") or [None])[-1]
+        authorize(current and item["status"] != "Verified" and current["recipient"] == actor and not current.get("decision"))
+        current["decision"] = dict(by=actor, date=date, note=command["note"])
     elif op == "escalate":
-        authorize(actor == "manager" and command["recipient"] in payload["contacts"])
+        authorize(command["recipient"] in payload["contacts"])
         require(item["status"] != "Verified", "This request is complete.")
         item.setdefault("escalations", []).append(dict(recipient=command["recipient"], by=actor, date=date, note=command["note"], **audit_time))
     elif op in ("delegate", "submit"):

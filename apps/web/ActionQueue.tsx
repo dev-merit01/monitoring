@@ -1,4 +1,5 @@
 "use client";
+import {openMatter} from "./module-links";
 import { useEffect, useRef, useState } from "react";
 import { Drawer } from "../../packages/ui";
 import {
@@ -41,7 +42,7 @@ const rank = {
 function daysLeft(i: ActionItem, date: string) {
   return Math.round(
     (Date.parse(i.due) -
-      Date.parse(i.record && !i.record.reporting ? portfolioToday() : date)) /
+      Date.parse((i.record && !i.record.reporting || i.target?.page==="issues" || i.target?.page==="projects") ? portfolioToday() : date)) /
       86400000,
   );
 }
@@ -130,6 +131,12 @@ export default function ActionQueue(x: Screen & { search: string }) {
             a.due.localeCompare(b.due),
   );
   function open(item: ActionItem, mode: "decision" | "detail") {
+    if (item.target) {
+      const {page,id,action}=item.target
+      if(page==='board') openMatter(id,x.go,action)
+      else x.go(page,id)
+      return
+    }
     setFiles([]);
     setDialog({ item, mode });
     choose(decisions(item)[0]);
@@ -413,9 +420,9 @@ export default function ActionQueue(x: Screen & { search: string }) {
                 </button>
                 <button
                   className="aq-primary"
-                  onClick={() => open(item, "decision")}
+                  onClick={()=>open(item,"decision")}
                 >
-                  {decisions(item).join(" / ")}
+                  {item.target?.label ?? decisions(item).join(" / ")}
                 </button>
               </div>
             </article>
@@ -501,7 +508,7 @@ export default function ActionQueue(x: Screen & { search: string }) {
               ) : (
                 <p>No decisions recorded yet.</p>
               )}
-              {!current.record && (
+              {!current.record && !current.target && (
                 <small>Reference scenario · demo workspace</small>
               )}
             </>
