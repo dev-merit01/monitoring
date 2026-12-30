@@ -79,10 +79,10 @@ export function portfolioAssignments(d: Portfolio, actor: string) {
     for (const m of p.milestones) {
       const task =
         m.status === 'Assigned' && m.owner === actor
-          ? 'Deliver milestone'
+          ? (m.returned?'Resubmit returned evidence':'Deliver milestone')
           : m.status === 'Submitted' &&
               m.owner !== actor &&
-              [p.sponsor, 'manager', 'reviewer'].includes(actor)
+              actor==='manager'
             ? 'Verify milestone'
             : ''
       if (task)

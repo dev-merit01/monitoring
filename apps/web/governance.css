@@ -1,0 +1,313 @@
+.gov,
+.gov-modal {
+  --gov-line: #e2e8f0;
+  --gov-ink: #0f172a;
+  --gov-muted: #64748b;
+  font-family: Inter, system-ui, sans-serif;
+  color: var(--gov-ink);
+  font-size: 14px;
+  min-width: 0;
+}
+.mod-main:has(.gov) {
+  background: #f8fafc;
+}
+.gov {
+  display: grid;
+  gap: 20px;
+}
+.gov-head,
+.gov-tools,
+.gov-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gov-head {
+  justify-content: space-between;
+}
+.gov h1 {
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 700;
+  margin: 0;
+}
+.gov p,
+.gov-modal p {
+  font-size: 14px;
+  color: var(--gov-muted);
+  margin: 5px 0;
+  line-height: 1.5;
+}
+.gov h2,
+.gov-modal h3 {
+  font-size: 15px;
+  line-height: 1.4;
+  margin: 0;
+  color: var(--gov-ink);
+}
+.gov-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.gov-card {
+  border: 1px solid var(--gov-line);
+  background: white;
+  border-radius: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+.gov-pad {
+  padding: 20px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.gov-card > h2:first-child:not(:only-child) {
+  padding: 16px 18px;
+}
+.gov-pad > h2:first-child:not(:only-child) {
+  padding: 0;
+}
+.gov-pad > small,
+.gov-modal > .drawer-content > small {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+.gov-stat {
+  font-size: 28px;
+  line-height: 1.2;
+}
+.gov button,
+.gov-modal button {
+  background: white;
+  border: 1px solid var(--gov-line);
+  color: #334155;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font:
+    500 12px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.gov button:hover,
+.gov-modal button:hover {
+  background: #f8fafc;
+}
+.gov button.gov-primary,
+.gov-modal button.gov-primary {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #fff;
+  padding: 8px 14px;
+}
+.gov button.gov-primary:hover,
+.gov-modal button.gov-primary:hover {
+  background: #0f172a;
+}
+.gov button:disabled,
+.gov-modal button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.gov-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  gap: 3px;
+  border: 1px solid var(--gov-line);
+  padding: 4px;
+  background: #f1f5f9;
+  border-radius: 8px;
+}
+.gov-tabs button {
+  background: transparent;
+  border: 0;
+}
+.gov-tabs [aria-pressed="true"] {
+  background: white;
+  color: #0f172a;
+  box-shadow: 0 1px 3px #0f172a25;
+}
+.gov label,
+.gov-modal label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #475569;
+  min-width: 0;
+}
+.gov :is(input, select, textarea),
+.gov-modal :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: white;
+  color: #0f172a;
+  padding: 7px 10px;
+  font:
+    400 13px/1.4 Inter,
+    system-ui,
+    sans-serif;
+}
+.gov-tools {
+  align-items: flex-end;
+}
+.gov-tools input[type="search"] {
+  width: min(320px, 100%);
+}
+.gov-tools > .gov-primary {
+  margin-left: auto;
+}
+.gov-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.gov table,
+.gov-modal table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+}
+.gov td,
+.gov th,
+.gov-modal td {
+  border-top: 1px solid var(--gov-line);
+  padding: 12px 14px;
+  vertical-align: middle;
+}
+.gov thead {
+  background: #f8fafc;
+  color: #475569;
+}
+.gov td small {
+  display: block;
+  color: #64748b;
+  margin-top: 4px;
+}
+.gov-click {
+  cursor: pointer;
+}
+.gov-click:hover {
+  background: #f8fafc;
+}
+.gov-badge {
+  display: inline-flex;
+  align-self: start;
+  justify-self: start;
+  white-space: nowrap;
+  font-size: 12px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 8px;
+  padding: 3px 7px;
+}
+.gov-badge:is(
+  [data-value="Implemented"],
+  [data-value="Completed"],
+  [data-value="Verified"],
+  [data-value="Approved"],
+  [data-value="Active"]
+) {
+  color: #047857;
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+}
+.gov-badge:is(
+  [data-value="Overdue"],
+  [data-value="Inactive"],
+  [data-value="Non-Compliant"]
+) {
+  color: #be123c;
+  border-color: #fecdd3;
+  background: #fff1f2;
+}
+.gov-badge:is([data-value="Action Required"], [data-value="Pending Review"]) {
+  color: #b45309;
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+.gov .gov-switch {
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 20px;
+  background: #cbd5e1;
+}
+.gov-switch i {
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+}
+.gov .gov-switch[aria-checked="true"] {
+  background: #1e293b;
+  justify-content: flex-end;
+}
+.drawer.gov-modal {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  border: 1px solid var(--gov-line);
+  border-radius: 12px;
+  width: min(640px, calc(100vw - 24px));
+  max-height: 90dvh;
+  height: auto;
+  overflow: hidden;
+  animation: none;
+  box-shadow: 0 20px 60px #0f172a25;
+}
+.gov-form,
+.gov-form fieldset {
+  display: grid;
+  gap: 16px;
+}
+.gov-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.gov-form > button {
+  justify-self: start;
+}
+.gov-form textarea {
+  height: auto;
+}
+.gov-minutes {
+  white-space: pre-wrap;
+}
+@media (max-width: 767px) {
+  .gov-grid {
+    grid-template-columns: 1fr;
+  }
+  .gov-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gov-tools input[type="search"] {
+    width: 100%;
+  }
+  .gov-tools > .gov-primary {
+    margin-left: 0;
+  }
+  .gov table {
+    min-width: 660px;
+  }
+  .gov {
+    gap: 14px;
+  }
+}

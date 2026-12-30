@@ -4,6 +4,7 @@ The gateway supplies a validated command, the session identity and the current
 records under the tenant's revision lock. Return a single record to persist.
 """
 
+from datetime import datetime, timezone
 import json
 import sys
 
@@ -48,6 +49,7 @@ def execute(payload):
     actor = payload["actor"]
     date = payload["date"]
     op = command["op"]
+    audit_time = {"timestamp": datetime.now(timezone.utc).isoformat()} if command.get("fromQueue") else {}
     me = actor in ("manager", "reviewer")
     if op == "templates":
         authorize(actor == "manager")
@@ -67,11 +69,15 @@ def execute(payload):
     if op == "followUp":
         authorize(actor == "manager")
         require(item["status"] != "Verified", "This update has already been verified.")
-        item.setdefault("followUps", []).append(dict(by=actor, date=date, note=command["note"]))
+        item.setdefault("followUps", []).append(dict(by=actor, date=date, note=command["note"], **audit_time))
+    elif op == "decideEscalation":
+        current = (item.get("escalations") or [None])[-1]
+        authorize(current and item["status"] != "Verified" and current["recipient"] == actor and not current.get("decision"))
+        current["decision"] = dict(by=actor, date=date, note=command["note"])
     elif op == "escalate":
-        authorize(actor == "manager" and command["recipient"] in payload["contacts"])
+        authorize(command["recipient"] in payload["contacts"])
         require(item["status"] != "Verified", "This request is complete.")
-        item.setdefault("escalations", []).append(dict(recipient=command["recipient"], by=actor, date=date, note=command["note"]))
+        item.setdefault("escalations", []).append(dict(recipient=command["recipient"], by=actor, date=date, note=command["note"], **audit_time))
     elif op in ("delegate", "submit"):
         tasks = [a for a in item.get("assignments", []) if a["round"] == len(item["attempts"])]
         if op == "delegate":
@@ -103,7 +109,7 @@ def execute(payload):
         last = item["attempts"][-1]
         authorize(not payload["sameSubmitter"])
         require("managerReview" not in last, "This submission already has a manager review.")
-        last["managerReview"] = dict(by=actor, date=date, accept=command["accept"], note=command["note"])
+        last["managerReview"] = dict(by=actor, date=date, accept=command["accept"], note=command["note"], **audit_time)
         item["status"] = "Submitted" if command["accept"] else "Returned"
     elif op == "review":
         authorize(me)
@@ -112,7 +118,7 @@ def execute(payload):
         last = item["attempts"][-1]
         authorize(not payload["sameSubmitter"])
         require("review" not in last, "This submission already has a review.")
-        last["review"] = dict(by=actor, date=date, accept=command["accept"], note=command["note"])
+        last["review"] = dict(by=actor, date=date, accept=command["accept"], note=command["note"], **audit_time)
         item["status"] = "Verified" if command["accept"] else "Returned"
     else:
         raise InvalidTransition("Unknown departmental operation.")
@@ -127,3 +133,4 @@ if __name__ == "__main__":
     except InvalidTransition as exc:
         result = {"invalid": str(exc)}
     json.dump(result, sys.stdout, ensure_ascii=True)
+

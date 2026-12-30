@@ -17,6 +17,7 @@ export class PresenterAuth {
  private tester?: {username:string;hash:Buffer}
  get testLoginEnabled(){return !!this.tester}
  private accounts=new Map<string,{hash:Buffer;otp:TOTP;counter:number}>()
+ get rosterActors(){return [...this.accounts.keys()]}
  get rosterLogin(){return this.accounts.size>0}
  private requireRosterTotp=true
  get rosterPasswordOnly(){return this.rosterLogin && !this.requireRosterTotp}
@@ -97,3 +98,4 @@ export class PresenterAuth {
    res.clearCookie('meridian_session',this.options)
  }
 }
+

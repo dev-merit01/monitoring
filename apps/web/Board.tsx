@@ -589,6 +589,14 @@ export default function Board(x: Screen) {
                     : (current.closureMinute?"Recorded against "+current.closureMinute:"The Chair recorded the decision.")}
               </p>
             </div>
+            {current.status==='Awaiting closure' && !current.closureApproval && x.actor==='chair' && <form className="pf-form" onSubmit={event=>{
+              event.preventDefault()
+              const note=new FormData(event.currentTarget).get('note')
+              void save({op:'close',id:current.id,note})
+            }}>
+              <Field label="Closure decision"><textarea name="note" required minLength={2} maxLength={600}/></Field>
+              <Button type="submit" variant="primary" disabled={x.busy}>Approve closure</Button>
+            </form>}
             {current.closureApproval && x.actor==='secretary' && <form className="pf-form" onSubmit={e=>{
               e.preventDefault();const data=new FormData(e.currentTarget)
               void save({op:'recordClosure',id:current.id,reference:data.get('reference'),note:data.get('note')})
@@ -810,18 +818,6 @@ function Decision({
   if (a.status === "Closed")
     return (
       <>
-        {m.status === "Awaiting closure" && !m.closureApproval && (
-          <>
-            {comment("Closure decision")}
-            <Button
-              variant="primary"
-              disabled={disabled}
-              onClick={() => save({ op: "close", id: m.id, note })}
-            >
-              Approve closure
-            </Button>
-          </>
-        )}
         <Reopen
           busy={busy}
           onReopen={(reason) => step("reopen", { note: reason })}

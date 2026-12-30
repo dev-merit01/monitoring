@@ -38,11 +38,11 @@ export const remote: Transport = {
   offline: false,
   async send(path, body) {
     const upload = path==='command' ? body?.command as {type?:string;file?:File;meeting?:string;date?:string;audience?:string} : undefined
-    const submission = body?.command as {type?: string; op?: string; file?: File} | undefined
-    if (path === 'command' && submission && ['submit','deliver','measure'].includes(submission.op??'') && submission.file instanceof File && submission.file.size) {
-      const {file, ...command} = submission
+    const submission = body?.command as {type?: string; op?: string; file?: File; files?:File[]} | undefined
+    if (path === 'command' && submission && ['issue','submit','deliver','measure','submitProgress','decisionEvidence'].includes(submission.op??'') && submission.file instanceof File && submission.file.size) {
+      const {file, files, ...command} = submission
       const form = new FormData()
-      form.append('file', file)
+      for(const attachment of files??[file])form.append('file',attachment)
       form.append('envelope', JSON.stringify({...body, command}))
       const res = await fetch('/api/evidence', {method:'POST', credentials:'same-origin', body:form})
       const result = await res.json().catch(() => null)
@@ -77,6 +77,8 @@ export function portable(): Transport {
   const legacyKey = 'meridian.draft-2026.v3.4'
   let saved: View = { state: presentationSeed(), revision: 0, actor: initialActor }
   let temporary = false
+  let signedOut = false
+  try { signedOut = sessionStorage.getItem(key+'.signedOut') === '1' } catch {}
   let blocked = false
   function save() {
     if (blocked) return
@@ -117,6 +119,11 @@ export function portable(): Transport {
       save()
     },
     async send(path, body) {
+      if (path === 'logout' || path === 'login') {
+        signedOut = path === 'logout'
+        try { if (signedOut) sessionStorage.setItem(key+'.signedOut','1'); else sessionStorage.removeItem(key+'.signedOut') } catch {}
+      }
+      if (signedOut) return null
       if (path === 'switch' && body?.actor) {
         project(saved.state, body.actor)
         saved.actor = body.actor

@@ -87,13 +87,13 @@ test('Incident resolution, escalation, project approval, output verification and
       (a) => a.id === milestone,
     ),
   )
-  act(issue.owner, 'deliver', {
+  state=apply(state,issue.owner,{type:'portfolio',op:'submitProgress',
     id: pid,
-    milestone,
+    milestones:[milestone],expenditure:0,
     note: 'Site certificate A',
-  })
+  },{name:'certificate.pdf',size:32,digest:'a'.repeat(64)})
   assert.throws(() => act('ceo', 'complete', { id: pid, note: 'Too early' }))
-  act('reviewer', 'verify', { id: pid, milestone, note: 'Checked acceptance' })
+  act('manager', 'verify', { id: pid, milestone, note: 'Checked acceptance' })
   act('ebt-ob-manager', 'spend', {
     id: pid,
     value: 23000,
@@ -245,3 +245,20 @@ test('The pre-migration archive restores the legacy records into a clean databas
     await restored.close()
   }
 })
+
+test('staff propose severity and only the responsible head or M&E manager can confirm it', () => {
+  let state=apply(seed(),issue.owner,issue)
+  const record=state.portfolio!.issues[0]
+  assert.equal(record.severityConfirmation,'Proposed')
+  const change={type:'portfolio',op:'severity',id:record.id,priority:'Normal',note:'Reviewed impact.'}
+  for(const actor of [issue.owner,'reviewer','studio-head']){
+    assert.throws(()=>apply(state,actor,change),Denied)
+  }
+  for(const actor of ['ebt-ob-manager','manager']){
+    const reviewed=apply(state,actor,change).portfolio!.issues[0]
+    assert.equal(reviewed.priority,'Normal')
+    assert.equal(reviewed.severityConfirmation,'Confirmed')
+    assert.equal(apply(seed(),actor,issue).portfolio!.issues[0].severityConfirmation,'Confirmed')
+  }
+})
+

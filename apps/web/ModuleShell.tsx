@@ -1,12 +1,11 @@
 'use client'
+import {queueItems} from '../../packages/shared/action-queue'
 import {Portrait} from './PortfolioControls'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   SidebarPanel,
   Briefcase,
-  Layers,
-  Menu,
   Search,
   SwitchUser,
   HelpCircle,
@@ -28,7 +27,7 @@ import {
   type HubIcon,
 } from '../../packages/ui/icons'
 import { departmentLabel, roster, type View } from '../../packages/shared'
-import { Drawer } from '../../packages/ui'
+import { Button, Drawer } from '../../packages/ui'
 import { registry, type ModuleManifest } from '../../packages/platform/manifest'
 import catalog from '../../modules/catalog/index.json'
 import { openMatter } from './module-links'
@@ -82,29 +81,37 @@ export function menuEntries(
     ...(portfolio && !board && !returns ? [{id:'my-work',label:'My work',icon:Briefcase}] : []),
     ...(overview ? [{id:'work-overview',label:'Work overview',icon:ChartNoAxesColumn}] : []),
     { id: 'organisation', label: 'ZBC organisation', icon: UsersRound },
+    {id:'action-queue',label:'My Action Queue',icon:Briefcase},
+    ...(!meetings?[{id:'meetings',label:'Meetings & Decisions',icon:CalendarDays}]:[]),
+    {id:'settings',label:'Settings',icon:Settings2},
+    ...(portfolio ? [{id:'checkpoint-calendar',label:'Checkpoint Calendar',icon:CalendarDays}] : []),
     ...modules
       .filter((m) => !m.available)
       .map((m) => ({
         id: m.id,
-        label: m.name,
+        label: ({indicators:'Strategic Pillars & KPIs','ceo-performance':'Executive Scorecards',reports:'Board & Audit Reports'} as Record<string,string>)[m.id] ?? m.name,
         icon: icons[m.icon],
-        planned: true,
+        planned: !['indicators','ceo-performance','reports'].includes(m.id),
       })),
   ]
 }
 interface Props extends View {
   pages: PageEntry[]
+  onSearch:(value:string)=>void
   active: string
   busy: boolean
   offline: boolean
   go: (id: string, record?:string) => void
   switchTo?: (id: string) => void
+  rosterActors?: string[]
+  signInAs: (id: string) => void
   reset?: () => void
   logout: () => void
   children: ReactNode
 }
 export default function ModuleShell({
   pages,
+  onSearch,
   active,
   busy,
   offline,
@@ -112,15 +119,18 @@ export default function ModuleShell({
   actor,
   go,
   switchTo,
+  rosterActors,
+  signInAs,
   reset,
   logout,
   children,
 }: Props) {
   const [collapsed, collapse] = useState(false),
-    [mobile, setMobile] = useState(false),
-    [planned, showPlanned] = useState(false)
+    [mobile, setMobile] = useState(false)
   const [dialog, setDialog] = useState<'search' | 'help' | 'account' | 'notifications' | null>(null),
     [query, search] = useState('')
+  useEffect(()=>{onSearch(query)},[query,onSearch])
+  useEffect(()=>{const clear=()=>search('');window.addEventListener('queue-clear-search',clear);return()=>window.removeEventListener('queue-clear-search',clear)},[])
   const main = useRef<HTMLElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const [tip, setTip] = useState<{ label: string; top: number } | null>(null)
@@ -149,7 +159,7 @@ export default function ModuleShell({
   }, [])
   useEffect(() => {
     if (!mobile) return
-    const compact = window.matchMedia('(max-width: 960px)')
+    const compact = window.matchMedia('(max-width: 767px)')
     const closeOnDesktop = () => {
       if (!compact.matches) setMobile(false)
     }
@@ -199,6 +209,7 @@ export default function ModuleShell({
     setTip({ label, top: bounds.top + bounds.height / 2 })
   }
 
+  const outstanding=queueItems(state,actor).filter(i=>i.owner===actor&&i.status!=='Completed').length
   const folded = collapsed && !mobile
   function navButton(p: PageEntry) {
     const Icon = p.icon
@@ -217,7 +228,7 @@ export default function ModuleShell({
         type="button"
         key={p.id}
         title={folded ? undefined : p.label}
-        aria-label={p.label}
+        aria-label={p.id==='action-queue' && !folded ? undefined:p.label}
         aria-current={active === p.id ? 'page' : undefined}
         onClick={() => navigate(p.id)}
       >
@@ -225,33 +236,27 @@ export default function ModuleShell({
         {!folded && (
           <>
             <span>{p.label}</span>
-            {p.planned && <small>Soon</small>}
+            {p.id==='action-queue' && <><i className="aq-dot"/><b className="aq-count">{' '}{outstanding}</b></>}
           </>
         )}
       </button>
     )
   }
-  const persona = switchTo && (
-    <label className={folded ? 'shell-view-as' : 'mod-persona shell-switch'}>
-            {folded ? 'View as' : <SwitchUser size={14} />}
-            <select
-              aria-label="View as"
-              value={actor}
-              disabled={busy}
-              onChange={(e) => {
-                if (location.hash)
-                  history.replaceState(
-                    null,
-                    '',
-                    location.pathname + location.search,
-                  )
-                setDialog(null)
-                switchTo(e.target.value)
-              }}
-            >
-              {[...new Set(Object.values(roster).map(p => departmentLabel(p.dept)))].map((unit) => (
+  const testUsers = Object.values(roster).filter(p=>!rosterActors || rosterActors.includes(p.id))
+  const persona = testUsers.length > 1 && (
+    <label className="shell-test-switch" title="Switch test user">
+      <SwitchUser size={16} aria-hidden="true"/>
+      {!folded && <span>Switch test user</span>}
+      <select aria-label={switchTo ? 'View as' : 'Switch test user'} value={actor} disabled={busy}
+        onChange={e => {
+          setDialog(null)
+          setMobile(false)
+          if (switchTo) switchTo(e.target.value)
+          else signInAs(e.target.value)
+        }}>
+              {[...new Set(testUsers.map(p => departmentLabel(p.dept)))].map((unit) => (
                 <optgroup key={unit} label={unit}>
-                  {Object.values(roster).filter(p => departmentLabel(p.dept) === unit).map(p => <option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}
+                  {testUsers.filter(p => departmentLabel(p.dept) === unit).map(p => <option key={p.id} value={p.id}>{p.name} · {p.role}</option>)}
                 </optgroup>
               ))}
             </select>
@@ -277,18 +282,17 @@ export default function ModuleShell({
         onFocus={event => showTip(event.target)} onBlur={() => setTip(null)}
         onMouseLeave={() => setTip(null)} onScroll={() => setTip(null)}
         onKeyDown={event => { if (event.key === 'Escape') setTip(null) }}>
-        {!folded && <div className="shell-nav-heading">Workspace</div>}
-        {[...pages.filter(p => p.id === 'projects'), ...pages.filter(p => p.id !== 'projects')]
-          .filter(p => !p.planned && p.id !== 'configuration' && p.id !== 'board')
-          .map(navButton)}
-        <button type="button" className="mod-planned-toggle" aria-label="Planned modules"
-          aria-expanded={planned} onClick={() => showPlanned(!planned)}>
-          <Layers size={17} />
-          {!folded && <>Planned modules <ChevronDown size={12} /></>}
-        </button>
-        {planned && pages.filter(p => p.planned).map(navButton)}
+        {([
+          ['Operations',[['projects','Activities & Issues'],['action-queue','My Action Queue'],['checkpoint-calendar','Checkpoint Calendar']]],
+          ['Performance',[['indicators','Strategic Pillars & KPIs'],['ceo-performance','Executive Scorecards']]],
+          ['Governance',[['reports','Board & Audit Reports'],['meetings','Meetings & Decisions'],['settings','Settings']]],
+        ] as [string,string[][]][]).map(([group,entries])=>{
+          const links=entries.flatMap(([id,label])=>{const p=pages.find(row=>row.id===id);return p?[{...p,label}]:[]})
+          return links.length>0 && <div key={group}>{!folded&&<div className="shell-nav-heading">{group.toUpperCase()}</div>}{links.map(navButton)}</div>
+        })}
       </nav>
       {folded && tip && <span className="shell-tip" aria-hidden="true" style={{ top: tip.top }}>{tip.label}</span>}
+      {persona}
       <div className="shell-profile"
         onBlur={event => {
           if (dialog === 'account' && !event.currentTarget.contains(event.relatedTarget)) setDialog(null)
@@ -311,35 +315,23 @@ export default function ModuleShell({
         </button>
         {dialog === 'account' && (
           <div className="shell-account shell-popover" role="group" aria-label="Account options">
-            <div className="shell-account-info">
-              <strong>{user.name}</strong>
-              <span>{user.role}</span>
-              <span>{departmentLabel(user.dept)}</span>
-            </div>
-            {folded && persona}
-            {pages.filter(p => p.id === 'configuration' || p.id === 'board').map(p => (
-              <button key={p.id} onClick={() => navigate(p.id)}><p.icon size={16} />{p.label}</button>
-            ))}
             <button onClick={() => { setMobile(false); setDialog('help') }}><HelpCircle size={16} />Help</button>
-            {offline ? (
-              <button disabled={busy} onClick={() => {
-                if (confirm('Reset your fictional workspace and local changes?')) reset?.()
-              }}><RotateCcw size={16} />Reset demo</button>
-            ) : (
               <button className="shell-logout" disabled={busy} onClick={() => {
                 setDialog(null)
                 setMobile(false)
                 logout()
               }}><LogOut size={16} />Sign out</button>
-            )}
           </div>
         )}
-        {!folded && persona}
       </div>
     </>
   )
   const notices=state.work.mail.filter(n=>n.recipient===actor && n.delivered && !n.closed)
-  const countLabel = notices.length > 99 ? '99+' : notices.length
+  const returned=(state.portfolio?.projects??[]).flatMap(p=>p.milestones
+    .filter(m=>m.owner===actor && m.returned && m.status==='Assigned')
+    .map(m=>({project:p.id,m})))
+  const noticeCount=notices.length+returned.length
+  const countLabel = noticeCount > 99 ? '99+' : noticeCount
   const q = query.trim().toLowerCase()
   const matchingPages = pages.filter(p => !p.planned && (
     p.label.toLowerCase().includes(q) || p.id === 'projects' && 'projects'.includes(q)
@@ -365,15 +357,14 @@ export default function ModuleShell({
       <a className="skip-link" href="#workspace-main">
         Skip to content
       </a>
-      <header className="mod-header">
-        <Dialog.Root open={mobile} onOpenChange={setMobile}>
+      <Dialog.Root open={mobile} onOpenChange={setMobile}>
           <Dialog.Trigger asChild>
             <button
               type="button"
               className="mod-icon mod-mobile"
               aria-label="Open navigation"
             >
-              <Menu size={19} />
+              <img src="/zbc-login.svg" width="34" height="28" alt=""/>
             </button>
           </Dialog.Trigger>
           <Dialog.Portal>
@@ -386,7 +377,8 @@ export default function ModuleShell({
               {nav}
             </Dialog.Content>
           </Dialog.Portal>
-        </Dialog.Root>
+      </Dialog.Root>
+      <header className="mod-header">
         <form className="shell-search" role="search"
           onSubmit={event => {
             event.preventDefault()
@@ -408,7 +400,7 @@ export default function ModuleShell({
             value={query} onFocus={() => setDialog('search')} onClick={() => setDialog('search')}
             onChange={event => { search(event.target.value); setDialog('search') }} />
           <kbd aria-hidden="true">⌘ K</kbd>
-          {dialog === 'search' && (
+          {dialog === 'search' && active!=='action-queue' && (
             <div className="shell-results shell-popover">
               {matchingPages.length > 0 && <h3>Pages</h3>}
               {matchingPages.map(p => (
@@ -436,7 +428,7 @@ export default function ModuleShell({
         </form>
         <button className="shell-bell mod-icon" onClick={() => setDialog('notifications')}>
           <Bell size={18} /><span className="sr-only">Notifications</span>
-          {notices.length > 0 && <span className="shell-count">{countLabel}</span>}
+          {noticeCount > 0 && <span className="shell-count">{countLabel}</span>}
         </button>
       </header>
       <div className="mod-body">
@@ -454,12 +446,13 @@ export default function ModuleShell({
         </main>
       </div>
       {dialog==='notifications' && <Drawer title="Notifications" onClose={()=>setDialog(null)}>
-        {notices.length ? notices.map(n=><section key={n.key}><strong>{n.subject}</strong><p>{n.assignment} · Due {n.due}</p></section>) : <p>You have no outstanding notifications.</p>}
+        {returned.map(({project,m})=><section key={m.id}><strong>Evidence returned · {m.title}</strong><p>{m.returnReason}</p><Button onClick={()=>{setDialog(null);go('projects',project)}}>Open checkpoint</Button></section>)}
+        {notices.map(n=><section key={n.key}><strong>{n.subject}</strong><p>{n.assignment} · Due {n.due}</p></section>)}{noticeCount===0 && <p>You have no outstanding notifications.</p>}
       </Drawer>}
       {dialog === 'help' && (
         <Drawer title="Workspace help" onClose={() => setDialog(null)}>
           <h3>Try a resolution from start to finish</h3>
-          <p>Use the Board starter pack and a new resolution called “Review archive access”. Switch people using <strong>View as</strong>. You can return to Help between steps.</p>
+          <p>Use the Board starter pack and a new resolution called “Review archive access”. Switch people using <strong>Switch test user</strong>. You can return to Help between steps.</p>
           <ol className="guide-steps">
             <li><strong>{roster.secretary.name} · Board Secretariat.</strong> Choose <b>Record matter</b> and describe the issue raised. Use “Broadcast oversight” for the meeting, “DEMO-07” for the minute and “Board only” for visibility. Record the decision to check the archive access list. Add an action called “Verify sample access records”, assign it to {roster.hr.name}, set a deadline and enter “Signed access list” as the means of verification. Save the resolution.</li>
             <li><strong>{roster.hr.name} · HR owner.</strong> Open <b>My work</b>, choose the assignment, then its action. Add a management comment, enter “SAMPLE-A” as the evidence reference, and choose <b>Submit proof</b>.</li>
@@ -471,6 +464,7 @@ export default function ModuleShell({
             <p>
               This rehearsal saves changes in this browser. Use fictional
               information only.
+              <button onClick={()=>{if(confirm('Reset your fictional workspace and local changes?')) reset?.()}}><RotateCcw size={14}/> Reset demo</button>
             </p>
           )}
         </Drawer>

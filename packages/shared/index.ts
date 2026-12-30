@@ -1,3 +1,6 @@
+import {allowed,checkpointNotices,emptyGov,govScope,governanceCommand,type Governance} from './governance'
+import {saveKpi,type Kpi} from './performance'
+import {queueDecision,visibleQueue,type ActionItem} from './action-queue'
 import {portfolioCommand,portfolioScope,type Portfolio} from '../../modules/portfolio/workflow'
 import { readsMinutes, sendMinutes, type Minutes } from '../../modules/matters/minutes'
 import { departmentUpdate, reportingScope, type Reporting } from '../../modules/returns/workflow'
@@ -24,6 +27,9 @@ import {
 
 export * from './identity'
 export interface State {
+  governance?:Governance
+  performance?: Kpi[]
+  queue?: ActionItem[]
   portfolio?: Portfolio
   reporting?: Reporting
   schemaVersion: 1
@@ -72,6 +78,9 @@ export function activeState(prior: State): State {
     schemaVersion: 1,
     date: prior.date,
     matters: prior.matters,
+    ...(prior.governance && {governance:prior.governance}),
+    ...(prior.performance && {performance:prior.performance}),
+    ...(prior.queue && {queue:prior.queue}),
     ...(prior.portfolio && {portfolio:prior.portfolio}),
     ...(prior.reporting && { reporting: prior.reporting }),
     work: persistedWork(prior.work),
@@ -86,13 +95,18 @@ export function project(prior: State, actor: string): State {
   identity(actor)
   const state = activeState(prior)
   const matters = boardScope(state, actor)
+  const work=workScope(state,actor)
+  work.mail=[...checkpointNotices(state,actor),...work.mail]
   return structuredClone({
     schemaVersion: 1,
     date: state.date,
+    governance:govScope(state,actor),
+    ...(state.performance && {performance:state.performance}),
+    queue:visibleQueue(state,actor),
     matters,
     ...(state.portfolio && {portfolio:portfolioScope(state,actor)}),
     reporting: reportingScope(state, actor),
-    work: workScope(state, actor),
+    work,
     configuration: configScope(
       state,
       actor,
@@ -103,19 +117,11 @@ export function project(prior: State, actor: string): State {
   })
 }
 
-const commands = {
-  portfolio:portfolioCommand,
-  departmentUpdate,
-  meetingMinutes: sendMinutes,
-  board: boardCommand,
-  configuration: configure,
-  meetingPack: captureMeetingPack,
-  work: workCommand,
+const userCommands = ['governance','performanceKpi','queueDecision','portfolio', 'departmentUpdate', 'meetingMinutes', 'board', 'configuration', 'meetingPack', 'work'] as const
+export function isUserCommand(type: unknown): type is (typeof userCommands)[number] {
+  return userCommands.some(command => command === type)
 }
-export function isUserCommand(type: unknown): type is keyof typeof commands {
-  return typeof type === 'string' && Object.hasOwn(commands, type)
-}
-export function apply(prior: State, actor: string, raw: unknown): State {
+export function apply(prior: State, actor: string, raw: unknown, attachment?: import('./evidence').EvidenceFile | import('./evidence').EvidenceFile[]): State {
   const type =
     raw && typeof raw === 'object' && 'type' in raw ? raw.type : undefined
   if (actor === 'worker') {
@@ -127,7 +133,29 @@ export function apply(prior: State, actor: string, raw: unknown): State {
   identity(actor)
   check(isUserCommand(type), 'Unavailable operation.')
   const state = structuredClone(activeState(prior))
-  commands[type](state, actor, raw)
+  switch (type) {
+    case 'governance': governanceCommand(state,actor,raw,Array.isArray(attachment)?attachment[0]:attachment); break
+    case 'performanceKpi': {
+      saveKpi(state,actor,raw)
+      const metric=(raw as {metric:{id:string;name:string}}).metric
+      ;(state.governance??=emptyGov()).audit.unshift({action:'Scorecard Updated',at:new Date().toISOString(),by:actor,code:metric.id||state.performance!.at(-1)!.id,note:metric.name})
+      break
+    }
+    case 'queueDecision': queueDecision(state,actor,raw); break
+    case 'portfolio':
+      // Governance can narrow verification access. The portfolio workflow still checks
+      // the verifier's identity, independence and the checkpoint submission state.
+      if(state.governance && (raw as {op?:string}).op==='verify')check(allowed(state.governance,actor,'Verify Checkpoints'))
+      portfolioCommand(state, actor, raw, attachment)
+      break
+    case 'departmentUpdate': departmentUpdate(state, actor, raw); break
+    case 'meetingMinutes': sendMinutes(state, actor, raw); break
+    case 'board': boardCommand(state, actor, raw); break
+    case 'configuration': configure(state, actor, raw); break
+    case 'meetingPack': captureMeetingPack(state, actor, raw); break
+    case 'work': workCommand(state, actor, raw); break
+    default: throw new Error('Unavailable operation.')
+  }
   dispatch(state)
   return state
 }

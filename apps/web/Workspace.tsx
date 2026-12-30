@@ -6,8 +6,12 @@ import { canBoard } from '../../modules/matters/board'
 import { activePack, canConfigure } from '../../modules/matters/config'
 import { canReadMeetingPacks } from '../../modules/matters/meetings'
 import ModuleShell, { menuEntries, modules } from './ModuleShell'
+import Calendar from './CheckpointCalendar'
+import {Strategic,Scorecards} from './Performance'
+import {Reports,Settings} from './Governance'
+import ActionQueue from './ActionQueue'
 import MyMatters from './MyMatters'
-import Meetings from './Meetings'
+import GovernanceDecisions from './GovernanceDecisions'
 import Configuration from './Configuration'
 import Board from './Board'
 import PortfolioScreen from './Portfolio'
@@ -35,8 +39,11 @@ export function Workspace({ transport }: { transport: Transport }) {
     [page, show] = useState('')
   const [rosterLogin,setRosterLogin]=useState(false)
   const [passwordOnlyLogin,setPasswordOnlyLogin]=useState(false)
+  const [rosterActors,setRosterActors]=useState<string[]>([])
+  const [targetUser,setTargetUser]=useState('')
   const busy = phase !== 'idle',
     inFlight = useRef(false)
+  const [queueSearch,setQueueSearch]=useState('')
   const [returnId, setReturnId] = useState<string>()
   const restoreLocation = () => {
     const params=new URLSearchParams(location.protocol==='file:' && location.hash.startsWith('#?') ? location.hash.slice(2) : location.search)
@@ -80,15 +87,17 @@ export function Workspace({ transport }: { transport: Transport }) {
     try {
       const data = await transport.send(path, body)
       if (data && 'rosterLogin' in data) setRosterLogin(data.rosterLogin === true)
+      if (data && 'rosterPasswordOnly' in data) setPasswordOnlyLogin(data.rosterPasswordOnly === true)
+      if (data && 'rosterActors' in data && Array.isArray(data.rosterActors)) setRosterActors(data.rosterActors.filter((id):id is string=>typeof id==='string'))
       set(data)
-      if(path==='state'||path==='login') restoreLocation()
+      if (path==='login' && targetUser) {setTargetUser('');setQueueSearch('');go('')}
+      else if(path==='state'||path==='login') restoreLocation()
       else if(path!=='command') go('')
       if (done) announce(done)
       return true
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
-        set(null)
-        show('')
+        if (path !== 'login' || !targetUser) {set(null);show('')}
         if (path === 'state') {setRosterLogin(e.rosterLogin);setPasswordOnlyLogin(e.passwordOnlyLogin);return false}
       }
       if (e instanceof ApiError && e.status === 409) {
@@ -116,7 +125,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     return () => clearTimeout(t)
   }, [message])
   useEffect(() => {
-    if (page !== 'my-work' || transport.offline) return
+    if (!['my-work','action-queue'].includes(page) || transport.offline) return
     let active = true
     let reading = false
     async function refresh() {
@@ -141,9 +150,11 @@ export function Workspace({ transport }: { transport: Transport }) {
   }, [page, transport])
   if (phase === 'starting')
     return <main className="loading" aria-busy="true"><span>Opening the workspace…</span><div className="pf-skeleton" aria-hidden="true"/></main>
-  if (!view)
+  if (!view && transport.offline)
+    return <main className="zbc-access"><button className="zbc-submit" onClick={()=>void request('login')}>Open demo workspace</button></main>
+  if (!view || targetUser)
     return (
-      <Login
+      <Login key={targetUser} initialUsername={targetUser} onCancel={targetUser ? ()=>{setTargetUser('');fail('')} : undefined}
         rosterLogin={rosterLogin} passwordOnlyLogin={passwordOnlyLogin}
         onLogin={(password, otp, username) => void request('login', { password, otp, username })}
         error={error}
@@ -176,10 +187,13 @@ export function Workspace({ transport }: { transport: Transport }) {
     <ModuleShell
       {...view}
       pages={pages}
+      onSearch={setQueueSearch}
       active={active==='issues'?'projects':active}
       busy={busy}
       offline={transport.offline}
       go={go}
+      rosterActors={rosterLogin ? rosterActors : undefined}
+      signInAs={id=>{setTargetUser(id);fail('')}}
       switchTo={rosterLogin ? undefined : (actor) => void request('switch', { actor })}
       logout={() => void request('logout')}
       reset={() => {
@@ -202,12 +216,18 @@ export function Workspace({ transport }: { transport: Transport }) {
           {message}
         </div>
       )}
-      <Content key={actor + active} {...screen} />
+      {active==='action-queue'?<ActionQueue key={actor} {...screen} search={queueSearch}/>:<Content key={actor + active} {...screen} />}
     </ModuleShell>
   )
 }
 function Content(x: Screen) {
-  if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page+(x.returnId??'')} {...x}/>
+  if(x.page==='settings')return <Settings x={x}/>
+  if(x.page==='indicators')return <Strategic x={x}/>
+  if(x.page==='ceo-performance')return <Scorecards x={x}/>
+  if(x.page==='reports')return <Reports x={x}/>
+
+  if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page} {...x}/>
+  if(x.page==='checkpoint-calendar') return <Calendar x={x}/>
   if (x.page === 'organisation') return <Organisation />
   if (x.page === 'returns') return <>
     {participates(x.actor) && <nav className="pf-dashboard-links" aria-label="Activities and issues shortcuts">
@@ -225,7 +245,7 @@ function Content(x: Screen) {
   </>
   if (x.page === 'board') return <Board {...x} />
   if (x.page === 'my-work') return <MyMatters {...x} />
-  if (x.page === 'meetings') return <Meetings {...x} />
+  if (x.page === 'meetings') return <GovernanceDecisions x={x}/>
   if (x.page === 'configuration') return <Configuration {...x} />
   const planned = modules.find((m) => m.id === x.page && !m.available)
   if (planned)

@@ -20,7 +20,7 @@ import {
   canRespond,
   delegates,
   departmentHead,
-  escalationContacts,
+  currentEscalation, returnEscalationTargets,
   openForReply,
   isME,
   type BoardReport,
@@ -281,7 +281,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline, re
         )}
       </div>
       </header>
-      {!executive && (
+      {(!executive || requests.length>0) && (
         <section className="cycle-overview" aria-label="Reporting cycle overview">
           <div className="cycle-total">
             <ClipboardList size={20} aria-hidden />
@@ -359,7 +359,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline, re
       {requests.some(
         (r) =>
           r.status !== 'Verified' &&
-          r.escalations?.some((e) => e.recipient === actor),
+          currentEscalation(r)?.recipient === actor,
       ) && (
         <Panel title="Escalations for your attention">
           <ul>
@@ -367,7 +367,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline, re
               .filter(
                 (r) =>
                   r.status !== 'Verified' &&
-                  r.escalations?.some((e) => e.recipient === actor),
+                  currentEscalation(r)?.recipient === actor,
               )
               .map((r) => (
                 <li key={r.id}>
@@ -379,7 +379,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline, re
                   </button>{' '}
                   ·{' '}
                   {
-                    r.escalations?.filter((e) => e.recipient === actor).at(-1)
+                    currentEscalation(r)
                       ?.note
                   }
                 </li>
@@ -482,7 +482,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline, re
           </form>
         </Panel>
       )}
-      {!executive && (
+      {(!executive || requests.length>0) && (
         <div className="cols2 request-split">
           <Panel
             className="request-inbox"
@@ -575,12 +575,15 @@ export default function DepartmentReturns({ state, actor, busy, run, offline, re
                       <strong>Escalated to {identity(a.recipient).role}</strong>{' '}
                       · {a.date}
                       <br />
-                      {a.note}
+                      {a.note}{a.decision && <span> · Decision by {identity(a.decision.by).name}: {a.decision.note}</span>}
                     </p>
                   ))}
-                  {actor === 'manager' &&
-                    item.status !== 'Verified' &&
-                    escalationContacts(item.department).length > 0 && (
+                  {currentEscalation(item)?.recipient===actor && <form className="stack" onSubmit={e=>submit(e,'decideEscalation')}>
+                    <Field label="Escalation decision"><textarea name="note" required maxLength={4000}/></Field>
+                    <Button type="submit" disabled={busy}>Record decision</Button>
+                  </form>}
+                  {item.status !== 'Verified' &&
+                    returnEscalationTargets(item,actor).length > 0 && (
                       <details>
                         <summary>Escalate request</summary>
                         <form
@@ -589,7 +592,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline, re
                         >
                           <Field label="Escalate to">
                             <select name="recipient">
-                              {escalationContacts(item.department).map((p) => (
+                              {returnEscalationTargets(item,actor).map((p) => (
                                 <option key={p.id} value={p.id}>
                                   {p.role} · {p.name}
                                 </option>

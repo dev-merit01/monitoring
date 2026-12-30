@@ -119,6 +119,9 @@ export function meetingExcel(pack: MeetingPack) {
     pack.headers,
     ...pack.rows,
   ]
+  return workbook(rows,'Meeting record')
+}
+export function workbook(rows:string[][],sheetName:string) {
   const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
   const rels = 'http://schemas.openxmlformats.org/package/2006/relationships'
   const types =
@@ -163,7 +166,7 @@ export function meetingExcel(pack: MeetingPack) {
       main +
       '" xmlns:r="' +
       types +
-      '"><sheets><sheet name="Meeting record" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      '"><sheets><sheet name="'+esc(sheetName)+'" sheetId="1" r:id="rId1"/></sheets></workbook>',
     'xl/_rels/workbook.xml.rels':
       '<Relationships xmlns="' +
       rels +

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { departmentLabel, departments, roster } from '../../packages/shared'
+import { departmentLabel, departments, reportsTo, roster } from '../../packages/shared'
 import { Empty, Field, PageTitle, Panel } from '../../packages/ui'
 
 const sections = [
@@ -42,23 +42,18 @@ export default function Organisation() {
       units: group.units
         .map((unit) => {
           const staff = people.filter(
-            (p) =>
-              p.dept === unit &&
-              (unit !== 'Corporate' ||
-                ['ceo', 'coo', 'oversea', 'manager', 'reviewer'].includes(
-                  p.id,
-                )),
+            (p) => p.dept === unit,
           )
           const label =
             unit === 'Corporate'
-              ? 'Executive and M&E offices'
+              ? 'Executive, M&E and governance offices'
               : unit === 'EBT OB'
                 ? 'EBT OB · Outside Broadcast'
                 : departmentLabel(unit)
           return {
             label,
             staff: staff.filter((p) =>
-              [group.name, label, p.name, p.role]
+              [group.name, label, p.name, p.role, reportsTo(p.id)?.name]
                 .join(' ')
                 .toLowerCase()
                 .includes(needle),
@@ -92,7 +87,7 @@ export default function Organisation() {
                   {unit.staff.map((p) => (
                     <li key={p.id}>
                       <span className="staff-initials" aria-hidden>{p.name.split(' ').slice(0, 2).map(part => part[0]).join('')}</span>
-                      <span><strong>{p.name}</strong><small>{p.role}</small></span>
+                      <span><strong>{p.name}</strong><small>{p.role}</small><small>Reports to · {reportsTo(p.id)?.name ?? (p.id === 'chair' ? 'Board of Directors' : 'Not specified')}</small></span>
                     </li>
                   ))}
                 </ul>

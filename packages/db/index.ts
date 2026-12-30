@@ -29,6 +29,12 @@ export async function connect({url,dir='.demo/db',backupDir}:DBConfig):Promise<E
  }
  if(dir!=='memory://') await mkdir(dir,{recursive:true,mode:0o700})
  const local=await PGlite.create(dir)
+ if(process.env.ZBC_PRIVATE_EXPORT === '1' && dir !== 'memory://'){
+   try {
+     const { snapshot } = await import('../../cloudflare/source-snapshot.mjs')
+     await snapshot(local)
+   } catch(error) { await local.close(); throw error }
+ }
  if(backupDir){
    try{
      const {rows}=await local.query<{needed:boolean}>("SELECT to_regclass('meridian.head') IS NOT NULL AND to_regclass('meridian.project') IS NULL AS needed")
@@ -113,7 +119,7 @@ export class Store<S>{
      return {revision:v.revision,state:v.data}
    })
  }
- async change(expected:number|null, actor:string, action:string, transform:(state:S)=>S | Promise<S>,presenter='presenter',file?:{digest:string;bytes:Buffer}){
+ async change(expected:number|null, actor:string, action:string, transform:(state:S)=>S | Promise<S>,presenter='presenter',file?:{digest:string;bytes:Buffer}|{digest:string;bytes:Buffer}[]){
    return this.tx(async q=>{
      const [head]=await q<Head>('SELECT revision,digest FROM meridian.head WHERE tenant=$1 FOR UPDATE',[this.tenant])
      if(!head)throw new Error('No tenant head.')
@@ -134,7 +140,7 @@ export class Store<S>{
            await q('INSERT INTO meridian.operational_matter(tenant,id,project_id,record) VALUES ($1,$2,$3,$4) ON CONFLICT(tenant,id) DO UPDATE SET project_id=excluded.project_id,record=excluded.record',[this.tenant,issue.id,issue.projectId??null,JSON.stringify(issue)])
        }
      }
-     if(file)await q('INSERT INTO meridian.minutes_file(tenant,digest,contents) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[this.tenant,file.digest,file.bytes])
+     for(const item of (Array.isArray(file)?file:file?[file]:[]))await q('INSERT INTO meridian.minutes_file(tenant,digest,contents) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[this.tenant,item.digest,item.bytes])
      return this.append(q,head,state,{actor,action,presenter})
    })
  }
@@ -162,3 +168,4 @@ export async function clearDemo(db:Engine){
  // This privileged operation is deliberately absent from the HTTP transport.
  await db.transaction(async q=>{await q('DELETE FROM meridian.head WHERE tenant=$1',[TENANT])})
 }
+

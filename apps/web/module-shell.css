@@ -152,9 +152,14 @@
 .mod-role b { color: var(--ink); font-weight: 600; }
 .mod-role small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .shell-account-chevron { margin-left: auto; flex: none; }
-.shell-switch { position: relative; display: grid; place-items: center; width: 24px; height: 44px; color: var(--muted); }
-.shell-switch:focus-within { outline: 2px solid var(--focus); }
-.shell-switch select:not([multiple]) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.shell-test-switch {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex: none; min-height: 40px; margin-top: auto; border: 1px solid var(--line);
+  border-radius: 8px; color: var(--ink); background: white; font-size: 13px;
+}
+.shell-test-switch:focus-within { outline: 2px solid var(--focus); }
+.shell-test-switch select:not([multiple]) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.shell-test-switch + .shell-profile { margin-top: 0; }
 .shell-bell { position: relative; margin-left: auto; }
 .shell-count {
   position: absolute;
@@ -218,7 +223,7 @@
 .shell-results h3, .shell-results p { padding: 8px 12px; font-size: 13px; }
 .shell-results button { overflow-wrap: anywhere; }
 .shell-results small { flex: none; }
-@media (min-width: 961px) {
+@media (min-width: 768px) {
   .mod-app {
     display: grid;
     grid-template-columns: var(--module-rail) minmax(0, 1fr);
@@ -254,7 +259,7 @@
   }
   .mod-compact .mod-sidebar nav { scrollbar-width: none; }
 }
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   .mod-sidebar, .shell-search kbd { display: none; }
   .mod-mobile { display: grid; }
   .mod-icon { width: 44px; height: 44px; }

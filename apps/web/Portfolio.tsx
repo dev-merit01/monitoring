@@ -1,7 +1,9 @@
+import Calendar from "./CheckpointCalendar"
+import {Objectives, ScopeForm, Submission, useObjectives} from './ProjectCheckpoints'
 import {Choice, Portrait, projectTitle} from './PortfolioControls'
 import { PortfolioRegister, health, severity, projectPillar, projectProvince } from './PortfolioRegister'
 import {FolderKanban, CircleCheck, Clock3, Flag, Plus} from '../../packages/ui/icons'
-import { useState, type ReactNode, type FormEvent } from 'react'
+import { useRef, useState, type ReactNode, type FormEvent } from 'react'
 import {
   Badge,
   Button,
@@ -19,8 +21,8 @@ import {
   emptyPortfolio,
   canWork,
 
-  sources,
-  supervises,
+  sourceChoices, mayChangeScope, confirmsSeverity, milestoneWeights,
+  supervises, issueRecipient,
   type Issue,
   type Project,
 } from '../../modules/portfolio/workflow'
@@ -41,20 +43,28 @@ function Input({
   type = 'text',
   value = '',
   required = true,
+  placeholder, narrative = false,
 }: {
   name: string
   label: string
   type?: string
   value?: string
+  placeholder?: string
+  narrative?: boolean
   required?: boolean
 }) {
   if (name==='sites' || name==='site') return <div><Field label={label}><input name={name} list={'stations-'+name} defaultValue={value} required={required}/></Field>
     <datalist id={'stations-'+name}>{['Harare - Pockets Hill','Bulawayo - Montrose','Nationwide'].map(site=><option key={site} value={site}/>)}</datalist></div>
-  if (['scope','description','note','plan'].includes(name)) return <Field label={label}><textarea name={name} defaultValue={value} rows={3} required={required}/></Field>
+  if (['scope','description','note','plan'].includes(name)) {
+    const long = narrative || name !== 'note'
+    const hint = long ? (name==='note' ? 'Describe the work completed, the result and the evidence that supports it.' : 'Provide full operational context, affected stations or services, and immediate actions taken.') : undefined
+    return <Field label={label} hint={hint}><textarea name={name} defaultValue={value} rows={long?4:2} maxLength={1000} required={required}/></Field>
+  }
   return (
     <Field label={label}>
       <input
         name={name}
+        placeholder={placeholder}
         type={type}
         defaultValue={value}
         step={type === 'number' ? 'any' : undefined}
@@ -110,7 +120,8 @@ function CommandForm({
         continue
       }
       if (['province','dueTime'].includes(k) && !v) continue
-      values[k] = ['value', 'budget', 'baseline', 'target','progress','expenditure'].includes(k)
+      if(k==='weight' && v==='') continue
+      values[k] = ['weight','value', 'budget', 'baseline', 'target','progress','expenditure'].includes(k)
         ? Number(v)
         : String(v)
     }
@@ -161,8 +172,8 @@ function History({ record }: { record: Issue | Project }) {
           .reverse()
           .map((h, n) => (
             <li key={n}>
-              <Portrait id={h.by}/><div><strong>{h.action}</strong><small><time dateTime={h.timestamp??h.date}>{h.timestamp?auditTime.format(new Date(h.timestamp)):h.date}</time> · {label(h.by)}</small><p>{h.note}</p></div>{' '}
-              <EvidenceLink file={h.file} />
+              {roster[h.by] && <Portrait id={h.by}/>}<div><strong>{h.action}</strong><small><time dateTime={h.timestamp??h.date}>{h.timestamp && Number.isFinite(Date.parse(h.timestamp))?auditTime.format(new Date(h.timestamp)):h.date}</time> · {roster[h.by]?.name??h.by}</small><p>{h.note}</p>{h.expenditure!==undefined && <small>Expenditure · {h.expenditure.toLocaleString()}</small>}</div>{' '}
+              {(h.files??(h.file?[h.file]:[])).map((f,i)=><EvidenceLink key={i} file={f}/>)}
             </li>
           ))}
       </ol>
@@ -193,7 +204,7 @@ function Action({
       <CommandForm x={x} op={op} id={record.id} action={title} extra={extra} after={()=>setOpen(false)}>
         {children}
         <Input
-          name="note"
+          name="note" narrative={['submit','deliver','measure'].includes(op)}
           label={
             op === 'submit' || op === 'deliver' || op === 'measure'
               ? 'Evidence reference and findings'
@@ -208,52 +219,485 @@ function Action({
     </>
   )
 }
-function Proposal({
+function CreationWizard({
   x,
+  project,
   sourceId,
-  after,
+  close,
+  inspect,
 }: {
   x: Screen
+  project: boolean
   sourceId?: string
-  after: () => void
+  close: () => void
+  inspect: (id: string) => void
 }) {
-  const [currency,setCurrency]=useState('USD')
+  const stages = project
+    ? ['Identity', 'Ownership & Budget', 'RBM Results', 'Deliverables']
+    : ['Issue Overview', 'Impact & Escalation', 'Evidence & Root Cause']
+  const [stage, setStage] = useState(0),
+    [saved, setSaved] = useState<Record<string, string>>({}),
+    [error, setError] = useState('')
+  const [receipt, setReceipt] = useState<{
+    prior: string[]
+    title: string
+    owner: string
+    pillar: string
+    value: string
+  } | null>(null)
+  const form = useRef<HTMLFormElement>(null),
+    plan = useObjectives()
+  const records = project
+    ? x.state.portfolio?.projects
+    : x.state.portfolio?.issues
+  const created =
+    receipt &&
+    records?.find(
+      (r) =>
+        !receipt.prior.includes(r.id) &&
+        r.title === receipt.title &&
+        r.owner === receipt.owner,
+    )
   const source =
     x.state.portfolio?.issues.find((i) => i.id === sourceId) ??
     x.state.matters.find((m) => m.id === sourceId)
+  const last = stage === stages.length - 1,
+    skippable = stage === 2
+  const pillarOptions = pillars.map((v, i) => 'RBM ' + (i + 1) + ' - ' + v)
+  const officerOptions = personOptions(
+    people.filter(
+      (p) => canAssign(x.actor, p.id) && (!project || p.id !== 'manager'),
+    ),
+  )
+  const sponsors = personOptions(
+    people.filter(
+      (p) =>
+        canSponsor(p.id) && (!project || p.person !== identity(x.actor).person),
+    ),
+  )
+  function move(next: number) {
+    setStage(next)
+    setError('')
+  }
+  async function advance(skip = false) {
+    const node = form.current
+    if (!node || x.busy || (!skip && !node.reportValidity())) return
+    const data = new FormData(node),
+      f = { ...saved }
+    for (const [key, value] of data)
+      if (typeof value === 'string') f[key] = value.trim()
+    if (project && stage === 1 && f.end < f.start) {
+      setError('Target completion must be on or after the start date.')
+      return
+    }
+    if (!project && stage === 1 && f.due < f.incident) {
+      setError('Resolution deadline must be on or after the incident date.')
+      return
+    }
+    if (!project && stage === 1 && /Meeting/.test(f.source) && !f.reference) {
+      setError('Enter a source reference for the meeting.')
+      return
+    }
+    if (skip && project)
+      for (const k of [
+        'scope',
+        'output',
+        'outcome',
+        'indicator',
+        'unit',
+        'baseline',
+        'target',
+        'period',
+      ])
+        delete f[k]
+    if (!last) {
+      setSaved(f)
+      move(stage + 1)
+      return
+    }
+    const notes = (...parts: (string | undefined)[]) =>
+      parts.filter(Boolean).join('\n')
+    const scope = notes(
+      f.scope || source?.title || f.title,
+      f.notes && 'Project notes: ' + f.notes,
+    )
+    const description = notes(
+      f.impact,
+      'Strategic pillar: ' + f.pillar,
+      'Incident date: ' + f.incident,
+      'Escalation sponsor: ' + (roster[f.sponsor]?.name ?? f.sponsor),
+      !skip && f.evidenceNote ? 'Evidence notes: ' + f.evidenceNote : '',
+    )
+    if ((project ? scope : description).length > 1000) {
+      setError(
+        'The combined record notes exceed 1,000 characters. Shorten the notes before submitting.',
+      )
+      return
+    }
+    const file = skip ? undefined : data.get('file')
+    const command = project
+      ? {
+          op: 'propose',
+          sourceId,
+          title: f.title,
+          pillar: f.pillar,
+          province: f.province,
+          sites: f.sites,
+          owner: f.owner,
+          sponsor: f.sponsor,
+          start: f.start,
+          end: f.end,
+          contact: f.contact,
+          currency: 'USD',
+          budget: Number(f.budget),
+          scope,
+          output: f.output || 'Verified project deliverables',
+          outcome: f.outcome || 'Approved checkpoints completed',
+          indicator: f.indicator || 'Verified physical completion',
+          unit: f.unit || '%',
+          baseline: Number(f.baseline || 0),
+          target: Number(f.target || 100),
+          period: f.period || 'Per checkpoint',
+          objectives: plan.objectives,
+        }
+      : {
+          op: 'issue',
+          title: f.title,
+          province: f.province,
+          site: f.site,
+          owner: f.owner,
+          due: f.due,
+          dueTime: f.dueTime || undefined,
+          contact: f.contact || undefined,
+          priority: f.priority,
+          source: f.source,
+          reference: f.reference || '',
+          description,
+          plan: f.plan,
+          cause: skip ? '' : f.cause || '',
+          directorate: f.directorate || identity(f.owner).dept,
+          category: f.category || undefined,
+          ...(file instanceof File && file.size ? { file } : {}),
+        }
+    const prior = (records ?? []).map((r) => r.id)
+    if (
+      await x.run(
+        { type: 'portfolio', ...command },
+        project ? 'Project created.' : 'Arising matter logged.',
+      )
+    ) {
+      setReceipt({
+        prior,
+        title: f.title,
+        owner: f.owner,
+        pillar: f.pillar,
+        value: project
+          ? 'USD ' + Number(f.budget).toLocaleString()
+          : severityOptions.find((o) => o.value === f.priority)!.label,
+      })
+    }
+  }
+  const panels = project
+    ? [
+        <>
+          <Input name="title" label="Project title" value={source?.title} />
+          <Select
+            name="pillar"
+            label="Strategic pillar"
+            options={pillarOptions}
+          />
+          <Select name="province" label="Province" options={provinces} />
+          <Input name="sites" label="Station / site" />
+          <Field
+            label={
+              <>
+                Project Notes <small className="pf-optional">Optional</small>
+              </>
+            }
+          >
+            <textarea name="notes" rows={2} maxLength={350} />
+          </Field>
+        </>,
+        <>
+          <div className="field">
+            <span>Creating Manager</span>
+            <strong>
+              <Portrait id={x.actor} /> {label(x.actor)}
+            </strong>
+          </div>
+          <Select
+            name="owner"
+            label="Assigned project officer"
+            options={officerOptions}
+          />
+          <Select name="sponsor" label="Approving sponsor" options={sponsors} />
+          <Field
+            label={
+              <>
+                Owner Contact <small className="pf-optional">Optional</small>
+              </>
+            }
+          >
+            <input name="contact" maxLength={150} />
+          </Field>
+          <Input name="start" label="Start date" type="date" />
+          <Input name="end" label="Target completion date" type="date" />
+          <Field label="Total approved CapEx (USD)">
+            <input
+              name="budget"
+              type="number"
+              min="0"
+              max="1000000000000"
+              step=".01"
+              required
+            />
+          </Field>
+        </>,
+        <>
+          <p className="pf-wide">
+            Skip to track verified completion from 0% to 100% at each
+            checkpoint.
+          </p>
+          <Input
+            name="scope"
+            label="Project scope"
+            required={false}
+            value={
+              source &&
+              ('description' in source ? source.description : source.resolution)
+            }
+          />
+          {[
+            ['output', 'Planned output'],
+            ['outcome', 'Intended outcome'],
+            ['indicator', 'Outcome indicator'],
+            ['unit', 'Measurement unit'],
+            ['baseline', 'Baseline'],
+            ['target', 'Target'],
+            ['period', 'Reporting period'],
+          ].map(([k, l]) => (
+            <Input
+              key={k}
+              name={k}
+              label={l}
+              required={false}
+              type={['baseline', 'target'].includes(k) ? 'number' : 'text'}
+            />
+          ))}
+        </>,
+        <Objectives plan={plan} start={saved.start} end={saved.end} />,
+      ]
+    : [
+        <>
+          <Input name="title" label="Matter title" />
+          <Select
+            name="pillar"
+            label="Strategic pillar"
+            options={pillarOptions}
+          />
+          <Segments
+            name="priority"
+            label={
+              confirmsSeverity(x.actor, x.actor)
+                ? 'Severity'
+                : 'Proposed Severity'
+            }
+            choices={severityOptions.filter((v) => v.value !== 'Low')}
+            initial="Normal"
+          />
+          {!confirmsSeverity(x.actor, x.actor) && (
+            <small>Confirmed by Department Manager</small>
+          )}
+          <Select name="province" label="Province" options={provinces} />
+          <Input name="site" label="Station / affected service" />
+          <Select
+            name="directorate"
+            label="Directorate"
+            options={directorates}
+            optional
+          />
+          <Select
+            name="category"
+            label="Category"
+            options={categories}
+            optional
+          />
+        </>,
+        <>
+          <Input
+            name="incident"
+            label="Incident date"
+            type="date"
+            value={portfolioToday()}
+          />
+          <Input name="due" label="Resolution deadline" type="date" />
+          <Input
+            name="dueTime"
+            label="SLA time (Harare)"
+            type="time"
+            required={false}
+          />
+          <Input name="contact" label="Owner contact" required={false} />
+          <Select
+            name="owner"
+            label="Assigned officer"
+            options={officerOptions}
+          />
+          <Select
+            name="sponsor"
+            label="Escalation sponsor"
+            options={sponsors}
+          />
+          <Select name="source" label="Source" options={[...sourceChoices]} />
+          <Input name="reference" label="Source Reference" required={false} />
+          <Field label="Immediate operational impact">
+            <textarea name="impact" rows={2} required maxLength={500} />
+          </Field>
+          <Input name="plan" label="Immediate action taken" />
+        </>,
+        <>
+          {!x.offline && <EvidenceInput />}
+          <Field label="Supporting evidence notes">
+            <textarea name="evidenceNote" rows={2} maxLength={300} />
+          </Field>
+          <Field label="Root cause analysis">
+            <textarea name="cause" rows={4} maxLength={1000} />
+          </Field>
+        </>,
+      ]
   return (
-    <CommandForm
-      x={x}
-      op="propose"
-      action="Create project"
-      extra={sourceId ? { sourceId } : {}}
-      after={after}
+    <Drawer
+      className="pf-create pf-flow"
+      title={
+        receipt
+          ? project
+            ? 'Project Created Successfully!'
+            : 'Arising Matter Logged Successfully!'
+          : project
+            ? 'Create New Project'
+            : 'Log Arising Matter'
+      }
+      onClose={() => {
+        if (!x.busy) close()
+      }}
+      kicker={
+        receipt ? (
+          <CircleCheck className="pf-success-check" aria-hidden="true" />
+        ) : undefined
+      }
+      subtitle={
+        !receipt
+          ? 'Step ' +
+            (stage + 1) +
+            ' of ' +
+            stages.length +
+            ' • ' +
+            (stages.length - stage - 1) +
+            ' steps remaining'
+          : undefined
+      }
+      footer={
+        receipt ? (
+          <>
+            <Button onClick={close}>Done</Button>
+            <Button
+              variant="primary"
+              disabled={!created}
+              onClick={() => created && inspect(created.id)}
+            >
+              View {project ? 'Project' : 'Matter'} Details
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              disabled={x.busy}
+              onClick={() => (stage ? move(stage - 1) : close())}
+            >
+              {stage ? '← Back' : 'Cancel'}
+            </Button>
+            <div>
+              {skippable && (
+                <Button
+                  disabled={x.busy}
+                  variant="quiet"
+                  onClick={() => advance(true)}
+                >
+                  {last ? 'Skip & Submit Matter' : 'Skip this step'}
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                type="submit"
+                form="pf-create-record"
+                disabled={x.busy || (project && last && plan.total !== 100)}
+              >
+                {last
+                  ? project
+                    ? 'Create Project'
+                    : 'Submit Matter'
+                  : 'Next →'}
+              </Button>
+            </div>
+          </>
+        )
+      }
     >
-      {source && <p>Originating matter · {source.id}</p>}
-      <h3>Project identity</h3>
-      <Input name="title" label="Project title" value={source?.title}/>
-      <Select name="pillar" label="Strategic pillar" options={['RBM 1 - Digitization','RBM 2 - Transmission','RBM 3 - Content','RBM 4 - Revenue',...pillars]}/>
-      <Select name="province" label="Province" options={provinces}/>
-      <Input name="sites" label="Station / site and dependencies" required={false}/>
-      <h3>Ownership &amp; timeline</h3>
-      <Select name="owner" label="Project manager" options={personOptions(people.filter(p=>canAssign(x.actor,p.id)))}/>
-      <Select name="sponsor" label="Approving sponsor" options={personOptions(people.filter(p=>p.person!==identity(x.actor).person && canSponsor(p.id)))}/>
-      <Input name="contact" label="Owner contact (email or extension)" required={false}/>
-      <Input name="start" label="Start date" type="date"/>
-      <Input name="end" label="Target completion date" type="date"/>
-      <h3>Financial allocation</h3>
-      <div className="field"><span>Currency</span><Choice label="Currency" value={currency} change={setCurrency} options={['USD','ZWG']}/><input type="hidden" name="currency" value={currency}/></div>
-      <label className="field">CapEx budget<span className="pf-money"><b aria-hidden="true">{currency==='USD'?'$':'ZWG'}</b><input aria-label="CapEx budget" name="budget" type="number" min="0" step=".01" max="1000000000000" required/></span></label>
-      <Input name="scope" label="Initial milestone / scope summary" value={source && ('description' in source?source.description:source.resolution)}/>
-      <h3>Results &amp; reporting</h3>
-      <Input name="output" label="Planned output"/>
-      <Input name="outcome" label="Intended outcome"/>
-      <Input name="indicator" label="Outcome indicator" />
-      <Input name="unit" label="Measurement unit" />
-      <Input name="baseline" label="Baseline" type="number" />
-      <Input name="target" label="Target" type="number" />
-      <Input name="period" label="Reporting period" />
-    </CommandForm>
+      {receipt ? (
+        <dl className="pf-receipt">
+          {Object.entries({
+            Title: receipt.title,
+            'Strategic pillar': receipt.pillar,
+            'Assigned officer': label(receipt.owner),
+            [project ? 'Approved CapEx' : 'Severity']: receipt.value,
+          }).map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <>
+          <ol className="pf-tracker" aria-label="Creation steps">
+            {stages.map((v, i) => (
+              <li
+                key={v}
+                aria-current={stage === i ? 'step' : undefined}
+                data-done={stage > i}
+              >
+                <b>{i + 1}</b>
+                <span>{v}</span>
+              </li>
+            ))}
+          </ol>
+          <form
+            id="pf-create-record"
+            className="pf-form"
+            ref={form}
+            onSubmit={(e) => {
+              e.preventDefault()
+              void advance()
+            }}
+          >
+            {panels.map((panel, i) => (
+              <fieldset
+                className="pf-stage"
+                key={stages[i]}
+                hidden={stage !== i}
+                disabled={stage !== i}
+              >
+                <legend>{stages[i]}</legend>
+                {panel}
+              </fieldset>
+            ))}
+            {(error || x.requestError) && (
+              <p role="alert">{error || x.requestError}</p>
+            )}
+          </form>
+        </>
+      )}
+    </Drawer>
   )
 }
 function RelatedActions({ x, id }: { x: Screen; id: string }) {
@@ -263,9 +707,9 @@ function RelatedActions({ x, id }: { x: Screen; id: string }) {
   )
   return (
     <>
-      <Button onClick={() => x.go('projects', 'propose/' + id)}>
+      {(canSponsor(x.actor)||x.actor==='secretary') && <Button onClick={() => x.go('projects', 'propose/' + id)}>
         Create New Project
-      </Button>
+      </Button>}
       {projects.length > 0 && (
         <>
           <Button onClick={()=>setLinking(true)}>Link to an existing project</Button>
@@ -311,12 +755,12 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
       <IssueSummary issue={i}/>
 
       <dl className="pf-facts">{Object.entries({Directorate:i.directorate,'Root cause':i.cause,Mitigation:i.plan,'Owner contact':contact(i.owner,i.contact)}).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'Awaiting assessment'}</dd></div>)}</dl>
-      {i.description.trim().toLowerCase()!==i.title.trim().toLowerCase() && <p>{i.description}</p>}
+      {i.description.trim().toLowerCase()!==i.title.trim().toLowerCase() && <p style={{whiteSpace:'pre-line'}}>{i.description}</p>}
       <dl className="pf-facts">
         {Object.entries({
           Source: i.source,
           Reference: i.reference || '—',
-          Priority: i.priority,
+          [i.severityConfirmation==='Proposed'?'Proposed Severity':'Severity']: severityOptions.find(o=>o.value===i.priority)?.label,
           'Reported by': label(i.reporter),
 
           'Escalated to': i.escalatedTo ? label(i.escalatedTo) : '—',
@@ -343,7 +787,8 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
       {review && i.status === 'Resolved' && (
         <Action x={x} record={i} op="reopen" title="Reopen matter" />
       )}
-      {(owner || review || i.reporter === x.actor) &&
+      {i.escalatedTo===x.actor && i.status!=='Resolved' && <Action x={x} record={i} op="decideEscalation" title="Record escalation decision"/>}
+      {(owner || review || i.reporter === x.actor || i.escalatedTo===x.actor) &&
         i.status !== 'Resolved' && (
           <Action x={x} record={i} op="escalate" title="Escalate matter">
             <Select
@@ -351,7 +796,7 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
               label="Escalate to"
               options={personOptions(
                 people.filter(
-                  (p) => p.id !== x.actor && (supervises(p.id, i.owner) || ['ceo','chair'].includes(p.id)),
+                  (p) => issueRecipient(p.id,i,x.actor),
                 ),
               )}
             />
@@ -374,9 +819,12 @@ function IssueDetail({ x, i }: { x: Screen; i: Issue }) {
   )
 }
 function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
+  const views=['Weighted Deliverables & Evidence','Checkpoint Calendar','Audit & Activity Log']
+  const [tab,setTab]=useState(views[0])
   const [linkedBoard,setLinkedBoard]=useState('')
   const linkedMatter=x.state.matters.find(m=>m.id===linkedBoard)
   const [adding,setAdding]=useState(false)
+  const [returnId,setReturnId]=useState('')
   const d = x.state.portfolio ?? emptyPortfolio(),
     active = p.status === 'Active',
     owner = p.owner === x.actor,
@@ -388,7 +836,42 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
   return (
     <>
       <ProjectSummary project={p}/>
+      <div className="pf-detail-tabs" role="tablist" aria-label="Project detail views">
+        {views.map((name,index)=><button type="button" role="tab" id={'detail-tab-'+index} aria-controls="project-detail-panel" tabIndex={tab===name?0:-1}
+          key={name} aria-selected={tab===name} onClick={()=>setTab(name)} onKeyDown={e=>{
+            const offset={ArrowRight:1,ArrowLeft:-1,Home:-index,End:views.length-1-index}[e.key as 'ArrowRight'|'ArrowLeft'|'Home'|'End']
+            if(offset===undefined)return
+            e.preventDefault()
+            const next=(index+offset+views.length)%views.length
+            setTab(views[next])
+            e.currentTarget.parentElement?.querySelectorAll('button')[next].focus()
+          }}>{name}</button>)}
+      </div><div className="stack" role="tabpanel" id="project-detail-panel" aria-labelledby={'detail-tab-'+views.indexOf(tab)}>
+      {tab==='Checkpoint Calendar' && <Calendar x={x} project={p}/>}
+      {tab==='Audit & Activity Log' && <History record={p}/>}
+      {tab==='Weighted Deliverables & Evidence' && <>
+      <h3>Weighted deliverables</h3>
+      {!p.milestones.length && <p>No deliverables have been assigned yet.</p>}
 
+      {p.milestones.map((m,index) => (
+        <section key={m.id} className="pf-item">
+          <strong>{m.title}</strong>
+          <p>
+            {formatPercent(milestoneWeights(p)[index])}% weight · {milestoneStatus(m)} · {label(m.owner)} · {m.due}
+          </p>
+          {p.history.filter(h=>h.milestones?.includes(m.id) || (h.action==='deliver' && h.note.startsWith(m.id+' · '))).slice(-1).map((h,n)=><div className="pf-review-card" key={n}>
+            <strong>{m.status==='Submitted'?'Pending Verification':'Implementation evidence'}</strong><p>{m.evidence}</p>
+            {h.file && /\.(jpg|jpeg|png)$/i.test(h.file.name) && <img className="pf-proof" alt={h.file.name} src={'/api/evidence/'+h.file.digest}/>}
+            {(h.files??(h.file?[h.file]:[])).map((f,i)=><EvidenceLink key={i} file={f}/>)}{h.expenditure!==undefined && <small>Submission expenditure · {p.currency} {h.expenditure.toLocaleString()}</small>}
+          </div>)}
+          {m.returned && <p className="pf-state" data-state="Returned" role="status">Returned · {m.returnReason||'See the audit log.'}</p>}
+          {active && m.status==='Submitted' && x.actor==='manager' && identity(x.actor).person!==identity(m.owner).person && <div className="pf-plan-tools">
+            <Button disabled={x.busy} onClick={()=>x.run({type:'portfolio',op:'verify',id:p.id,milestone:m.id,note:'Evidence approved by M&E.'},'Checkpoint verified.')}>Approve &amp; Verify</Button>
+            <Button onClick={()=>setReturnId(m.id)}>Return Update</Button>
+            {returnId===m.id && <CommandForm x={x} op="revise" id={p.id} extra={{milestone:m.id}} action="Confirm return" after={()=>setReturnId('')}><Input name="note" label="Return Reason"/></CommandForm>}
+          </div>}
+        </section>
+      ))}
       <section><h3>Provincial delivery</h3><ul>{(p.sites||'Site breakdown pending').split(';').map((site,n)=><li key={n}>{site.trim()}</li>)}</ul></section>
       <p><strong>Owner contact</strong> · {contact(p.owner,p.contact)}</p>
       <p>{p.scope}</p>
@@ -422,74 +905,10 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
           />
         </Action>
       )}
-      <h3>
-        Milestones ·{' '}
-        {p.milestones.filter((m) => m.status === 'Verified').length} of{' '}
-        {p.milestones.length} verified
-      </h3>
-      {p.milestones.map((m) => (
-        <section key={m.id} className="pf-item">
-          <strong>{m.title}</strong>
-          <p>
-            {m.status==='Verified'?'Completed':m.status==='Submitted'?'Awaiting verification':m.phase??'Upcoming'} · {label(m.owner)} · {m.due}
-          </p>
-          {m.evidence && <p>{m.evidence}</p>}
-          {active && m.status === 'Assigned' && m.owner === x.actor && (
-            <Action
-              x={x}
-              record={p}
-              op="deliver"
-              extra={{ milestone: m.id }}
-              title="Submit milestone"
-            />
-          )}
-          {active &&
-            m.status === 'Submitted' &&
-            x.actor !== m.owner &&
-            [p.sponsor, 'manager', 'reviewer'].includes(x.actor) && (
-              <>
-                <Action
-                  x={x}
-                  record={p}
-                  op="verify"
-                  extra={{ milestone: m.id }}
-                  title="Verify milestone"
-                />
-                <Action
-                  x={x}
-                  record={p}
-                  op="revise"
-                  extra={{ milestone: m.id }}
-                  title="Return milestone"
-                />
-              </>
-            )}
-        </section>
-      ))}
-      {active && owner && (
-        <>
-          <Button onClick={()=>setAdding(true)}>Add milestone</Button>
-          {adding && <Drawer title="Add milestone" onClose={()=>setAdding(false)}>
-          <CommandForm x={x} op="milestone" id={p.id} action="Assign milestone" after={()=>setAdding(false)}>
-            <Input name="title" label="Deliverable" />
-            <Select
-              name="owner"
-              label="Assigned employee"
-              options={personOptions(
-                people.filter(
-                  (v) =>
-                    canWork(v.id) &&
-                    (x.actor === 'manager' ||
-                      v.id === x.actor ||
-                      (v.dept !== 'Corporate' &&
-                        v.dept === identity(x.actor).dept)),
-                ),
-              )}
-            />
-            <Input name="due" label="Due date" type="date" />
-          </CommandForm>
-        </Drawer>}</>
-      )}
+      {mayChangeScope(x.actor,p) && ['Active','Proposed'].includes(p.status) && <>
+        <Button onClick={()=>setAdding(true)}>+ Add Objective / Scope Change</Button>
+        {adding && <Drawer title="Add objective / scope change" onClose={()=>setAdding(false)}><ScopeForm x={x} p={p} close={()=>setAdding(false)}/></Drawer>}
+      </>}
       {active &&
         sponsor &&
         milestonesVerified(p) && (
@@ -536,7 +955,7 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
         </Button>
       ))}
       {linkedMatter && <Drawer title={linkedMatter.title} onClose={()=>setLinkedBoard('')}><p>{linkedMatter.id}</p><p>{linkedMatter.resolution}</p></Drawer>}
-      <History record={p} />
+      </>}</div>
     </>
   )
 }
@@ -545,7 +964,8 @@ export default function PortfolioScreen(x: Screen) {
   const d = x.state.portfolio ?? emptyPortfolio(),
     projects = x.page === 'projects',
     stats = issueMetrics(d, portfolioToday())
-  const [selected, select] = useState(x.returnId ?? '')
+  const [localSelection, select] = useState('')
+  const selected = localSelection || x.returnId || ''
   const i = d.issues.find((i) => i.id === selected),
     p = d.projects.find((p) => p.id === selected)
   const [quick,setQuick]=useState('')
@@ -633,26 +1053,26 @@ export default function PortfolioScreen(x: Screen) {
     <section className="stack pf-workspace">
       <PageTitle
         title="Activities and Issues" subtitle="Strategic RBM projects and executive escalations"
-        actions={canWork(x.actor)&&<Button variant="primary" onClick={()=>select('new')}><Plus size={16}/>{projects?'Create New Project':'Log Arising Matter'}</Button>}
+        actions={(projects?canSponsor(x.actor):canWork(x.actor))&&<Button variant="primary" onClick={()=>select('new')}><Plus size={16}/>{projects?'Create New Project':'Log Arising Matter'}</Button>}
       />
       <PortfolioRegister records={projects ? d.projects : d.issues} projects={projects} actor={x.actor}
-        today={portfolioToday()} details={select} progress={setQuick} convert={id=>x.go('projects','propose/'+id)}>
-      <nav className="pf-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><a key={id} href={(x.offline?'#?':'?')+'tab='+(id==='projects'?'projects':'matters')} aria-current={id===x.page?'page':undefined} onClick={e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();x.go(String(id))}}>{title} <b>({count})</b></a>)}</nav>
+        today={portfolioToday()} details={id=>x.go(x.page,id)} progress={setQuick} convert={id=>x.go('projects','propose/'+id)}>
+      <nav className="aq-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><a key={id} href={(x.offline?'#?':'?')+'tab='+(id==='projects'?'projects':'matters')} aria-current={id===x.page?'page':undefined} onClick={e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();x.go(String(id))}}>{title} <b>{count}</b></a>)}</nav>
       </PortfolioRegister>
       {quickRecord && <Drawer className="pf-update" title={quickRecord.status==='Proposed'?'Approve proposal':'Update Progress'} subtitle={projectTitle(quickRecord.title)} onClose={()=>setQuick('')}>
         {quickRecord.status==='Proposed' ? <CommandForm x={x} op="approve" id={quick} action="Approve" after={()=>setQuick('')}><Input name="note" label="Approval note"/></CommandForm> :
-        <ProgressUpdate x={x} project={quickRecord} close={()=>setQuick('')}/>}
+        <Submission x={x} project={quickRecord} close={()=>setQuick('')}/>}
         {x.requestError && <p role="alert">{x.requestError}</p>}</Drawer>}
       {quickIssue && <Drawer className="pf-update" title="Update Matter" subtitle={quickIssue.title} onClose={()=>setQuick('')}>
         <MatterUpdate x={x} issue={quickIssue} close={()=>setQuick('')}/>
         {x.requestError && <p role="alert">{x.requestError}</p>}</Drawer>}
-      {(create || i || p) && (
-        <Drawer
-          className={create?'pf-create':'pf-detail'}
-          subtitle={create?(projects?'Define the project, assign ownership and set its budget.':'Record the impact, assign a resolver and set the SLA target.'):undefined}
-          kicker={create?<span className="pf-icon"><FolderKanban size={18}/></span>:<div className="pf-kicker"><small>{selected}</small><span className="record-tag" data-status={p?health(p):severity(i!)}>{p?health(p):severity(i!)}</span></div>}
-          footer={!create && <><Button onClick={dismiss}>Close</Button>{i && (i.owner===x.actor||supervises(x.actor,i.owner)) && <Button onClick={()=>x.go('projects','propose/'+i.id)}>Convert to Project</Button>}
-            {((p && p.status==='Active' && (p.owner===x.actor||supervises(x.actor,p.owner))) || (i && (i.owner===x.actor||supervises(x.actor,i.owner)))) && <Button variant="primary" onClick={()=>setQuick(selected)}>{p?'Update Progress':'Update Status'}</Button>}</>}
+      {create && <CreationWizard key={x.page+selected} x={x} project={projects} sourceId={selected.split('/')[1]} close={dismiss} inspect={id=>{select('');x.go(x.page,id)}}/>}
+      {(i || p) && !create && (
+        <Drawer className={p?'pf-detail pf-project-detail':'pf-detail'}
+          kicker={<div className="pf-kicker"><small>{selected}</small>{p && <small>{projectPillar(p)}</small>}<span className="record-tag" data-status={p?health(p):severity(i!)}>{p?health(p):severity(i!)}</span></div>}
+          footer={!create && <><Button onClick={dismiss}>Close</Button>{i && canSponsor(x.actor) && (i.owner===x.actor||supervises(x.actor,i.owner)) && <Button onClick={()=>x.go('projects','propose/'+i.id)}>Convert to Project</Button>}
+            {p && <Button variant="primary" disabled={p.status!=='Active' || !p.milestones.some(m=>m.owner===x.actor && m.status==='Assigned')} title={p.status==='Proposed'?'Available after sponsor approval':undefined} onClick={()=>setQuick(selected)}>Update Progress</Button>}
+            {i && (i.owner===x.actor||supervises(x.actor,i.owner)) && <Button variant="primary" onClick={()=>setQuick(selected)}>Update Status</Button>}</>}
           title={
             create
               ? projects
@@ -663,48 +1083,8 @@ export default function PortfolioScreen(x: Screen) {
           onClose={dismiss}
         >
           {x.requestError && <div role="alert">{x.requestError}</div>}
-          {create && projects && (
-            <Proposal
-              x={x}
-              sourceId={selected.split('/')[1]}
-              after={dismiss}
-            />
-          )}
-          {create && !projects && (
-            <CommandForm
-              x={x}
-              op="issue"
-              action="Record matter"
-              after={dismiss}
-            >
-              <h3>Operational severity</h3><Segments name="priority" label="Severity" choices={severityOptions} initial="Normal"/><h3>Core details</h3><Input name="title" label="Matter title" />
-              <Input name="description" label="Immediate operational impact" />
-              <Select name="directorate" label="Directorate" options={directorates}/>
-              <Select name="category" label="Category" options={[...categories,'Technical / Transmitter','Editorial / Legal','Executive Directive']}/>
-              <Select name="province" label="Province" options={provinces} optional/>
-              <Input name="site" label="Location"/>
-              <Input name="contact" label="Owner contact (email or extension)" required={false}/>
-              <Input name="cause" label="Root cause" required={false}/>
-              <Input name="plan" label="Mitigation plan"/>
-              <Select name="source" label="Source" options={[...sources]} />
-              <Input
-                name="reference"
-                label="Source reference (required for meetings)"
-                required={false}
-              />
-              <h3>Ownership &amp; SLA</h3>
-              <Select
-                name="owner"
-                label="Assigned owner"
-                options={personOptions(
-                  people.filter((p) => canAssign(x.actor, p.id)),
-                )}
-              />
-              <Input name="due" label="Due date" type="date"/><Input name="dueTime" label="SLA time (Harare)" type="time" required={false}/>
-            </CommandForm>
-          )}
           {i && <IssueDetail x={x} i={i} />}{' '}
-          {p && <ProjectDetail x={x} p={p} />}
+          {p && <ProjectDetail key={p.id} x={x} p={p} />}
         </Drawer>
       )}
     </section>
@@ -712,7 +1092,7 @@ export default function PortfolioScreen(x: Screen) {
 }
 
 const severityOptions = [
-  {value:'Urgent',label:'Critical · Off Air'}, {value:'High',label:'High'},
+  {value:'Urgent',label:'Critical'}, {value:'High',label:'High'},
   {value:'Normal',label:'Medium'}, {value:'Low',label:'Low'}
 ]
 function Segments({name,label,choices,initial}:{name:string;label:string;choices:{value:string;label:string;disabled?:boolean}[];initial:string}) {
@@ -720,26 +1100,10 @@ function Segments({name,label,choices,initial}:{name:string;label:string;choices
     <label key={v.value} data-tone={v.value}><input type="radio" name={name} value={v.value} defaultChecked={initial===v.value} disabled={v.disabled}/><span>{v.label}</span></label>
   )}</fieldset>
 }
-function ProgressUpdate({x,project:p,close}:{x:Screen;project:Project;close:()=>void}) {
-  const [progress,setProgress]=useState(p.progress??0)
-  const [delta,setDelta]=useState('')
-  const spent=p.spend+Number(delta)
-  const ratio=p.budget?100*spent/p.budget:0
-  const money=(n:number)=>new Intl.NumberFormat('en',{style:'currency',currency:p.currency,maximumFractionDigits:2}).format(n)
-  return <CommandForm x={x} op="health" id={p.id} action="Save status" after={close}>
-    <div className="pf-meter"><Field label="Physical completion (%)"><input name="progress" type="number" min="0" max="100" required value={progress} onChange={e=>setProgress(Math.max(0,Math.min(100,Number(e.target.value))))}/></Field>
-    <input type="range" aria-label="Adjust physical completion" min="0" max="100" value={progress} onChange={e=>setProgress(Number(e.target.value))}/><progress value={progress} max={100}/></div>
-    {x.actor===p.owner && <Field label={'New CapEx expenditure ('+p.currency+')'}><input type="number" name="expenditure" min="0" max="1000000000000" step=".01" placeholder="0.00" value={delta} onChange={e=>setDelta(e.target.value)}/></Field>}
-    <div className="pf-total" aria-live="polite">New total <strong>{money(spent)} of {money(p.budget)} ({p.budget?Math.round(ratio)+'%':'—'})</strong>
-    {(ratio-progress>15 || (!p.budget && spent>0)) && <small>Spending is ahead of physical delivery. Review the variance before saving.</small>}</div>
-    <Segments label="Delivery status" name="health" initial={p.health??'On Track'} choices={['Proposed','On Track','Delayed','Critical','Completed'].map(v=>({value:v,label:v,disabled:v==='Proposed'||(v==='Completed' && !(x.actor===p.sponsor && milestonesVerified(p) && progress===100))}))}/>
-    <Input name="note" label="Progress note / evidence summary"/>
-  </CommandForm>
-}
 function MatterUpdate({x,issue:i,close}:{x:Screen;issue:Issue;close:()=>void}) {
   const owner=x.actor===i.owner
   const actions:{value:string;label:string}[]=[]
-  if(i.status!=='Resolved')actions.push({value:'severity',label:'Update severity'})
+  if(i.status!=='Resolved' && confirmsSeverity(x.actor,i.owner))actions.push({value:'severity',label:'Confirm severity'})
   if(owner && i.status==='Open')actions.push({value:'start',label:'Start work'})
   if(owner && ['Open','In progress'].includes(i.status))actions.push({value:'submit',label:'Submit resolution'})
   if(!owner && i.status==='Awaiting verification')actions.push({value:'resolve',label:'Verify and resolve'},{value:'return',label:'Return for correction'})
@@ -749,17 +1113,26 @@ function MatterUpdate({x,issue:i,close}:{x:Screen;issue:Issue;close:()=>void}) {
   return <CommandForm x={x} op={op} id={i.id} action="Save update" after={close}>
     <Choice label="Matter action" options={actions} value={op} change={setOp}/>
     {op==='severity' && <Segments name="priority" label="Severity" choices={severityOptions} initial={i.priority}/>}
-    <Input name="note" label="Progress note / evidence summary"/>
+    <Input name="note" label={op==="submit"?"Implementation evidence summary":"Reason for update"} narrative={op==="submit"}/>
     {op==='submit' && !x.offline && <EvidenceInput/>}
   </CommandForm>
 }
+const formatPercent=(n:number)=>Number(n.toFixed(1))
+const milestoneStatus=(m:Project['milestones'][number])=>m.status==='Verified'?'Verified':m.status==='Submitted'?'Pending Verification':m.returned||m.evidence?'Returned':'Pending'
 function ProjectSummary({project:p}:{project:Project}) {
-  const amount=(v:number)=>new Intl.NumberFormat('en',{style:'currency',currency:p.currency,maximumFractionDigits:2}).format(v)
+  const weights=milestoneWeights(p)
+  const share=(status:string)=>formatPercent(p.milestones.reduce((sum,m,i)=>sum+(m.status===status?weights[i]:0),0))
+  const verified=share('Verified'),pending=share('Submitted')
+  const amount=(v:number)=>(p.currency==='USD'?'$':p.currency+' ')+v.toLocaleString('en',{maximumFractionDigits:2})
+  const days=Math.round((Date.parse(p.end)-Date.parse(portfolioToday()))/86400000)
   return <><div className="pf-summary-strip">
-    <div><small>Physical completion</small><strong>{p.progress??0}%</strong><progress max={100} value={p.progress??0}/></div>
-    <div><small>Budget utilized</small><strong>{amount(p.spend)}</strong><small>of {amount(p.budget)} · {amount(p.budget-p.spend)} remaining</small></div>
-    <div><small>Target end date</small><strong>{p.end}</strong></div>
-  </div><Metadata owner={p.owner} fields={{'Strategic pillar':projectPillar(p),'Station / province':projectProvince(p),'Date logged':p.history[0]?.date}}/></>
+    <div><small>Verified Physical Completion</small><strong>{verified}%</strong><div className="pf-weight-bar" aria-hidden="true"><i style={{width:verified+'%'}}/><i style={{width:pending+'%'}}/></div><small>{pending}% pending M&amp;E review</small></div>
+    <div><small>CapEx Budget Utilization</small><strong>{amount(p.spend)} / {amount(p.budget)}</strong><small>{p.budget?Math.round(100*p.spend/p.budget)+'% utilized · ':''}{amount(p.budget-p.spend)} remaining</small></div>
+    <div><small>Timeline &amp; Target End Date</small><strong>{p.end}</strong><small>{p.start} → {p.end}</small><span className="record-tag">{p.status==='Completed'?'Completed':days<0?Math.abs(days)+' days overdue':days+' days remaining'}</span></div>
+    {([['Assigned Officer',p.owner],['Creating Manager',p.author]] as const).map(([role,id])=><div key={role}><small>{role}</small><strong><Portrait id={id}/> {label(id)}</strong><small>{identity(id).dept}</small></div>)}
+  </div><dl className="pf-facts pf-metadata">
+    <div><dt>Strategic Pillar (RBM)</dt><dd>{projectPillar(p)}</dd></div><div><dt>Station / Province</dt><dd>{[p.sites,p.province].filter(Boolean).join(' · ')||'Unspecified'}</dd></div>
+    <div><dt>Department</dt><dd>{identity(p.owner).dept}</dd></div></dl></>
 }
 function IssueSummary({issue:i}:{issue:Issue}) {
   const hours=Math.ceil((slaDeadline(i)-Date.now())/3600000)

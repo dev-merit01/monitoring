@@ -1,0 +1,381 @@
+.aq {
+  max-width: 1400px;
+  margin: auto;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+}
+.aq-heading,
+.aq-tools,
+.aq-filters,
+.aq-actions,
+.aq-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.aq-heading,
+.aq-filters {
+  justify-content: space-between;
+}
+.aq h1 {
+  font-size: clamp(24px, 2vw, 28px);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  margin: 0;
+  font-weight: 650;
+}
+.aq p,
+.aq small {
+  color: #606976;
+}
+.aq-heading p,
+.aq-list p {
+  margin: 6px 0;
+  font-size: 13px;
+}
+.aq-tools {
+  flex: none;
+}
+.aq button,
+.aq summary,
+.aq input,
+.aq-form textarea,
+.aq-form input:not([type="radio"]) {
+  font: inherit;
+}
+.aq-actions button,
+.aq-empty button,
+.aq summary,
+.aq-filters input,
+.aq-primary {
+  border: 1px solid #dce0e5;
+  border-radius: 8px;
+  background: white;
+  padding: 9px 13px;
+  line-height: 1.2;
+  font-size: 13px;
+  font-weight: 550;
+  color: #242b35;
+}
+.aq-actions button,
+.aq-primary,
+.aq button,
+.aq summary {
+  cursor: pointer;
+}
+.aq .aq-primary,
+.aq-form .aq-primary {
+  background: #171b22;
+  color: white;
+  border-color: #171b22;
+}
+.aq-form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.aq summary {
+  list-style: none;
+}
+.aq-tools details {
+  position: relative;
+}
+.aq-menu {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  top: 110%;
+  min-width: 175px;
+  display: grid;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  padding: 5px;
+}
+.aq-menu button {
+  background: white;
+  text-align: left;
+  border: 0;
+  padding: 9px;
+}
+.aq-menu button:hover {
+  background: #f4f5f6;
+}
+.aq-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 24px 0;
+}
+.aq-kpis button,
+.aq-list article,
+.aq-empty {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 1px 2px #11182706;
+}
+.aq-kpis button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  padding: 16px 18px;
+  gap: 5px;
+  color: #333c48;
+  font-size: 13px;
+  font-weight: 550;
+}
+.aq-kpis svg {
+  color: #77808c;
+}
+.aq-kpis strong {
+  font-size: 30px;
+  line-height: 1.2;
+  color: #131923;
+}
+.aq-kpis small {
+  grid-column: 1/-1;
+  font-size: 12px;
+  font-weight: 400;
+}
+.aq-kpis button[aria-pressed="true"] {
+  border-color: #64748b;
+}
+.aq-tabs {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.aq-tabs :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  border-radius: 20px;
+  background: transparent;
+  color: #444c57;
+  text-decoration: none;
+  padding: 8px 11px;
+  font-size: 13px;
+}
+.aq-tabs :is(button[aria-pressed="true"], a[aria-current="page"]) {
+  background: #111827;
+  color: white;
+}
+.aq-tabs b,
+.aq-count {
+  padding: 1px 6px;
+  background: #8390a220;
+  border-radius: 20px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.aq-tabs :is(button[aria-pressed="true"], a[aria-current="page"]) b {
+  background: #ffffff28;
+}
+.aq-filters {
+  margin: 16px 0;
+}
+.aq-filters input {
+  width: min(240px, 54%);
+  font-weight: 400;
+}
+.aq-list {
+  display: grid;
+  gap: 12px;
+}
+.aq-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.aq-list h2,
+.aq-empty h2 {
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 630;
+  margin: 7px 0 0;
+  letter-spacing: -0.015em;
+}
+.aq-actions {
+  flex: none;
+}
+.aq-meta,
+.aq-status {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.4;
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+.aq-meta,
+.aq-status.soon {
+  background: #f1f3f5;
+  color: #48515e;
+}
+.aq-status.late {
+  background: #fff0f1;
+  color: #9b293c;
+}
+.aq-status.review {
+  background: #fff5da;
+  color: #795008;
+}
+.aq-empty {
+  text-align: center;
+  padding: 32px;
+}
+.aq-data {
+  display: grid;
+  gap: 10px;
+}
+.aq-data dt {
+  color: #69717b;
+  font-size: 12px;
+}
+.aq-data dd {
+  margin: 2px 0;
+}
+.aq-form {
+  display: grid;
+  gap: 15px;
+}
+.aq-form > label {
+  display: grid;
+  gap: 6px;
+}
+.aq-form fieldset {
+  display: flex;
+  gap: 16px;
+  border: 0;
+  padding: 0;
+}
+.aq-form legend {
+  margin-bottom: 6px;
+}
+.aq-form fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.aq-form fieldset input {
+  width: auto;
+}
+.aq-form textarea,
+.aq-form input:not([type="radio"]) {
+  width: 100%;
+  border: 1px solid #cfd4da;
+  border-radius: 8px;
+  padding: 9px;
+}
+.drawer.aq-dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(480px, 94vw);
+  height: auto;
+  max-height: 90dvh;
+  overflow: auto;
+  border-radius: 16px;
+  animation: none;
+}
+.aq :focus-visible,
+.aq-form :focus-visible {
+  outline: 2px solid #475569;
+  outline-offset: 2px;
+}
+.mod-app:not(.mod-compact) {
+  --module-rail: 256px;
+  --canvas: #f8fafc;
+}
+.aq-count {
+  margin-left: auto;
+}
+.aq-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: #46ae78;
+}
+.shell-nav-heading {
+  letter-spacing: 0.07em;
+}
+.aq-tools .pf-choice,
+.aq-filters .pf-choice {
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .mod-app > .mod-mobile {
+    position: fixed;
+    top: 12px;
+    left: 8px;
+    z-index: 21;
+    background: white;
+  }
+}
+@media (max-width: 760px) {
+  .aq-heading,
+  .aq-list article {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .aq-kpis {
+    gap: 6px;
+    margin: 16px 0;
+  }
+  .aq-kpis button {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .aq-kpis svg {
+    display: none;
+  }
+  .aq-kpis strong {
+    font-size: 24px;
+  }
+  .aq-tools {
+    margin-top: 6px;
+  }
+  .aq-tabs {
+    flex-wrap: nowrap;
+    overflow: auto;
+    padding-bottom: 4px;
+  }
+  .aq-tabs :is(button, a) {
+    white-space: nowrap;
+  }
+  .aq-list article {
+    padding: 14px;
+  }
+  .aq-actions {
+    align-self: flex-end;
+  }
+  .aq-kpis small {
+    font-size: 11px;
+  }
+  .aq-filters {
+    gap: 6px;
+  }
+  .aq-tools .pf-choice {
+    max-width: 80vw;
+  }
+}
+
+.mod-sidebar nav > div,
+.mod-mobile-nav nav > div {
+  display: grid;
+  gap: 4px;
+}
+.mod-app:not(.mod-compact) .mod-sidebar .shell-profile {
+  min-width: 0;
+}
+.mod-app {
+  --canvas: #f8fafc;
+}
+:is(.mod-sidebar, .mod-mobile-nav) nav button:has(.aq-count) {
+  gap: 6px;
+  padding-inline: 10px;
+}

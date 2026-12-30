@@ -14,12 +14,11 @@ import { identity } from '../../packages/shared/identity'
 import {
   type Issue,
   type Project,
-  supervises,
+  supervises, projectHealth,verifiedShare,
 } from '../../modules/portfolio/workflow'
 import { categories, pillars, provinces } from '../../modules/portfolio/demo'
 
-export const health = (p: Project) =>
-  p.status === 'Completed' ? 'Completed' : (p.health ?? p.status)
+export const health = projectHealth
 export const severity = (i: Issue) =>
   i.status === 'Resolved'
     ? 'Resolved'
@@ -125,7 +124,7 @@ function issueMetrics(issues: Issue[], today: string) {
         ' logged this week',
     ],
     [
-      'Critical / Off-Air',
+      'Critical',
       open.filter((i) => severity(i) === 'Critical').length,
       'Immediate action needed',
     ],
@@ -297,7 +296,7 @@ export function PortfolioRegister({
               <header>
                 <small>{r.id}</small>
                 <span className="record-tag" data-status={status}>
-                  {status}
+                  {!project && r.severityConfirmation === "Proposed" ? "Proposed · " : ""}{status}
                 </span>
               </header>
               <h3>
@@ -321,10 +320,10 @@ export function PortfolioRegister({
               {project ? (
                 <>
                   <label className="record-progress">
-                    Physical completion: {r.progress ?? 0}%
+                    Physical completion: {r.weighted ? verifiedShare(r) : r.progress ?? 0}%
                     <progress
                       data-status={status}
-                      value={r.progress ?? 0}
+                      value={r.weighted ? verifiedShare(r) : r.progress ?? 0}
                       max={100}
                     />
                   </label>
@@ -351,7 +350,7 @@ export function PortfolioRegister({
                   <>
                     {r.status==='Proposed' && <Button disabled={actor!==r.sponsor} title={actor!==r.sponsor?'Awaiting approval by '+identity(r.sponsor).name:undefined} onClick={()=>progress(r.id)}>Approve</Button>}
                     {r.status !== 'Proposed' && (
-                      <Button disabled={!canEdit || r.status !== 'Active'} onClick={() => progress(r.id)}>
+                      <Button disabled={r.status!=='Active' || !r.milestones.some(m=>m.owner===actor && m.status==='Assigned')} onClick={() => progress(r.id)}>
                         Update Progress
                       </Button>
                     )}

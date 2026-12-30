@@ -6,6 +6,7 @@ import {
   identity,
   isHead,
   roster,
+  reportsTo,
   isOwner,
   isTechnicalChief,
   engineeringUnits,
@@ -34,6 +35,7 @@ const schema = z.discriminatedUnion('op', [
     due: z.iso.date(),
     instructions: narrative,
   }),
+  z.strictObject({ ...base, op: z.literal('decideEscalation'), id: short, note: narrative }),
   z.strictObject({
     ...base,
     op: z.literal('escalate'),
@@ -44,6 +46,7 @@ const schema = z.discriminatedUnion('op', [
   z.strictObject({
     ...base,
     op: z.literal('followUp'),
+    fromQueue: z.literal(true).optional(),
     id: short,
     note: narrative,
   }),
@@ -78,6 +81,7 @@ const schema = z.discriminatedUnion('op', [
   z.strictObject({
     ...base,
     op: z.literal('review'),
+    fromQueue: z.literal(true).optional(),
     id: short,
     accept: z.boolean(),
     note: narrative,
@@ -90,8 +94,8 @@ type Attempt = {
   evidence: string
   by: string
   date: string
-  managerReview?: { by: string; date: string; accept: boolean; note: string }
-  review?: { by: string; date: string; accept: boolean; note: string }
+  managerReview?: { by: string; date: string; timestamp?: string; accept: boolean; note: string }
+  review?: { by: string; date: string; timestamp?: string; accept: boolean; note: string }
 }
 export interface Update {
   id: string
@@ -113,8 +117,8 @@ export interface Update {
     round: number
     reply?: { file?: import('../../packages/shared/evidence').EvidenceFile; results: string; evidence: string; date: string }
   }[]
-  escalations?: { recipient: string; by: string; date: string; note: string }[]
-  followUps?: { by: string; date: string; note: string }[]
+  escalations?: { decision?: {by:string;date:string;note:string}; recipient: string; by: string; date: string; note: string }[]
+  followUps?: { by: string; date: string; timestamp?: string; note: string }[]
   attempts: Attempt[]
 }
 export interface BoardReport {
@@ -156,6 +160,20 @@ export const escalationContacts = (dept: string) =>
       (p.dept === dept && p.id.startsWith('director-')) ||
       (engineeringUnits.some((d) => d === dept) && p.id === 'oversea'),
   )
+export const currentEscalation = (item: Update) => {
+  const last=item.escalations?.at(-1)
+  return item.status !== 'Verified' && last && !last.decision ? last : undefined
+}
+export function returnEscalationTargets(item:Update, actor:string){
+  const head=departmentHead(item.department)
+  if(actor==='manager' || actor===head.id) {
+    const contacts=escalationContacts(item.department)
+    return contacts.length ? contacts : [roster.coo]
+  }
+  if(currentEscalation(item)?.recipient!==actor)return []
+  const lead=reportsTo(actor)
+  return lead && ['coo','ceo'].includes(lead.id)?[lead]:[]
+}
 export const activeAssignments = (item: Update) =>
   (item.assignments ?? []).filter((a) => a.round === item.attempts.length)
 export const openForReply = (item: Update) =>
@@ -194,7 +212,7 @@ export function reportingScope(state: State, actor: string): Reporting {
             (item) => item.department === identity(actor).dept,
           )
         : data.requests.filter((r) =>
-            r.assignments?.some((a) => a.assignee === actor),
+            r.assignments?.some((a) => a.assignee === actor) || currentEscalation(r)?.recipient === actor,
           ),
     reports: readsBoardReports(actor) ? data.reports : [],
   }
@@ -278,14 +296,16 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
   if (c.op === 'followUp') {
     check(actor === 'manager' && item)
     ensure(item.status !== 'Verified', 'This update has already been verified.')
-    ;(item.followUps ??= []).push({ by: actor, date: state.date, note: c.note })
+    ;(item.followUps ??= []).push({ ...(c.fromQueue && { timestamp: new Date().toISOString() }), by: actor, date: state.date, note: c.note })
     return
   }
   check(item)
+  if(c.op==='decideEscalation'){
+    const escalation=currentEscalation(item);check(escalation && escalation.recipient===actor);escalation.decision={by:actor,date:state.date,note:c.note};return
+  }
   if (c.op === 'escalate') {
     check(
-      actor === 'manager' &&
-        escalationContacts(item.department).some((p) => p.id === c.recipient),
+      returnEscalationTargets(item,actor).some((p) => p.id === c.recipient),
     )
     ensure(item.status !== 'Verified', 'This request is complete.')
     ;(item.escalations ??= []).push({
@@ -352,6 +372,7 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
     )
     check(identity(actor).person !== identity(last.by).person)
     last.managerReview = {
+      ...(c.fromQueue && { timestamp: new Date().toISOString() }),
       by: actor,
       date: state.date,
       accept: c.accept,
@@ -367,6 +388,7 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
     )
     check(identity(actor).person !== identity(last.by).person)
     last.review = {
+      ...(c.fromQueue && { timestamp: new Date().toISOString() }),
       by: actor,
       date: state.date,
       note: c.note,
