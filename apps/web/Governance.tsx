@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Screen } from "./Workspace";
 import { periods } from "../../packages/shared/performance";
 import {
+  packRows,
   templates,
   type Pack,
   type Audit,
@@ -59,6 +60,25 @@ export function Reports({ x }: { x: Screen }) {
     format?: "pdf" | "xlsx",
   ) {
     const id = crypto.randomUUID();
+    if (format && !can("Create/Edit")) {
+      const t = templates.find((t) => t === template),
+        p = periods.find((p) => p === period);
+      if (!t || !p) return false;
+      await file(
+        {
+          id,
+          title,
+          template: t,
+          period: p,
+          rows: packRows(x.state, x.actor, t, p),
+          by: x.actor,
+          at: new Date().toISOString(),
+          approved: false,
+        },
+        format,
+      );
+      return true;
+    }
     if (!(await run("pack", { id, title, template, period }))) return false;
     setCustom(false);
     if (format) setPending({ id, format });
@@ -106,7 +126,7 @@ export function Reports({ x }: { x: Screen }) {
                     <div className="gov-actions">
                       {(["pdf", "xlsx"] as const).map((f) => (
                         <button
-                          disabled={x.busy || !can("Create/Edit")}
+                          disabled={x.busy}
                           key={f}
                           onClick={() =>
                             void generate(t, selected[t] ?? periods[0], t, f)

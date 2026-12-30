@@ -1,4 +1,4 @@
-import {checkpointNotices,emptyGov,govScope,governanceCommand,type Governance} from './governance'
+import {allowed,checkpointNotices,emptyGov,govScope,governanceCommand,type Governance} from './governance'
 import {saveKpi,type Kpi} from './performance'
 import {queueDecision,visibleQueue,type ActionItem} from './action-queue'
 import {portfolioCommand,portfolioScope,type Portfolio} from '../../modules/portfolio/workflow'
@@ -142,7 +142,12 @@ export function apply(prior: State, actor: string, raw: unknown, attachment?: im
       break
     }
     case 'queueDecision': queueDecision(state,actor,raw); break
-    case 'portfolio': portfolioCommand(state, actor, raw, attachment); break
+    case 'portfolio':
+      // Governance can narrow verification access. The portfolio workflow still checks
+      // the verifier's identity, independence and the checkpoint submission state.
+      if(state.governance && (raw as {op?:string}).op==='verify')check(allowed(state.governance,actor,'Verify Checkpoints'))
+      portfolioCommand(state, actor, raw, attachment)
+      break
     case 'departmentUpdate': departmentUpdate(state, actor, raw); break
     case 'meetingMinutes': sendMinutes(state, actor, raw); break
     case 'board': boardCommand(state, actor, raw); break

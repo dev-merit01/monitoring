@@ -161,11 +161,7 @@ export function allowed(
 ) {
   if (actor === "admin") return true;
   const p = g.staff.find((s) => s.id === actor);
-  return (
-    p?.active !== false &&
-    policy(g, p?.role ?? defaultRole(actor), right) &&
-    (right !== "Manage Settings" || actor === "manager")
-  );
+  return p?.active !== false && policy(g, p?.role ?? defaultRole(actor), right);
 }
 const oversight = (actor: string) =>
   ["manager", "admin", "ceo", "chair", "auditor"].includes(actor);
@@ -341,7 +337,11 @@ export function governanceCommand(
   const c = parsed.data,
     g = (s.governance ??= emptyGov()),
     at = new Date().toISOString();
-  check(allowed(g, actor, "View") || actor === "admin");
+  check(
+    allowed(g, actor, "View") ||
+      (["staff", "rule", "config"].includes(c.op) &&
+        allowed(g, actor, "Manage Settings")),
+  );
   let code = "Governance";
   if (c.op === "staff" || c.op === "rule" || c.op === "config") {
     check(allowed(g, actor, "Manage Settings"));
