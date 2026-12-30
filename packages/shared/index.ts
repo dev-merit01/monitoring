@@ -1,3 +1,4 @@
+import {queueDecision,visibleQueue,type ActionItem} from './action-queue'
 import {portfolioCommand,portfolioScope,type Portfolio} from '../../modules/portfolio/workflow'
 import { readsMinutes, sendMinutes, type Minutes } from '../../modules/matters/minutes'
 import { departmentUpdate, reportingScope, type Reporting } from '../../modules/returns/workflow'
@@ -24,6 +25,7 @@ import {
 
 export * from './identity'
 export interface State {
+  queue?: ActionItem[]
   portfolio?: Portfolio
   reporting?: Reporting
   schemaVersion: 1
@@ -72,6 +74,7 @@ export function activeState(prior: State): State {
     schemaVersion: 1,
     date: prior.date,
     matters: prior.matters,
+    ...(prior.queue && {queue:prior.queue}),
     ...(prior.portfolio && {portfolio:prior.portfolio}),
     ...(prior.reporting && { reporting: prior.reporting }),
     work: persistedWork(prior.work),
@@ -89,6 +92,7 @@ export function project(prior: State, actor: string): State {
   return structuredClone({
     schemaVersion: 1,
     date: state.date,
+    queue:visibleQueue(state,actor),
     matters,
     ...(state.portfolio && {portfolio:portfolioScope(state,actor)}),
     reporting: reportingScope(state, actor),
@@ -103,7 +107,7 @@ export function project(prior: State, actor: string): State {
   })
 }
 
-const userCommands = ['portfolio', 'departmentUpdate', 'meetingMinutes', 'board', 'configuration', 'meetingPack', 'work'] as const
+const userCommands = ['queueDecision','portfolio', 'departmentUpdate', 'meetingMinutes', 'board', 'configuration', 'meetingPack', 'work'] as const
 export function isUserCommand(type: unknown): type is (typeof userCommands)[number] {
   return userCommands.some(command => command === type)
 }
@@ -120,6 +124,7 @@ export function apply(prior: State, actor: string, raw: unknown, attachment?: im
   check(isUserCommand(type), 'Unavailable operation.')
   const state = structuredClone(activeState(prior))
   switch (type) {
+    case 'queueDecision': queueDecision(state,actor,raw); break
     case 'portfolio': portfolioCommand(state, actor, raw, attachment); break
     case 'departmentUpdate': departmentUpdate(state, actor, raw); break
     case 'meetingMinutes': sendMinutes(state, actor, raw); break
@@ -132,3 +137,4 @@ export function apply(prior: State, actor: string, raw: unknown, attachment?: im
   dispatch(state)
   return state
 }
+

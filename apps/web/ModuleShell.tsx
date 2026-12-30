@@ -1,4 +1,5 @@
 'use client'
+import {queueItems} from '../../packages/shared/action-queue'
 import {Portrait} from './PortfolioControls'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -64,6 +65,8 @@ export function menuEntries(
           { id: 'my-work', label: 'My work', icon: Briefcase },
         ]
       : []),
+    ...(board || returns || portfolio ? [{id:'action-queue',label:'My Action Queue',icon:Briefcase}] : []),
+    ...(portfolio ? [{id:'checkpoint-calendar',label:'Checkpoint Calendar',icon:CalendarDays}] : []),
     ...(meetings
       ? [{ id: 'meetings', label: 'Meetings', icon: CalendarDays }]
       : []),
@@ -94,6 +97,7 @@ export function menuEntries(
 }
 interface Props extends View {
   pages: PageEntry[]
+  onSearch:(value:string)=>void
   active: string
   busy: boolean
   offline: boolean
@@ -105,6 +109,7 @@ interface Props extends View {
 }
 export default function ModuleShell({
   pages,
+  onSearch,
   active,
   busy,
   offline,
@@ -121,6 +126,9 @@ export default function ModuleShell({
     [planned, showPlanned] = useState(false)
   const [dialog, setDialog] = useState<'search' | 'help' | 'account' | 'notifications' | null>(null),
     [query, search] = useState('')
+  const [navQuery,filterNav]=useState('')
+  useEffect(()=>{onSearch(query)},[query,onSearch])
+  useEffect(()=>{const clear=()=>search('');window.addEventListener('queue-clear-search',clear);return()=>window.removeEventListener('queue-clear-search',clear)},[])
   const main = useRef<HTMLElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const [tip, setTip] = useState<{ label: string; top: number } | null>(null)
@@ -225,7 +233,7 @@ export default function ModuleShell({
         {!folded && (
           <>
             <span>{p.label}</span>
-            {p.planned && <small>Soon</small>}
+            {p.id==='action-queue' && <><i className="aq-dot"/><b className="aq-count">{queueItems(state,actor).filter(i=>i.owner===actor&&i.status!=='Completed').length}</b></>}
           </>
         )}
       </button>
@@ -277,10 +285,16 @@ export default function ModuleShell({
         onFocus={event => showTip(event.target)} onBlur={() => setTip(null)}
         onMouseLeave={() => setTip(null)} onScroll={() => setTip(null)}
         onKeyDown={event => { if (event.key === 'Escape') setTip(null) }}>
-        {!folded && <div className="shell-nav-heading">Workspace</div>}
-        {[...pages.filter(p => p.id === 'projects'), ...pages.filter(p => p.id !== 'projects')]
-          .filter(p => !p.planned && p.id !== 'configuration' && p.id !== 'board')
-          .map(navButton)}
+        {!folded && <input className="aq-nav-search" aria-label="Search navigation" placeholder="Search..." value={navQuery} onChange={e=>filterNav(e.target.value)}/>}
+        {([
+          ['Operations',[['projects','Activities & Issues'],['action-queue','My Action Queue'],['checkpoint-calendar','Checkpoint Calendar']]],
+          ['Performance & RBM',[['indicators','Strategic Pillars & KPIs'],['ceo-performance','Executive Scorecards'],['work-overview','Station & Regional Rollup']]],
+          ['Governance & Reports',[['reports','Board & Audit Reports'],['meetings','Meetings & Decisions'],['organisation','ZBC Directory']]],
+          ['Workspace',[['my-work','My work'],['returns','Returns & Verification']]],
+        ] as [string,string[][]][]).map(([group,entries])=>{
+          const links=entries.flatMap(([id,label])=>{const p=pages.find(row=>row.id===id);return p&&label.toLowerCase().includes(navQuery.toLowerCase())?[{...p,label}]:[]})
+          return links.length>0 && <div key={group}>{!folded&&<div className="shell-nav-heading">{group.toUpperCase()}</div>}{links.map(navButton)}</div>
+        })}
         <button type="button" className="mod-planned-toggle" aria-label="Planned modules"
           aria-expanded={planned} onClick={() => showPlanned(!planned)}>
           <Layers size={17} />
@@ -391,6 +405,7 @@ export default function ModuleShell({
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
+        <button className="mod-icon aq-rail-toggle" aria-label="Toggle navigation rail" aria-expanded={!collapsed} onClick={toggle}><SidebarPanel/></button>
         <form className="shell-search" role="search"
           onSubmit={event => {
             event.preventDefault()
@@ -412,7 +427,7 @@ export default function ModuleShell({
             value={query} onFocus={() => setDialog('search')} onClick={() => setDialog('search')}
             onChange={event => { search(event.target.value); setDialog('search') }} />
           <kbd aria-hidden="true">⌘ K</kbd>
-          {dialog === 'search' && (
+          {dialog === 'search' && active!=='action-queue' && (
             <div className="shell-results shell-popover">
               {matchingPages.length > 0 && <h3>Pages</h3>}
               {matchingPages.map(p => (

@@ -6,6 +6,7 @@ import { canBoard } from '../../modules/matters/board'
 import { activePack, canConfigure } from '../../modules/matters/config'
 import { canReadMeetingPacks } from '../../modules/matters/meetings'
 import ModuleShell, { menuEntries, modules } from './ModuleShell'
+import ActionQueue from './ActionQueue'
 import MyMatters from './MyMatters'
 import Meetings from './Meetings'
 import Configuration from './Configuration'
@@ -37,6 +38,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   const [passwordOnlyLogin,setPasswordOnlyLogin]=useState(false)
   const busy = phase !== 'idle',
     inFlight = useRef(false)
+  const [queueSearch,setQueueSearch]=useState('')
   const [returnId, setReturnId] = useState<string>()
   const restoreLocation = () => {
     const params=new URLSearchParams(location.protocol==='file:' && location.hash.startsWith('#?') ? location.hash.slice(2) : location.search)
@@ -116,7 +118,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     return () => clearTimeout(t)
   }, [message])
   useEffect(() => {
-    if (page !== 'my-work' || transport.offline) return
+    if (!['my-work','action-queue'].includes(page) || transport.offline) return
     let active = true
     let reading = false
     async function refresh() {
@@ -176,6 +178,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     <ModuleShell
       {...view}
       pages={pages}
+      onSearch={setQueueSearch}
       active={active==='issues'?'projects':active}
       busy={busy}
       offline={transport.offline}
@@ -202,12 +205,13 @@ export function Workspace({ transport }: { transport: Transport }) {
           {message}
         </div>
       )}
-      <Content key={actor + active} {...screen} />
+      {active==='action-queue'?<ActionQueue key={actor} {...screen} search={queueSearch}/>:<Content key={actor + active} {...screen} />}
     </ModuleShell>
   )
 }
 function Content(x: Screen) {
   if (['projects','issues','work-overview'].includes(x.page)) return <PortfolioScreen key={x.page} {...x}/>
+  if(x.page==='checkpoint-calendar'){const rows=(x.state.portfolio?.projects??[]).flatMap(p=>p.milestones.map(m=>({m,p}))).sort((a,b)=>a.m.due.localeCompare(b.m.due));return <div className="stack"><PageTitle title="Checkpoint Calendar" subtitle="Scheduled project deliverables"/><Panel title="Checkpoint schedule">{rows.map(({p,m})=><p key={p.id+m.id}><time>{m.due}</time> · <button className="clickable" onClick={()=>x.go('projects',p.id)}>{m.title}</button> · {p.title} · {m.status}</p>)}{!rows.length&&<p>No checkpoints scheduled.</p>}</Panel></div>}
   if (x.page === 'organisation') return <Organisation />
   if (x.page === 'returns') return <>
     {participates(x.actor) && <nav className="pf-dashboard-links" aria-label="Activities and issues shortcuts">

@@ -44,6 +44,7 @@ const schema = z.discriminatedUnion('op', [
   z.strictObject({
     ...base,
     op: z.literal('followUp'),
+    fromQueue: z.literal(true).optional(),
     id: short,
     note: narrative,
   }),
@@ -78,6 +79,7 @@ const schema = z.discriminatedUnion('op', [
   z.strictObject({
     ...base,
     op: z.literal('review'),
+    fromQueue: z.literal(true).optional(),
     id: short,
     accept: z.boolean(),
     note: narrative,
@@ -90,8 +92,8 @@ type Attempt = {
   evidence: string
   by: string
   date: string
-  managerReview?: { by: string; date: string; accept: boolean; note: string }
-  review?: { by: string; date: string; accept: boolean; note: string }
+  managerReview?: { by: string; date: string; timestamp?: string; accept: boolean; note: string }
+  review?: { by: string; date: string; timestamp?: string; accept: boolean; note: string }
 }
 export interface Update {
   id: string
@@ -114,7 +116,7 @@ export interface Update {
     reply?: { file?: import('../../packages/shared/evidence').EvidenceFile; results: string; evidence: string; date: string }
   }[]
   escalations?: { recipient: string; by: string; date: string; note: string }[]
-  followUps?: { by: string; date: string; note: string }[]
+  followUps?: { by: string; date: string; timestamp?: string; note: string }[]
   attempts: Attempt[]
 }
 export interface BoardReport {
@@ -278,7 +280,7 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
   if (c.op === 'followUp') {
     check(actor === 'manager' && item)
     ensure(item.status !== 'Verified', 'This update has already been verified.')
-    ;(item.followUps ??= []).push({ by: actor, date: state.date, note: c.note })
+    ;(item.followUps ??= []).push({ ...(c.fromQueue && { timestamp: new Date().toISOString() }), by: actor, date: state.date, note: c.note })
     return
   }
   check(item)
@@ -352,6 +354,7 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
     )
     check(identity(actor).person !== identity(last.by).person)
     last.managerReview = {
+      ...(c.fromQueue && { timestamp: new Date().toISOString() }),
       by: actor,
       date: state.date,
       accept: c.accept,
@@ -367,6 +370,7 @@ export function departmentUpdate(state: State, actor: string, raw: unknown) {
     )
     check(identity(actor).person !== identity(last.by).person)
     last.review = {
+      ...(c.fromQueue && { timestamp: new Date().toISOString() }),
       by: actor,
       date: state.date,
       note: c.note,
