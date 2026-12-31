@@ -311,3 +311,115 @@
     gap: 14px;
   }
 }
+
+.gov-mobile-records {
+  display: none;
+}
+.gov-resolution-id {
+  white-space: nowrap;
+}
+.gov-action-badge {
+  display: inline-block;
+  max-width: 100%;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 3px 7px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+}
+.gov-action-badge[data-tone="success"] {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+.gov-action-badge[data-tone="info"] {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+@media (max-width: 767px) {
+  .gov .gov-responsive-records {
+    background: transparent;
+    border: 0;
+    overflow: visible;
+  }
+  .gov .gov-responsive-records > h2:first-child {
+    padding: 0 0 10px;
+  }
+  .gov-responsive-records > .gov-scroll {
+    display: none;
+  }
+  .gov-mobile-records {
+    display: grid;
+    gap: 10px;
+  }
+  .gov .gov-mobile-record {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px;
+    background: white;
+    box-shadow: 0 1px 2px #0f172a0d;
+  }
+  .gov .gov-decision-record:is(:hover, :focus-visible) {
+    background: #f8fafc;
+  }
+  .gov-mobile-record-top,
+  .gov-mobile-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .gov-mobile-record-top > time {
+    font-size: 12px;
+    color: #94a3b8;
+    font-weight: 400;
+  }
+  .gov-mobile-record-top > :last-child {
+    margin-left: auto;
+  }
+  .gov-code {
+    display: inline-block;
+    background: #f1f5f9;
+    color: #1e293b;
+    font:
+      600 12px/1.45 ui-monospace,
+      monospace;
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+  .gov-decision-record .gov-code {
+    white-space: nowrap;
+  }
+  .gov-mobile-summary {
+    font-size: 14px;
+    font-weight: 500;
+    color: #1e293b;
+    line-height: 1.45;
+  }
+  .gov-mobile-context,
+  .gov-mobile-footer,
+  .gov-mobile-owner {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.45;
+  }
+  .gov-mobile-context {
+    font-weight: 500;
+  }
+  .gov-mobile-footer {
+    justify-content: space-between;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 8px;
+  }
+}

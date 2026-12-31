@@ -63,15 +63,23 @@ export function Table({
   title,
   headers,
   children,
+  mobileCards,
   empty,
 }: {
   title: string;
   headers: string[];
   children: ReactNode;
+  mobileCards?: ReactNode;
   empty?: boolean;
 }) {
   return (
-    <section className="gov-card">
+    <section
+      className={
+        mobileCards !== undefined
+          ? "gov-card gov-responsive-records"
+          : "gov-card"
+      }
+    >
       <h2>{title}</h2>
       <div className="gov-scroll" role="region" aria-label={title} tabIndex={0}>
         <table>
@@ -95,6 +103,11 @@ export function Table({
           </tbody>
         </table>
       </div>
+      {mobileCards !== undefined && (
+        <div className="gov-mobile-records">
+          {empty ? <p>No matching records.</p> : mobileCards}
+        </div>
+      )}
     </section>
   );
 }

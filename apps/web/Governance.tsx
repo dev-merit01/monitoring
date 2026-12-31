@@ -269,6 +269,25 @@ export function Reports({ x }: { x: Screen }) {
     </section>
   );
 }
+function ActionBadge({ action }: { action: string }) {
+  const value = action.toLowerCase();
+  const tone = [
+    "resolved",
+    "resolve",
+    "verified",
+    "verify",
+    "checkpoint verified",
+  ].includes(value)
+    ? "success"
+    : ["logged", "reported", "issue logged"].includes(value)
+      ? "info"
+      : "neutral";
+  return (
+    <span className="gov-action-badge" data-tone={tone}>
+      {action}
+    </span>
+  );
+}
 function AuditTrail({ x }: { x: Screen }) {
   const [action, setAction] = useState("All actions"),
     [officer, setOfficer] = useState("All officers"),
@@ -369,11 +388,23 @@ function AuditTrail({ x }: { x: Screen }) {
         title="Verification & Audit Trail"
         headers={auditHeaders}
         empty={!rows.length}
+        mobileCards={rows.map(([at, user, action, code, note], i) => (
+          <article className="gov-mobile-record" key={i}>
+            <div className="gov-mobile-record-top">
+              <ActionBadge action={action} />
+              <time dateTime={at.slice(0, 10)}>{at.slice(0, 10)}</time>
+            </div>
+            <div className="gov-mobile-summary">
+              <span className="gov-code">{code}</span> {note}
+            </div>
+            <div className="gov-mobile-owner">{user}</div>
+          </article>
+        ))}
       >
         {rows.map((r, i) => (
           <tr key={i}>
             {r.map((c, j) => (
-              <td key={j}>{c}</td>
+              <td key={j}>{j === 2 ? <ActionBadge action={c} /> : c}</td>
             ))}
           </tr>
         ))}
