@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Screen } from "./Workspace";
+import { canBoard } from "../../modules/matters/board";
 import { periods } from "../../packages/shared/performance";
 import {
   packRows,
@@ -92,6 +93,7 @@ export function Reports({ x }: { x: Screen }) {
         title="Board & Audit Reports"
         subtitle="Standardized quarterly M&E packs, compliance summaries, and verification audit logs"
       >
+        {canBoard(x.actor) && <button onClick={() => x.go("board")}>Board register</button>}
         {can("Create/Edit") && (
           <button className="gov-primary" onClick={() => setCustom(true)}>
             + Generate Custom Pack
