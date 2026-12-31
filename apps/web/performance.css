@@ -12,12 +12,16 @@
 }
 .rb {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 16px;
   max-width: 1500px;
   min-width: 0;
   color: #0f172a;
   font-variant-numeric: tabular-nums;
+}
+.rb > :is(div, details) {
+  min-width: 0;
 }
 .rb header,
 .rb-controls,
