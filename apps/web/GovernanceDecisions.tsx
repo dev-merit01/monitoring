@@ -173,6 +173,28 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
               "Status",
             ]}
             empty={!rows.length}
+            mobileCards={rows.map((d) => (
+              <button
+                type="button"
+                className="gov-mobile-record gov-decision-record"
+                key={d.id}
+                onClick={() => setShow(d.id)}
+              >
+                <span className="gov-mobile-record-top">
+                  <span className="gov-code">{d.id}</span>
+                  <time dateTime={d.date}>{d.date}</time>
+                  <Badge value={label(d)} />
+                </span>
+                <span className="gov-mobile-context">
+                  {d.forum} · {d.meeting}
+                </span>
+                <span className="gov-mobile-summary">{d.title}</span>
+                <span className="gov-mobile-footer">
+                  <span>Owner: {name(d.owner) || "Unassigned"}</span>
+                  <span>Due: {d.due || "—"}</span>
+                </span>
+              </button>
+            ))}
           >
             {rows.map((d) => (
               <tr
@@ -181,7 +203,12 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
                 onClick={() => setShow(d.id)}
               >
                 <td>
-                  <button onClick={() => setShow(d.id)}>{d.id}</button>
+                  <button
+                    className="gov-resolution-id"
+                    onClick={() => setShow(d.id)}
+                  >
+                    {d.id}
+                  </button>
                   <small>{d.date}</small>
                 </td>
                 <td>
