@@ -21,7 +21,7 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
     [query, search] = useState(""),
     [forum, filter] = useState("All Forums"),
     [status, setStatus] = useState("All Statuses"),
-    [show, setShow] = useState(""),
+    [show, setShow] = useState(x.returnId??""),
     today = day();
   const legacy = x.state.matters.map((m) => ({
     id: m.id,
@@ -58,7 +58,7 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
     queue = (d: (typeof legacy)[number]) =>
       x.state.queue?.find((i) => i.id === "governance-" + d.id),
     label = (d: (typeof legacy)[number]) =>
-      d.closed || queue(d)?.status === "Completed"
+      d.closed || (!g.decisions.find(v=>v.id===d.id)?.additionalOwners?.length && queue(d)?.status === "Completed")
         ? "Implemented"
         : d.due && d.due < today
           ? "Overdue"
@@ -241,7 +241,7 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
             action="Log Decision"
             save={async (fd) => {
               const ok = await run("decision", {
-                data: Object.fromEntries(fd),
+                data: {...Object.fromEntries(fd),additionalOwners:fd.getAll("additionalOwners")},
               });
               if (ok) setShow("");
               return ok;
@@ -280,6 +280,9 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
                   </option>
                 ))}
               </select>
+            </label>
+            <label>Additional required owners
+              <select multiple name="additionalOwners">{Object.values(roster).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
             </label>
             <label>
               Due date

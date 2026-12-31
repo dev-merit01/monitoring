@@ -167,7 +167,14 @@ export function queueDecision(state: State, actor: string, raw: unknown) {
   } else if (c.decision === "Resubmit") {
     item.status = "Pending Verification";
     item.owner = "manager";
-  } else item.status = "Completed";
+  } else {
+    item.status = "Completed";
+    const decision=state.governance?.decisions.find(d=>d.id===item.code && d.queued);
+    if(decision){
+      const id="governance-"+decision.id;
+      decision.closed=[decision.owner,...(decision.additionalOwners??[])].every(owner=>items.some(i=>i.id===(owner===decision.owner?id:id+"|"+owner)&&i.status==="Completed"));
+    }
+  }
 }
 export function decisions(item: ActionItem): Decision[] {
   if (item.status === "Completed") return [];

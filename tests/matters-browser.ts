@@ -187,7 +187,7 @@ try {
   await performance.getByText('Verified broadcast coverage',{exact:true}).waitFor()
   await btn('Executive Scorecards').click()
   await btn('Board Chair Scorecard').click()
-  await performance.getByRole('heading',{name:'Key result areas'}).waitFor()
+  await performance.getByRole('heading',{name:'Contract assessment'}).waitFor()
   await btn('Employee Performance').click()
   await checkLayout('employee performance table')
   await performance.getByRole('button',{name:'View Scorecard'}).first().click()

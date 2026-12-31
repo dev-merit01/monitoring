@@ -156,6 +156,15 @@ export function apply(prior: State, actor: string, raw: unknown, attachment?: im
     case 'work': workCommand(state, actor, raw); break
     default: throw new Error('Unavailable operation.')
   }
+  const op=raw as {op?:string;id?:string;milestone?:string}
+  if(type==='portfolio'&&op.op==='verify'||type==='governance'&&op.op==='queue'){
+    const locate=(s:State)=>type==='portfolio'?s.portfolio?.projects.find(p=>p.id===op.id)?.milestones.find(m=>m.id===op.milestone):s.governance?.decisions.find(d=>d.id===op.id)
+    const before=locate(prior),after=locate(state)
+    if(JSON.stringify(before)!==JSON.stringify(after)){
+      const g=state.governance??=emptyGov()
+      g.audit.unshift({action:type==='portfolio'?'verifyCheckpoint':'pushResolutionToQueue',code:op.milestone??op.id!,by:actor,note:'',transaction_id:crypto.randomUUID(),actor_role_at_time:g.staff.find(p=>p.id===actor)?.role??identity(actor).role,at:new Date().toISOString(),zone:'Africa/Harare',before:structuredClone(before??null),after:structuredClone(after??null),evidence_ref:op.id})
+    }
+  }
   dispatch(state)
   return state
 }

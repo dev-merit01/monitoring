@@ -20,7 +20,7 @@ export interface Notice {
   kind: Assignment['kind']
   due: string
   day: number | null
-  subject: 'Assignment' | 'Reminder' | 'Due today' | 'Escalation'
+  subject: 'Assignment' | 'Reminder' | 'Due today' | 'Escalation' | 'Overdue'
   scheduled: string
   attempts: number
   next: string

@@ -20,7 +20,7 @@ export async function exportPack(p: Pack, format: "pdf" | "xlsx") {
     const pdf = await PDFDocument.create(),
       font = await pdf.embedFont(StandardFonts.Helvetica);
     const chars = new Set(font.getCharacterSet());
-    let page = pdf.addPage(),
+    let page = pdf.addPage([595.28,841.89]),
       y = 780;
     function line(input: string, size: number) {
       const cleaned = Array.from(input.replace(/\s+/g, " "), (c) =>
@@ -29,7 +29,7 @@ export async function exportPack(p: Pack, format: "pdf" | "xlsx") {
       let text = "";
       function flush() {
         if (y < 48) {
-          page = pdf.addPage();
+          page = pdf.addPage([595.28,841.89]);
           y = 780;
         }
         page.drawText(text, {

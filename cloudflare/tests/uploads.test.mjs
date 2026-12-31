@@ -10,7 +10,7 @@ test('Secretariat originals, department evidence and role boundaries',async()=>{
   const store={async change(expected,actor,action,update,presenter,file){
     assert.equal(expected,revision)
     const next=await update(structuredClone(state))
-    originals.set(file.digest,file.bytes)
+    for(const document of Array.isArray(file)?file:[file])originals.set(document.digest,document.bytes)
     state=next
     return {revision:++revision,state}
   }}

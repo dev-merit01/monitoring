@@ -59,6 +59,7 @@ export function Reports({ x }: { x: Screen }) {
     title: string,
     format?: "pdf" | "xlsx",
   ) {
+    if(template===templates[2]){x.go("ceo-performance");return true;}
     const id = crypto.randomUUID();
     if (format && !can("Create/Edit")) {
       const t = templates.find((t) => t === template),

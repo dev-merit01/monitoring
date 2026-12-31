@@ -3,7 +3,7 @@ import type { EvidenceFile } from "./evidence";
 import type { State } from "./index";
 import { check, ensure, roster, isHead } from "./identity";
 import { initialQueue } from "./action-queue";
-import { metrics, score, periods } from "./performance";
+import { metrics, periods } from "./performance";
 import type { Notice } from "./work";
 import {
   portfolioScope,
@@ -63,6 +63,7 @@ const decisionSchema = z.object({
   title: text,
   minutes: z.string().trim().min(1).max(6000),
   owner: text,
+  additionalOwners:z.array(text).max(50).optional(),
   due: z.iso.date(),
   link: z.string().max(100),
 });
@@ -96,6 +97,7 @@ export type Audit = {
   action: string;
   code: string;
   note: string;
+  transaction_id?:string;actor_role_at_time?:string;before?:unknown;after?:unknown;evidence_ref?:string;zone?:string;
 };
 type Governance = {
   staff: Staff[];
@@ -181,13 +183,13 @@ export function govScope(state: State, actor: string): Governance {
       ? g.decisions
           .filter(
             (d) =>
-              d.owner === actor || d.by === actor || canReadMeetingPacks(actor),
+              d.owner === actor || d.additionalOwners?.includes(actor) || d.by === actor || canReadMeetingPacks(actor),
           )
           .map((d) => ({
             ...d,
             closed:
               d.closed ||
-              !!state.queue?.some(
+              !d.additionalOwners?.length && !!state.queue?.some(
                 (q) =>
                   q.id === "governance-" + d.id && q.status === "Completed",
               ),
@@ -224,67 +226,9 @@ export function packRows(
         i.plan || "No mitigation recorded",
       ]);
   if (template === templates[2]) {
-    const result = (name: string, rows: typeof kpis) => {
-      const value = score(rows);
-      return [
-        name,
-        value === null ? "Awaiting data" : value.toFixed(1) + "%",
-        value === null
-          ? "Awaiting data"
-          : value >= g.config.on
-            ? "On Track"
-            : value >= g.config.risk
-              ? "At Risk"
-              : "Off Track",
-        rows.filter((k) => k.verified).length + " verified KPIs",
-      ];
-    };
-    const composite = (title: string, weights: number[]) => {
-      const scores = weights.map((weight, i) => {
-        const value = score(kpis.filter((k) => k.pillar === i));
-        return value === null ? null : (value * weight) / 100;
-      });
-      const v = scores.some((n) => n === null)
-        ? null
-        : scores.reduce<number>((sum, n) => sum + (n ?? 0), 0);
-      return [
-        title,
-        v === null ? "Awaiting data" : v.toFixed(1) + "%",
-        v === null
-          ? "Awaiting data"
-          : v >= g.config.on
-            ? "On Track"
-            : v >= g.config.risk
-              ? "At Risk"
-              : "Off Track",
-      ];
-    };
-    const departments = new Map<string, { done: number; total: number }>();
-    for (const p of data.projects)
-      for (const m of p.milestones) {
-        if (m.due < start || m.due > end) continue;
-        const dept = roster[m.owner]?.dept ?? "Unassigned",
-          work = departments.get(dept) ?? { done: 0, total: 0 };
-        work.total += m.weight ?? 1;
-        if (m.status === "Verified") work.done += m.weight ?? 1;
-        departments.set(dept, work);
-      }
-    return [
-      composite("CEO · corporate attainment", [35, 25, 25, 15]),
-      composite("Board Chair · oversight", [15, 15, 20, 50]),
-      ...Array.from(departments, ([d, w]) => [
-        d,
-        w.total ? ((100 * w.done) / w.total).toFixed(1) + "%" : "Awaiting data",
-        "Verified checkpoint weight",
-      ]),
-      ...Array.from(new Set(kpis.map((k) => k.pillar)), (i) =>
-        result(
-          "Pillar " + (i + 1),
-          kpis.filter((k) => k.pillar === i),
-        ),
-      ),
-    ];
+    throw new Error("Capture contract assessments from Executive Scorecards.");
   }
+
   return [
     ...data.projects
       .filter((p) => p.start <= end && p.end >= start)
@@ -473,13 +417,16 @@ export function governanceCommand(
       id = "governance-" + d.id,
       item = queue.find((i) => i.id === id);
     if (c.op === "queue") {
-      ensure(!item && !d.closed, "Mandate already assigned or closed.");
+      if(d.queued)return;
+      ensure(!d.closed, "Mandate already closed.");
+      const owners=[...new Set([d.owner,...(d.additionalOwners??[])])];
+      ensure(owners.every(id=>Object.hasOwn(roster,id)), "Unknown mandate owner.");
       d.queued = true;
-      queue.push({
-        id,
+      for(const owner of owners)queue.push({
+        id:owner===d.owner?id:id+"|"+owner,
         code: d.id,
         category: "Board decision",
-        owner: d.owner,
+        owner,
         submitter: actor,
         created: at.slice(0, 10),
         due: d.due,
@@ -491,6 +438,9 @@ export function governanceCommand(
         history: [],
       });
     } else {
+      if(d.additionalOwners?.length){
+        ensure(d.queued && [d.owner,...d.additionalOwners].every(owner=>queue.some(i=>i.id===(owner===d.owner?id:id+"|"+owner)&&i.status==="Completed")),"All required mandates must close first.");
+      }
       d.closed = true;
       if (item && item.status !== "Completed") {
         item.status = "Completed";
@@ -523,9 +473,9 @@ export function checkpointNotices(s: State, actor: string): Notice[] {
       if (p.status !== "Active" || m.owner !== actor || m.status !== "Assigned")
         continue;
       const remaining = (Date.parse(m.due) - Date.parse(today)) / 86400000;
-      if (remaining < 0 || remaining > lead) continue;
+      if (remaining > lead) continue;
       notices.push({
-        key: "checkpoint-" + m.id + "-" + m.due,
+        key: ["checkpoint",p.id,m.id,actor,today].join("|"),
         assignment: p.id + " · " + m.title,
         recipient: actor,
         kind: "board",
@@ -537,7 +487,7 @@ export function checkpointNotices(s: State, actor: string): Notice[] {
         delivered: today,
         status: "Delivered",
         closed: null,
-        subject: remaining === 0 ? "Due today" : "Reminder",
+        subject: remaining < 0 ? "Overdue" : remaining === 0 ? "Due today" : "Reminder",
       });
     }
   return notices;

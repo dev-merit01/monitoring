@@ -1,3 +1,8 @@
+import {dailyReminders} from '../modules/contracts/calendar.mjs'
+import {readContractSubmission} from '../modules/contracts/evidence.mjs'
+import {contractRequest} from '../modules/contracts/commands.mjs'
+import {ContractError} from '../modules/contracts/service.mjs'
+import {allowed,emptyGov} from '../packages/shared/governance'
 // Entry point for the roster-authenticated JSON API. Deploy behind the same origin as the UI.
 import { upload, UploadError } from './uploads.mjs'
 import { TOTP } from 'otpauth'
@@ -38,6 +43,7 @@ async function login(request, db, store) {
   const counter = Math.floor(now/30000) + delta
   const token = hex(crypto.getRandomValues(new Uint8Array(32)))
   const state = await store.read()
+  if(state.state.governance?.staff.find(p=>p.id===username)?.active===false)return error("Account deactivated.",401)
   const prior = request.headers.get('Cookie')?.match(/(?:^|;\s*)meridian_session=([a-f0-9]{64})(?:;|$)/)?.[1]
   const statements=[
     db.prepare('DELETE FROM session WHERE expires<=?').bind(now),
@@ -61,7 +67,7 @@ async function route(request, env) {
     await store.read()
     return json({status:'ok'})
   }
-  if(request.method==='POST' && ['/api/login','/api/command','/api/switch','/api/logout'].includes(path)){
+  if(request.method==='POST' && ['/api/login','/api/command','/api/switch','/api/logout','/api/contracts'].includes(path)){
     if(!request.headers.get('Content-Type')?.startsWith('application/json'))return error('Send a JSON body.',415)
     const reader=request.body?.getReader()
     const chunks=[]
@@ -82,6 +88,20 @@ async function route(request, env) {
   if(!session)return json({error:'Sign in to continue.',rosterLogin:true,rosterPasswordOnly:false,testLogin:false},401)
   const actor=session.actor
   if(!Object.hasOwn(roster,actor))return error('Unknown account.',403)
+  const workspace=await store.read()
+  const governance=workspace.state.governance??emptyGov()
+  const staff=governance.staff.find(p=>p.id===actor)
+  if(staff?.active===false){
+    await db.prepare('DELETE FROM session WHERE key=?').bind(key).run()
+    return error('Account deactivated.',401)
+  }
+  if(path==='/api/contracts'||path==='/api/contracts/search'||path==='/api/contracts/reminders'||path==='/api/contracts/accounts'||path==='/api/contracts/upload'||path.startsWith('/api/contracts/file/')||path.startsWith('/api/contracts/snapshot/')){
+    if(!['POST','GET'].includes(request.method))return error('Unknown operation.',405)
+    const user={...roster[actor],dept:staff?.dept??roster[actor].dept,role:staff?.role??roster[actor].role,active:true,holidays:workspace.state.work.holidays,can:right=>allowed(governance,actor,right)}
+    const submission=path==='/api/contracts/upload' ? await readContractSubmission(request) : {body:request.method==='POST'?await request.json():null}
+    const response=await contractRequest(db,user,url,submission.body,submission.file)
+    return response instanceof Response?response:json(response)
+  }
   if(request.method==='POST' && ['/api/minutes-file','/api/evidence'].includes(path))
     return json(await upload(request,store,actor,path==='/api/minutes-file'))
   if(path==='/api/logout' && request.method==='POST'){
@@ -90,7 +110,7 @@ async function route(request, env) {
   }
   if(path==='/api/switch')return error('This account is assigned to one workspace.',403)
   if(path==='/api/state' && request.method==='GET'){
-    const {revision,state}=await store.read()
+    const {revision,state}=workspace
     return json({revision,actor,state:project(state,actor),rosterLogin:true})
   }
   if(path==='/api/command' && request.method==='POST'){
@@ -114,9 +134,14 @@ async function route(request, env) {
   return error('Unknown endpoint.',404)
 }
 export default {
+  async scheduled(event,env){
+    const {state}=await new WorkspaceStore(env.DB,tenant).read()
+    await dailyReminders(env.DB,roster,state.governance??emptyGov(),state.work.holidays,new Date(event.scheduledTime))
+  },
   async fetch(request,env){
     try{return await route(request,env)}
     catch(e){
+      if(e instanceof ContractError)return error(e.message,e.status)
       if(e instanceof UploadError)return error(e.message,e.status)
       if(e instanceof SyntaxError)return error('Invalid request.',400)
       if(e instanceof Denied)return error('Unavailable operation.',403)

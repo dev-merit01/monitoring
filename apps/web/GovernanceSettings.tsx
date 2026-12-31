@@ -1,4 +1,5 @@
-import { useState } from "react";
+import {ContractScorecard} from "./ContractScorecard";
+import { useEffect,useState } from "react";
 import type { Screen } from "./Workspace";
 import {
   directory,
@@ -45,6 +46,8 @@ export function Settings({ x }: { x: Screen }) {
     [query, search] = useState(""),
     [dept, filter] = useState("All Departments"),
     [editing, edit] = useState<typeof blank>();
+  const [loginActors,setLoginActors]=useState<string[]|null>(null);
+  useEffect(()=>{let live=true;fetch("/api/contracts/accounts").then(r=>r.ok?r.json():null).then(v=>{if(live)setLoginActors(v)}).catch(()=>{});return()=>{live=false}},[x.actor]);
   const people = directory(g),
     units = [...new Set([...departments, ...people.map((p) => group(p.dept))])],
     rows = people.filter(
@@ -64,6 +67,7 @@ export function Settings({ x }: { x: Screen }) {
       {can("View") || manage ? (
         <>
           <Tabs names={tabs} value={tab} onChange={setTab} />
+          {tab===tabs[2] && <ContractScorecard mode="settings"/>}
           {tab === tabs[0] ? (
             <>
               <div className="gov-tools">
@@ -109,7 +113,7 @@ export function Settings({ x }: { x: Screen }) {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.name}</strong>
-                      <small>{p.email || "Email unavailable"}</small>
+                      <small>{p.email || "Email unavailable"} · {loginActors===null ? "Login status unavailable" : loginActors.includes(p.id) ? "Has Login" : "Directory Only"}</small>
                     </td>
                     <td>{p.title}</td>
                     <td>{group(p.dept)}</td>
