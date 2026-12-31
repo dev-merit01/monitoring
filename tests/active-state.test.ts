@@ -100,7 +100,7 @@ test('Rehearsal migrates the original browser key and keeps the new workspace ac
   const view = await portable().send('state')
   assert.equal(view!.actor, prior.actor)
   assert.equal(view!.revision, 17)
-  assert.deepEqual(view!.state.matters, prior.state.matters)
+  assert.deepEqual(view!.state.matters, project(prior.state,prior.actor).matters)
   assert(!store.get(newKey)!.includes('Private retired note'))
   assert.equal(store.get(oldKey), JSON.stringify(prior))
   await portable().send('switch', { actor: 'chair' })

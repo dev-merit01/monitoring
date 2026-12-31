@@ -1,3 +1,4 @@
+import {withChairSignatory} from "./signatory";
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -6,7 +7,7 @@ import { roster } from '../packages/shared/identity'
 import { keyOf } from '../packages/shared/work'
 const note = 'Checked signed programme register.'
 test('Two-action resolution needs independent proof, correction and chair decision, then can reopen', () => {
-  let s = seed()
+  let s = withChairSignatory(seed())
   const base = { type: 'board', id: 'MA-003', note }
   const close = { ...base, op: 'close' }
   const proof = (slot: number, version: number) => ({
@@ -51,7 +52,7 @@ test('Two-action resolution needs independent proof, correction and chair decisi
   assert.ok(project(s, 'hr').work.tasks.some((t) => t.id === 'board:MA-003-1'))
 })
 test('Board reminder replay is idempotent and an acknowledgement is bound to its recipient and single use', () => {
-  let s = seed()
+  let s = withChairSignatory(seed())
   const t = project(s, 'finance').work.tasks.find(
     (t) => t.id === 'board:MA-003-2',
   )!
@@ -79,7 +80,7 @@ test('Board reminder replay is idempotent and an acknowledgement is bound to its
   assert(!s.work.mail.some((n) => n.kind === 'board' && n.recipient === 'ceo'))
 })
 test('Paused mailbox uses bounded retries and only the manager can redeliver failed work', () => {
-  let s = apply(seed(), 'manager', {
+  let s = apply(withChairSignatory(seed()), 'manager', {
     type: 'work',
     op: 'pause',
     enabled: true,
@@ -122,7 +123,7 @@ test('Paused mailbox uses bounded retries and only the manager can redeliver fai
 })
 
 test('Board deferral and reassignment retire old schedules and preserve the signed due date', () => {
-  let s = seed()
+  let s = withChairSignatory(seed())
   const base = { type: 'board', id: 'MA-003', action: 'MA-003-1', note }
   const task = (state: State, actor: string) =>
     project(state, actor).work.tasks.find((t) => t.id === 'board:MA-003-1')
@@ -173,7 +174,7 @@ test('Proof submitters cannot verify or close through another role, and Board-on
     action: 'MA-001-1',
     note: 'Checked report',
   }
-  let s = apply(seed(), 'finance', {
+  let s = apply(withChairSignatory(seed()), 'finance', {
     ...command,
     op: 'submit',
     version: 1,

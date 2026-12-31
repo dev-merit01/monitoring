@@ -3,7 +3,7 @@ import {Objectives, ScopeForm, Submission, useObjectives} from './ProjectCheckpo
 import {Choice, Portrait, projectTitle} from './PortfolioControls'
 import { PortfolioRegister, health, severity, projectPillar, projectProvince } from './PortfolioRegister'
 import {FolderKanban, CircleCheck, Clock3, Flag, Plus} from '../../packages/ui/icons'
-import { useRef, useState, type ReactNode, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import {
   Badge,
   Button,
@@ -824,6 +824,7 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
   const [linkedBoard,setLinkedBoard]=useState('')
   const linkedMatter=x.state.matters.find(m=>m.id===linkedBoard)
   const [adding,setAdding]=useState(false)
+  useEffect(()=>{const id=x.returnId?.split('/')[1];if(id)document.getElementById('checkpoint-'+id)?.focus()},[x.returnId])
   const [returnId,setReturnId]=useState('')
   const d = x.state.portfolio ?? emptyPortfolio(),
     active = p.status === 'Active',
@@ -854,7 +855,7 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
       {!p.milestones.length && <p>No deliverables have been assigned yet.</p>}
 
       {p.milestones.map((m,index) => (
-        <section key={m.id} className="pf-item">
+        <section id={"checkpoint-"+m.id} tabIndex={-1} key={m.id} className="pf-item">
           <strong>{m.title}</strong>
           <p>
             {formatPercent(milestoneWeights(p)[index])}% weight · {milestoneStatus(m)} · {label(m.owner)} · {m.due}
@@ -865,8 +866,8 @@ function ProjectDetail({ x, p }: { x: Screen; p: Project }) {
             {(h.files??(h.file?[h.file]:[])).map((f,i)=><EvidenceLink key={i} file={f}/>)}{h.expenditure!==undefined && <small>Submission expenditure · {p.currency} {h.expenditure.toLocaleString()}</small>}
           </div>)}
           {m.returned && <p className="pf-state" data-state="Returned" role="status">Returned · {m.returnReason||'See the audit log.'}</p>}
-          {active && m.status==='Submitted' && x.actor==='manager' && identity(x.actor).person!==identity(m.owner).person && <div className="pf-plan-tools">
-            <Button disabled={x.busy} onClick={()=>x.run({type:'portfolio',op:'verify',id:p.id,milestone:m.id,note:'Evidence approved by M&E.'},'Checkpoint verified.')}>Approve &amp; Verify</Button>
+          {active && m.status==='Submitted' && m.allowed_actions?.includes('verify') && <div className="pf-plan-tools">
+            <Button disabled={x.busy} onClick={()=>x.run({type:'portfolio',op:'verify',id:p.id,milestone:m.id,version:m.version??0,note:'Evidence approved by M&E.'},'Checkpoint verified.')}>Approve &amp; Verify</Button>
             <Button onClick={()=>setReturnId(m.id)}>Return Update</Button>
             {returnId===m.id && <CommandForm x={x} op="revise" id={p.id} extra={{milestone:m.id}} action="Confirm return" after={()=>setReturnId('')}><Input name="note" label="Return Reason"/></CommandForm>}
           </div>}
@@ -965,7 +966,7 @@ export default function PortfolioScreen(x: Screen) {
     projects = x.page === 'projects',
     stats = issueMetrics(d, portfolioToday())
   const [localSelection, select] = useState('')
-  const selected = localSelection || x.returnId || ''
+  const selected = localSelection || x.returnId?.split('/')[0] || ''
   const i = d.issues.find((i) => i.id === selected),
     p = d.projects.find((p) => p.id === selected)
   const [quick,setQuick]=useState('')

@@ -54,6 +54,7 @@
     "browser": "node --env-file-if-exists=.env --import tsx tests/matters-browser.ts",
     "storybook": "storybook dev -p 6006",
     "build:ui": "storybook build --disable-telemetry",
+    "seed_zbc_data": "node --env-file-if-exists=.env --import tsx apps/api/seed_zbc_data.ts",
     "seed:demo": "node --env-file-if-exists=.env --import tsx apps/api/seed.ts",
     "seed:reset": "node --env-file-if-exists=.env --import tsx apps/api/seed.ts --reset-demo",
     "gen:module": "node scripts/gen-module.mjs"

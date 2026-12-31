@@ -290,7 +290,7 @@ export function PortfolioRegister({
             owner = identity(r.owner)
           const impact = project ? undefined : impactNote(r)
           const tag = project ? projectPillar(r) : r.category
-          const canEdit = actor === r.owner || supervises(actor, r.owner)
+          const canEdit = r.allowed_actions?.includes("update")
           return (
             <article className={project?"register-card project-card":"register-card"} key={r.id}>
               <header>
@@ -348,9 +348,9 @@ export function PortfolioRegister({
               <footer>
                 {project ? (
                   <>
-                    {r.status==='Proposed' && <Button disabled={actor!==r.sponsor} title={actor!==r.sponsor?'Awaiting approval by '+identity(r.sponsor).name:undefined} onClick={()=>progress(r.id)}>Approve</Button>}
+                    {r.status==='Proposed' && <Button disabled={!r.allowed_actions?.includes("approve")} title={actor!==r.sponsor?'Awaiting approval by '+identity(r.sponsor).name:undefined} onClick={()=>progress(r.id)}>Approve</Button>}
                     {r.status !== 'Proposed' && (
-                      <Button disabled={r.status!=='Active' || !r.milestones.some(m=>m.owner===actor && m.status==='Assigned')} onClick={() => progress(r.id)}>
+                      <Button disabled={!r.allowed_actions?.includes("submitProgress")} onClick={() => progress(r.id)}>
                         Update Progress
                       </Button>
                     )}
