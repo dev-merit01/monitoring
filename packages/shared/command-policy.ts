@@ -49,6 +49,8 @@ export function authorizeCommand(state: State, actor: string, raw: unknown) {
     return;
   if (c.type === "board" && c.op === "verify")
     return check(allowed(g, actor, "Verify Checkpoints"));
+  if (c.type === "departmentUpdate" && c.op === "report")
+    return check(allowed(g, actor, "Verify Checkpoints") || allowed(g, actor, "Create/Edit"));
   if (c.type === "departmentUpdate" && c.op === "review") {
     const item = state.reporting?.requests.find((r) => r.id === c.id);
     return check(
