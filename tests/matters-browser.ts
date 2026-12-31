@@ -331,6 +331,8 @@ try {
   assert.deepEqual(await counts(), ['3','1','2'])
   await switchTo('manager')
   await btn('Board & Audit Reports').click()
+  await page.getByRole('heading',{name:'Board & Audit Reports',exact:true}).waitFor()
+  await page.getByLabel('Search workspace',{exact:true}).click()
   await page.getByLabel('Search workspace',{exact:true}).fill('Board register')
   await page.locator('.shell-results').getByRole('button',{name:'Board register'}).click()
   await page
@@ -427,6 +429,8 @@ try {
   await page.getByRole('heading', {name:'Settings', exact:true}).waitFor()
   await switchTo('manager')
   await btn('Board & Audit Reports').click()
+  await page.getByRole('heading',{name:'Board & Audit Reports',exact:true}).waitFor()
+  await page.getByLabel('Search workspace',{exact:true}).click()
   await page.getByLabel('Search workspace',{exact:true}).fill('Board register')
   await page.locator('.shell-results').getByRole('button',{name:'Board register'}).click()
   await checkView('register')
@@ -616,6 +620,8 @@ try {
   await restore.click()
   await switchTo('manager')
   await btn('Board & Audit Reports').click()
+  await page.getByRole('heading',{name:'Board & Audit Reports',exact:true}).waitFor()
+  await page.getByLabel('Search workspace',{exact:true}).click()
   await page.getByLabel('Search workspace',{exact:true}).fill('Board register')
   await page.locator('.shell-results').getByRole('button',{name:'Board register'}).click()
   await page
