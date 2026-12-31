@@ -966,7 +966,8 @@ export default function PortfolioScreen(x: Screen) {
     projects = x.page === 'projects',
     stats = issueMetrics(d, portfolioToday())
   const [localSelection, select] = useState('')
-  const selected = localSelection || x.returnId?.split('/')[0] || ''
+  const route = x.returnId ?? ''
+  const selected = localSelection || (route.startsWith('propose/') ? route : route.split('/')[0])
   const i = d.issues.find((i) => i.id === selected),
     p = d.projects.find((p) => p.id === selected)
   const [quick,setQuick]=useState('')
