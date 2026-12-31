@@ -160,6 +160,7 @@ table .badge{white-space:nowrap}
 .zbc-access label:focus-within { outline:2px solid black; outline-offset:2px; }
 .zbc-access label svg { flex:none; width:20px; color:black; }
 .zbc-access label input { flex:1; width:0; min-width:0; padding:12px 0; min-height:48px; border:0; outline:0; box-shadow:none; background:transparent; color:black; font-size:16px; }
+.zbc-access #work-domain { flex:none; color:#475569; white-space:nowrap; }
 .zbc-access input::placeholder { color:#353535; opacity:1; }
 .zbc-access label button { display:grid; place-items:center; width:44px; height:44px; border:0; background:transparent; color:black; cursor:pointer; }
 .zbc-access .zbc-submit { min-height:48px; border:1px solid black; border-radius:var(--radius); background:black; color:white; font:inherit; font-weight:650; cursor:pointer; }

@@ -6,7 +6,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { createService } from "../apps/api/service";
 import { seedPilot } from "../packages/shared/pilot";
-import { templates } from "../packages/shared/governance";
+import { emptyGov, templates } from "../packages/shared/governance";
 import type { View } from "../packages/shared";
 
 test("live API independently verifies evidence, serves matching PDF and XLSX figures and revokes sessions", async (t) => {
@@ -79,9 +79,19 @@ test("live API independently verifies evidence, serves matching PDF and XLSX fig
       },
     );
   };
+  // Match directory mailboxes to provisioned accounts, including case-insensitive full addresses.
+  await api.store.change(null, "worker", "configure directory mail", state => {
+    (state.governance ??= emptyGov()).staff.push({
+      id:"reviewer", name:"Test Verifier", title:"Verifier", dept:"M&E Unit",
+      email:"verifier.test@zbc.co.zw", role:"Verifier", active:true
+    })
+    return state
+  });
+  for (const invalid of ["verifier.test@example.com", "reviewer@zbc.co.zw"])
+    assert.equal((await call("reviewer", "login", { username:invalid, password })).status, 401);
   for (const { actor } of accounts)
     assert.equal(
-      (await call(actor, "login", { username: actor, password })).status,
+      (await call(actor, "login", { username: actor === "reviewer" ? "VERIFIER.TEST@ZBC.CO.ZW" : actor, password })).status,
       200,
     );
   await api.store.change(null, "worker", "seed_zbc_data", seedPilot);
