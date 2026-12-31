@@ -18,6 +18,7 @@ test('Governed publication changes the active register, capture fields and numbe
  assert.equal(archived.matters[0].configVersion,1)
  const drafted=apply(archived,'admin',load)
  assert.equal(activePack(drafted).name,'Matters Arising')
+ assert.deepEqual(configFor(project(drafted,'admin')).draft?.pack,load.pack)
  assert.equal(configFor(project(drafted,'manager')).draft,null)
  const current=apply(drafted,'admin',publish)
  assert.equal(activePack(current).name,'Review findings')

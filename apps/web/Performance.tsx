@@ -1,12 +1,14 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Drawer } from "../../packages/ui";
 import { identity, isHead, roster } from "../../packages/shared";
 import {
   metrics,
-  periods,
+  executiveScorecard,
+  reportingPeriods,
   pillars,
   rating,
+  thresholds,
   score,
   type Period,
   type Metric,
@@ -43,16 +45,18 @@ export function Segments({
   );
 }
 function PeriodChoice({
+  options,
   period,
   change,
 }: {
+  options: Period[];
   period: Period;
   change: (p: Period) => void;
 }) {
   return (
     <Choice
       label="Reporting period"
-      options={[...periods]}
+      options={options}
       value={period}
       change={(v) => change(v as Period)}
     />
@@ -169,14 +173,14 @@ function Editor({ x, k, close }: { x: Screen; k: Kpi; close: () => void }) {
             onChange={(e) => patch("unit", e.target.value)}
           />
         </label>
-        {(["baseline", "target", "actual", "weight"] as const).map((key) => (
+        {(["baseline", "target", "weight"] as const).map((key) => (
           <label key={key}>
             {key === "weight"
               ? "Relative weight"
               : key[0].toUpperCase() + key.slice(1)}
             <input
               type="number"
-              required={key !== "actual"}
+              required
               min={key === "target" || key === "weight" ? 0.01 : 0}
               max={key === "weight" ? 100 : undefined}
               step="any"
@@ -184,10 +188,7 @@ function Editor({ x, k, close }: { x: Screen; k: Kpi; close: () => void }) {
               onChange={(e) =>
                 set((d) => ({
                   ...d,
-                  [key]:
-                    e.target.value === "" && key === "actual"
-                      ? null
-                      : Number(e.target.value),
+                  [key]: Number(e.target.value),
                   verified: false,
                 }))
               }
@@ -209,13 +210,38 @@ function Editor({ x, k, close }: { x: Screen; k: Kpi; close: () => void }) {
           </select>
         </label>
         <label>
-          <input
-            type="checkbox"
-            disabled={draft.actual === null}
-            checked={draft.verified}
-            onChange={(e) => patch("verified", e.target.checked)}
-          />{" "}
-          Actual verified
+          Calculation method
+          <select
+            value={draft.calculation_method ?? "manual_approved_measurement"}
+            onChange={(e) =>
+              patch(
+                "calculation_method",
+                e.target.value as Kpi["calculation_method"],
+              )
+            }
+          >
+            <option value="manual_approved_measurement">
+              Approved measurement
+            </option>
+            <option value="verified_count_or_sum">
+              Verified numeric output
+            </option>
+            <option value="weighted_project_completion">
+              Weighted project completion
+            </option>
+          </select>
+        </label>
+        <label>
+          Direction
+          <select
+            value={draft.direction ?? "higher_is_better"}
+            onChange={(e) =>
+              patch("direction", e.target.value as Kpi["direction"])
+            }
+          >
+            <option value="higher_is_better">Higher is better</option>
+            <option value="lower_is_better">Lower is better</option>
+          </select>
         </label>
         {x.requestError && <p role="alert">{x.requestError}</p>}
         <button className="rb-primary" disabled={x.busy}>
@@ -228,9 +254,30 @@ function Editor({ x, k, close }: { x: Screen; k: Kpi; close: () => void }) {
 export function Strategic({ x }: { x: Screen }) {
   const [period, setPeriod] = useState<Period>("Q4 2026"),
     [edit, setEdit] = useState<Kpi | null>(null);
+  useEffect(() => {
+    const [p, id] = (x.returnId ?? "").split("/");
+    if (reportingPeriods(x.state).includes(p as Period) && id) {
+      setPeriod(p as Period);
+      requestAnimationFrame(() => {
+        const row = document.getElementById("indicator-" + id);
+        row?.closest("details")?.setAttribute("open", "");
+        row?.focus();
+      });
+    }
+  }, [x.returnId]);
+  const [measurement, setMeasurement] = useState<Metric | null>(null);
   const rows = metrics(x.state, period),
     by = pillars.map((_, i) => rows.filter((k) => k.pillar === i)),
     scores = by.map(score);
+  const canEdit = rows.some((k) => k.allowed_actions?.includes("editTarget"));
+  const pending =
+    x.state.measurements?.filter(
+      (m) => m.period === period && m.allowed_actions?.includes("approve"),
+    ) ?? [];
+  const actions =
+    canEdit ||
+    rows.some((k) => k.allowed_actions?.includes("submitMeasurement")) ||
+    pending.length > 0;
   const measured = scores.filter((v): v is number => v !== null);
   const overall = measured.length
     ? measured.reduce((a, b) => a + b, 0) / measured.length
@@ -248,8 +295,12 @@ export function Strategic({ x }: { x: Screen }) {
           </p>
         </div>
         <div className="rb-controls">
-          <PeriodChoice period={period} change={setPeriod} />
-          {x.actor === "manager" && (
+          <PeriodChoice
+            options={reportingPeriods(x.state)}
+            period={period}
+            change={setPeriod}
+          />
+          {canEdit && (
             <button
               className="rb-primary"
               onClick={() =>
@@ -279,12 +330,17 @@ export function Strategic({ x }: { x: Screen }) {
           ["Overall KPI Attainment", pct(overall)],
           [
             "KPIs On Track",
-            rows.filter((r) => rating(score([r])) === "On Track").length,
+            rows.filter(
+              (r) =>
+                rating(score([r]), thresholds(x.state, period)) === "On Track",
+            ).length,
           ],
           [
             "KPIs Requiring Intervention",
             rows.filter((r) =>
-              ["Watch", "Off Track"].includes(rating(score([r]))),
+              ["At Risk", "Off Track"].includes(
+                rating(score([r]), thresholds(x.state, period)),
+              ),
             ).length,
           ],
         ].map(([k, v]) => (
@@ -320,7 +376,7 @@ export function Strategic({ x }: { x: Screen }) {
               }{" "}
               linked projects
             </span>
-            {flag(rating(scores[i]))}
+            {flag(rating(scores[i], thresholds(x.state, period)))}
             <span aria-hidden>⌄</span>
           </summary>
           <Table
@@ -332,11 +388,11 @@ export function Strategic({ x }: { x: Screen }) {
               "Variance",
               "Status",
               "Linked projects",
-              ...(x.actor === "manager" ? ["Edit"] : []),
+              ...(actions ? ["Actions"] : []),
             ]}
           >
             {data.map((k) => (
-              <tr key={k.id}>
+              <tr id={"indicator-" + k.id} tabIndex={-1} key={k.id}>
                 <td>
                   <b>{k.name}</b>
                   <small>
@@ -352,7 +408,7 @@ export function Strategic({ x }: { x: Screen }) {
                     ? "—"
                     : Number((k.actual - k.target).toFixed(2))}
                 </td>
-                <td>{flag(rating(score([k])))}</td>
+                <td>{flag(rating(score([k]), thresholds(x.state, period)))}</td>
                 <td>
                   {project(k.projectId) ? (
                     <button onClick={() => x.go("projects", k.projectId)}>
@@ -362,17 +418,67 @@ export function Strategic({ x }: { x: Screen }) {
                     "—"
                   )}
                 </td>
-                {x.actor === "manager" && (
+                {actions && (
                   <td>
-                    <button
-                      aria-label={"Edit " + k.name}
-                      onClick={() => {
-                        const { sample, ...metric } = k;
-                        setEdit(metric);
-                      }}
-                    >
-                      Edit
-                    </button>
+                    {k.allowed_actions?.includes("editTarget") && (
+                      <button
+                        aria-label={"Edit " + k.name}
+                        onClick={() => {
+                          const {
+                            id,
+                            name,
+                            pillar,
+                            unit,
+                            baseline,
+                            target,
+                            weight,
+                            projectId,
+                            period,
+                            calculation_method,
+                            direction,
+                          } = k;
+                          setEdit({
+                            id,
+                            name,
+                            pillar,
+                            unit,
+                            baseline,
+                            target,
+                            weight,
+                            projectId,
+                            period,
+                            calculation_method,
+                            direction,
+                            verified: false,
+                            actual: null,
+                          });
+                        }}
+                      >
+                        Edit
+                      </button>
+                    )}
+                    {k.allowed_actions?.includes("submitMeasurement") && (
+                      <button onClick={() => setMeasurement(k)}>
+                        Submit actual
+                      </button>
+                    )}
+                    {pending
+                      .filter((m) => m.kpi === k.id)
+                      .map((m) => (
+                        <button
+                          key={m.id}
+                          disabled={x.busy}
+                          title={m.evidence_ref}
+                          onClick={() =>
+                            x.run(
+                              { type: "measurement", op: "approve", id: m.id },
+                              "Measurement approved.",
+                            )
+                          }
+                        >
+                          Approve {m.value} {k.unit} · {m.evidence_ref}
+                        </button>
+                      ))}
                   </td>
                 )}
               </tr>
@@ -380,6 +486,49 @@ export function Strategic({ x }: { x: Screen }) {
           </Table>
         </details>
       ))}
+      {measurement && (
+        <Drawer
+          className="rb-modal"
+          title={measurement.name}
+          onClose={() => setMeasurement(null)}
+        >
+          <form
+            className="rb-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              if (
+                await x.run(
+                  {
+                    type: "measurement",
+                    op: "submit",
+                    id: crypto.randomUUID(),
+                    kpi: measurement.id,
+                    period,
+                    value: Number(f.get("value")),
+                    evidence_ref: f.get("evidence"),
+                  },
+                  "Measurement submitted for review.",
+                )
+              )
+                setMeasurement(null);
+            }}
+          >
+            <label>
+              Measured actual ({measurement.unit})
+              <input required name="value" type="number" min="0" step="any" />
+            </label>
+            <label>
+              Evidence reference
+              <input required name="evidence" maxLength={500} />
+            </label>
+            <button className="rb-primary" disabled={x.busy}>
+              Submit for review
+            </button>
+            {x.requestError && <p role="alert">{x.requestError}</p>}
+          </form>
+        </Drawer>
+      )}
       {edit && <Editor x={x} k={edit} close={() => setEdit(null)} />}
     </section>
   );
@@ -441,7 +590,7 @@ function employeeRows(x: Screen, period: Period) {
           ? (100 * dated.filter((m) => m.verifiedOn! <= m.due).length) /
             dated.length
           : null,
-        status: rating(composite),
+        status: rating(composite, thresholds(x.state, period)),
       };
     })
     .sort(
@@ -464,27 +613,8 @@ export function Scorecards({ x }: { x: Screen }) {
       (dept === "All departments" || unit(e.p.dept) === dept) &&
       (status === "All statuses" || e.status === status),
   );
-  const data = metrics(x.state, period),
-    weights = chair ? [15, 15, 20, 50] : [35, 25, 25, 15];
-  const rows = pillars.map((p, i) => {
-    const kpis = data.filter((k) => k.pillar === i);
-    const value = score(kpis);
-    return {
-      ...p,
-      kpis,
-      value,
-      contribution: value === null ? null : (value * weights[i]) / 100,
-      weight: weights[i],
-      verification: kpis.every((k) => k.verified)
-        ? "Verified"
-        : kpis.some((k) => k.actual !== null)
-          ? "Pending review"
-          : "Awaiting data",
-    };
-  });
-  const overall = rows.every((r) => r.value !== null)
-    ? rows.reduce((sum, r) => sum + r.contribution!, 0)
-    : null;
+  const data = metrics(x.state, period);
+  const { rows, overall } = executiveScorecard(data, chair);
   const who = identity(chair ? "chair" : "ceo");
   function pack() {
     if (staff)
@@ -549,7 +679,11 @@ export function Scorecards({ x }: { x: Screen }) {
           </p>
         </div>
         <div className="rb-controls">
-          <PeriodChoice period={period} change={periodTo} />
+          <PeriodChoice
+            options={reportingPeriods(x.state)}
+            period={period}
+            change={periodTo}
+          />
           <button className="rb-primary" onClick={pack}>
             Export Pack
           </button>
@@ -571,7 +705,7 @@ export function Scorecards({ x }: { x: Screen }) {
               options={[
                 "All statuses",
                 "On Track",
-                "Watch",
+                "At Risk",
                 "Off Track",
                 "Awaiting data",
               ]}
@@ -628,7 +762,8 @@ export function Scorecards({ x }: { x: Screen }) {
               </p>
             </div>
             <div>
-              <strong>{pct(overall)}</strong> {flag(rating(overall))}
+              <strong>{pct(overall)}</strong>{" "}
+              {flag(rating(overall, thresholds(x.state, period)))}
             </div>
             <div className="rb-breakdown" aria-label="Pillar weights">
               {rows.map((r, i) => (

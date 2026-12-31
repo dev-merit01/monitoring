@@ -1,3 +1,10 @@
+import {portfolioToday} from "../../modules/portfolio/workflow"
+import {authorizeCommand} from "../../packages/shared/command-policy"
+import {logAuditEvent} from "../../packages/shared/audit-event"
+import {canPerformAction} from "../../packages/shared/governance"
+import {auditCsv,filteredAudit} from "../../packages/shared/audit-report"
+import {renderPack} from "../../packages/shared/pack-export"
+import {accountActive,actorRole,emptyGov} from '../../packages/shared/governance'
 import {visibleEvidence,validProgressFiles} from '../../packages/shared/evidence'
 import {createHash} from 'node:crypto'
 import {readMinutes} from './minutes-reader'
@@ -20,13 +27,14 @@ const switchBody=z.strictObject({actor:actorSchema})
 const changeBody=z.strictObject({actor:actorSchema,revision:z.number().int().min(1),command:z.record(z.string(),z.unknown())})
 class UserInputError extends Error{}
 function fault(res:Response,code:number,error:string){res.status(code).json({error})}
-function view(readout:Readout<State>,actor:string):View{
- return {revision:readout.revision,actor,state:project(readout.state,actor)}
-}
-
 @Controller('api')
 class Commands{
  constructor(@Inject('store') private store:Store<State>,@Inject('auth') private auth:PresenterAuth){}
+ private view(readout:Readout<State>,actor:string):View{
+   const state=project(readout.state,actor);
+   if(state.governance)state.governance.login_accounts=this.auth.rosterActors
+   return {revision:readout.revision,actor,state}
+ }
  @Get('health')
  async health(@Res() res:Response){
    try{await this.store.read();res.json({status:'ok'})}catch{fault(res,503,'Not ready.')}
@@ -41,17 +49,25 @@ class Commands{
    if(session==='invalid')return fault(res,401,'Check your sign-in details and try again.')
    const previous=this.auth.get(req)
    if(previous)this.auth.forget(previous)
-   res.json({...view(await this.store.read(),session.actor),rosterLogin:this.auth.rosterLogin,rosterPasswordOnly:this.auth.rosterPasswordOnly,rosterActors:this.auth.rosterActors})
+   const current=await this.store.read()
+   if(!accountActive(current.state.governance??emptyGov(),session.actor)){this.auth.revoke(session,res);return fault(res,403,'Account inactive.')}
+   res.json({...this.view(current,session.actor),rosterLogin:this.auth.rosterLogin,rosterPasswordOnly:this.auth.rosterPasswordOnly,rosterActors:this.auth.rosterActors})
  }
  private async withSession(req:Request,res:Response,handler:(s:Session)=>Promise<void>){
    const session=this.auth.get(req)
    if(!session){res.status(401).json({error:'Sign in to continue.',rosterLogin:this.auth.rosterLogin,rosterPasswordOnly:this.auth.rosterPasswordOnly,testLogin:!this.auth.rosterLogin && this.auth.testLoginEnabled});return}
    if(session.busy)return fault(res,409,'A change is in progress. Refresh to continue.')
    session.busy=true
-   try{await handler(session)}
+   try{
+     const current=await this.store.read()
+     const g=current.state.governance??emptyGov()
+     if(!accountActive(g,session.actor) || !canPerformAction(g,session.actor,"read")){this.auth.revoke(session,res);return fault(res,403,'Account inactive.')}
+     if(req.method==="POST" && /\/(change|command|evidence|minutes)(?:$|\?)/.test(req.path) && actorRole(g,session.actor)==="Executive Viewer")return fault(res,403,'Read-only account.')
+     await handler(session)
+   }
    catch(error){
     if(error instanceof Denied)return fault(res,403,error.message)
-    if(error instanceof Conflict)return fault(res,409,error.message)
+    if(error instanceof Conflict){res.status(409).json({error:error.message,...this.view(await this.store.read(),session.actor)});return}
     if(error instanceof UserInputError)return fault(res,422,error.message)
     fault(res,500,'The request could not be completed.')
    }finally{session.busy=false}
@@ -61,9 +77,37 @@ class Commands{
  async logout(@Req() req:Request,@Res() res:Response){
    return this.withSession(req,res,async session=>{this.auth.revoke(session,res);res.status(204).end()})
  }
+ @Get('packs/:id/:format')
+ async pack(@Req() req:Request,@Res() res:Response){
+   return this.withSession(req,res,async session=>{
+     const g=(await this.store.read()).state.governance??emptyGov()
+     const p=g.packs.find(pack=>pack.id===req.params.id),format=req.params.format
+     if(!p || !canPerformAction(g,session.actor,"readPack",p))return fault(res,404,"Pack unavailable.")
+     if(format!=="pdf" && format!=="xlsx")return fault(res,404,"Unknown format.")
+     res.attachment("ZBC-"+p.period+"-v"+(p.version??1)+"."+format).send(Buffer.from(await renderPack(p,format)))
+   })
+ }
+ @Get('audit.csv')
+ async audit(@Req() req:Request,@Res() res:Response){
+   return this.withSession(req,res,async session=>{
+     const scoped=project((await this.store.read()).state,session.actor)
+     if(actorRole(scoped.governance??emptyGov(),session.actor)==="Executive Viewer")return fault(res,403,"Audit access is restricted.")
+     const fields=z.object({action:z.string().max(80).optional(),officer:z.string().max(80).optional(),from:z.union([z.literal(""),z.iso.date()]).optional(),to:z.union([z.literal(""),z.iso.date()]).optional()}).safeParse(req.query)
+     if(!fields.success)return fault(res,422,"Invalid audit filters.")
+     res.attachment("ZBC-verification-audit.csv").send(auditCsv(filteredAudit(scoped,fields.data)))
+   })
+ }
+ @Get('search')
+ async search(@Req() req:Request,@Res() res:Response){
+   return this.withSession(req,res,async session=>{
+     const term=z.string().trim().min(1).max(120).safeParse(req.query.q)
+     if(!term.success)return fault(res,422,"Enter a search term of up to 120 characters.")
+     res.json(await this.store.search(session.actor,term.data))
+   })
+ }
  @Get('state')
  async state(@Req() req:Request,@Res() res:Response){
-   return this.withSession(req,res,async session=>{res.json({...view(await this.store.read(),session.actor),rosterLogin:this.auth.rosterLogin,rosterPasswordOnly:this.auth.rosterPasswordOnly,rosterActors:this.auth.rosterActors})})
+   return this.withSession(req,res,async session=>{const latest=await this.store.read();const current=latest.state.reminderDay===portfolioToday()?latest:await tick(this.store);res.json({...this.view(current,session.actor),rosterLogin:this.auth.rosterLogin,rosterPasswordOnly:this.auth.rosterPasswordOnly,rosterActors:this.auth.rosterActors})})
  }
  @Post('switch')
  @HttpCode(200)
@@ -75,7 +119,7 @@ class Commands{
     const actor=body.data.actor
     const result=await this.store.change(null,actor,'switch',activeState)
     session.actor=actor
-    res.json(view(result,actor))
+    res.json(this.view(result,actor))
    })
  }
  @Post('minutes-file')
@@ -92,17 +136,20 @@ class Commands{
      try{text=await readMinutes(req.body,ext)}catch(error){return fault(res,422,error instanceof Error?error.message:'Could not read the file.')}
      const digest=createHash('sha256').update(req.body).digest('hex')
      const result=await this.store.change(revision,session.actor,'meetingMinutes',state=>{
+       const prior=structuredClone(state)
+       authorizeCommand(state,session.actor,{type:"meetingMinutes"})
        try{sendMinutes(state,session.actor,{type:'meetingMinutes',...details,text,document:''},{digest,name})}
        catch(error){throw new UserInputError(error instanceof Error?error.message:'Invalid minutes.')}
+       logAuditEvent(prior,state,session.actor,{type:'meetingMinutes',id:details.meeting},digest)
        return state
      },'presenter',{digest,bytes:req.body})
-     res.json(view(result,session.actor))
+     res.json(this.view(result,session.actor))
    })
  }
  @Get('minutes-file/:digest')
  async original(@Req() req:Request,@Res() res:Response){
    return this.withSession(req,res,async session=>{
-     if(!readsMinutes(session.actor))return fault(res,403,'Meeting minutes are restricted.')
+     if(actorRole((await this.store.read()).state.governance??emptyGov(),session.actor)==='Executive Viewer' || !readsMinutes(session.actor))return fault(res,403,'Meeting minutes are restricted.')
      const digest=String(req.params.digest)
      const file=(await this.store.read()).state.minutes?.find(m=>m.attachment?.digest===digest)?.attachment
      if(!file)return fault(res,404,'Document not found.')
@@ -139,6 +186,8 @@ class Commands{
      const attachment=attachments[0]
      const result=await this.store.change(revision,actor,portfolioUpload?'portfolio':'submitEvidence',async prior=>{
        try {
+         authorizeCommand(prior,actor,command)
+
          const round=prior.reporting?.requests.find(r=>r.id===command.id)?.attempts.length ?? 0
          const updated=command.type==='board'||portfolioUpload||decisionUpload ? apply(prior,actor,command,attachments) : await applyDepartmentUpdate(prior,actor,command)
          if(decisionUpload)return updated
@@ -155,10 +204,11 @@ class Commands{
            if(task?.reply)task.reply.file=attachment
            if(item.attempts.length>round && !task)item.attempts[item.attempts.length-1].file=attachment
          }
+         if(command.type==="departmentUpdate" && updated.governance?.audit[0])updated.governance.audit[0].evidence_ref=attachment.digest
          return updated
        } catch(error){if(error instanceof Error && error.constructor===Error) throw new UserInputError(error.message);throw error}
      },'presenter',documents)
-     res.json(view(result,actor))
+     res.json(this.view(result,actor))
    })
  }
  @Get('evidence/:digest')
@@ -182,15 +232,19 @@ class Commands{
    if(actor!==session.actor)return fault(res,409,'Your role changed. Refresh to continue.')
    const action=command.type
    if(!isUserCommand(action))return fault(res,403,'Unavailable operation.')
-   const readout=await this.store.change(revision,actor,action,async state=>{
-     try{return action === 'departmentUpdate' ? await applyDepartmentUpdate(state,actor,command) : apply(state,actor,command)}
+   const commutative=action==='governance' && command.op==='queue';
+   const readout=await this.store.change(commutative?null:revision,actor,action,async state=>{
+     try{
+       if(action!=="departmentUpdate")return apply(state,actor,command)
+       return await applyDepartmentUpdate(state,actor,command)
+     }
      catch(error){
        if(error instanceof Denied||error instanceof Conflict)throw error
        if(error instanceof Error&&error.constructor===Error)throw new UserInputError(error.message)
        throw error
      }
    })
-   res.json(view(readout,actor))
+   res.json(this.view(readout,actor))
   })
  }
 }
@@ -227,11 +281,11 @@ export async function createService(env:NodeJS.ProcessEnv,now=Date.now){
  server.use((err:{status?:number},_req:Request,res:Response,_next:NextFunction)=>fault(res,err.status===413?413:400,'Invalid or oversized request.'))
  await app.init()
  let busy=false
- const timer=env.DEMO_DATABASE_URL?undefined:setInterval(async()=>{
+ const timer=setInterval(async()=>{
    if(busy)return
    busy=true
    try{await tick(store)}catch{console.error('The local dispatch tick failed. Will retry on the next interval.')}finally{busy=false}
- },30000)
+ },env.DEMO_DATABASE_URL?3600000:30000)
  timer?.unref()
  return {app,store,db,close:async()=>{clearInterval(timer);await app.close();await db.close()}}
 }

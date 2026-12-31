@@ -221,6 +221,7 @@ export function Submission({
   const available = p.milestones.filter(
     (m) => m.owner === x.actor && m.status === "Assigned",
   );
+  const numeric=Object.values(x.state.metricProjection??{}).flatMap(rows=>rows??[]).filter(k=>k.projectId===p.id && k.calculation_method==="verified_count_or_sum" && !x.state.closedPeriods?.[k.period]);
   function pick(selection:FileList|null){
     const next=[...files,...Array.from(selection??[])];
     if(!validProgressFiles(next)){setError('Choose up to 12 JPG, PNG, PDF or DOCX files, 8 MB total.');return}
@@ -229,13 +230,17 @@ export function Submission({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!files.length || !checked.length) return;
+    const form=new FormData(e.currentTarget);
+    const outputs=Object.fromEntries(checked.map(id=>[id,Object.fromEntries(numeric.flatMap(k=>{
+      const value=form.get(id+"/"+k.id);return value!==null && value!==""?[[k.id,Number(value)]]:[];
+    }))]));
     if (
       await x.run(
         {
           type: "portfolio",
           op: "submitProgress",
           id: p.id,
-          milestones: checked,
+          milestones: checked,outputs,
           expenditure: Number(delta),
           note: new FormData(e.currentTarget).get("note"),
           file:files[0], files,
@@ -283,6 +288,7 @@ export function Submission({
           </label>
         ))}
       </fieldset>
+      {checked.flatMap(id=>numeric.map(k=><Field key={id+"/"+k.id} label={id+" · "+k.name+" ("+k.unit+")"}><input name={id+"/"+k.id} type="number" min="0" step="any"/></Field>))}
       <Field
         label={"Additional expenditure (" + p.currency + ")"}
         hint="Enter only new spend, including zero for a resubmission."

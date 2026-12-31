@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Screen } from "./Workspace";
 import { roster } from "../../packages/shared";
 import { forums } from "../../packages/shared/governance";
@@ -23,6 +23,9 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
     [status, setStatus] = useState("All Statuses"),
     [show, setShow] = useState(""),
     today = day();
+  useEffect(() => {
+    setShow(x.returnId ?? "");
+  }, [x.returnId]);
   const legacy = x.state.matters.map((m) => ({
     id: m.id,
     title: m.resolution,
@@ -58,7 +61,7 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
     queue = (d: (typeof legacy)[number]) =>
       x.state.queue?.find((i) => i.id === "governance-" + d.id),
     label = (d: (typeof legacy)[number]) =>
-      d.closed || queue(d)?.status === "Completed"
+      d.closed
         ? "Implemented"
         : d.due && d.due < today
           ? "Overdue"
@@ -381,14 +384,16 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
               </>
             ) : (
               can("Create/Edit") &&
-              [selected.by, selected.owner, "manager", "admin"].includes(
-                x.actor,
+              decision?.allowed_actions?.some(
+                (a) => a === "queue" || a === "close",
               ) &&
               label(selected) !== "Implemented" && (
                 <>
                   <button
                     className="gov-primary"
-                    disabled={x.busy}
+                    disabled={
+                      x.busy || !decision?.allowed_actions?.includes("close")
+                    }
                     onClick={() => void run("close", { id: show })}
                   >
                     Mark Implemented

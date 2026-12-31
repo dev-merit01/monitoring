@@ -4,7 +4,7 @@ import {connect, migrate,Store,type DBConfig} from '../../packages/db/index.ts'
 import {apply,type State} from '../../packages/shared/index.ts'
 
 export function checkDemo(env:NodeJS.ProcessEnv){
- if(env.DEMO_MODE!=='1'||(!env.APP_ENV || !['demo','test','development'].includes(env.APP_ENV))){
+ if(env.DEMO_MODE!=='1'||(!env.APP_ENV || !['demo','test','development','uat'].includes(env.APP_ENV))){
    throw new Error('Use DEMO_MODE=1 and APP_ENV=demo for the isolated demo only.')
  }
 }
@@ -19,6 +19,7 @@ export async function openStore(env:NodeJS.ProcessEnv){
    const store=new Store<State>(db)
    await store.seed(presentationSeed)
    if(!await store.verify())throw new Error('Audit verification failed.')
+   await store.initializeSearch()
    if(!(await store.read()).state.portfolio?.activitiesSeeded) await store.change(null,'worker','activities-demo-seed',seedActivities,'scheduler')
    return {store,db}
  }catch(e){await db.close();throw e}

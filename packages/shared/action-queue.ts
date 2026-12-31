@@ -1,3 +1,4 @@
+import { mandatesComplete } from "./governance";
 import { portfolioAssignments } from "../../modules/portfolio/reporting";
 import { currentEscalation } from "../../modules/returns/workflow";
 import { returnAssignments } from "../../modules/returns/my-work";
@@ -168,6 +169,8 @@ export function queueDecision(state: State, actor: string, raw: unknown) {
     item.status = "Pending Verification";
     item.owner = "manager";
   } else item.status = "Completed";
+  const resolution=state.governance?.decisions.find(d=>d.id===item.code);
+  if(resolution && !resolution.signoff && mandatesComplete(state,resolution)) resolution.closed=true;
 }
 export function decisions(item: ActionItem): Decision[] {
   if (item.status === "Completed") return [];
@@ -267,6 +270,13 @@ export function queueItems(state: State, actor: string): ActionItem[] {
         { page: row.page, id: row.reference, label: row.task },
       );
     }
+  for(const r of state.checkpointReminders??[]) {
+    if(r.closed || r.recipient!==actor)continue;
+    const id="assignment/"+r.checkpoint;
+    const task=items.find(i=>i.id===id);
+    if(task){if(r.subject==="Escalation")task.status="Overdue";continue}
+    addTask("reminder/"+r.key,r.checkpoint,r.assignment,r.subject,"",r.due,{page:"projects",id:r.project+"/"+r.checkpoint,label:"Open checkpoint"},"Assignment",r.subject==="Escalation"?"Overdue":"Upcoming")
+  }
   for (const r of requests) {
     const task = assignments.find((a) => a.id === r.id)?.task;
     const follow = task === "Follow up on overdue response";
@@ -422,7 +432,7 @@ export function queueItems(state: State, actor: string): ActionItem[] {
         p.status !== "Active" ||
         (!returned &&
           (m.status !== "Submitted" ||
-            actor !== "manager" ||
+            !m.allowed_actions?.includes("verify") && actor !== "manager" ||
             m.owner === actor))
       )
         continue;

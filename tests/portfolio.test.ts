@@ -28,7 +28,7 @@ const proposal = {
   op: 'propose',
   title: 'OB link renewal',
   owner: 'ebt-ob-manager',
-  sponsor: 'ceo',
+  sponsor: 'finance-head',
   scope: 'Replace backup links at five sites',
   output: 'Five links commissioned',
   outcome: 'Fewer broadcast interruptions',
@@ -65,7 +65,7 @@ test('Incident resolution, escalation, project approval, output verification and
     () => act('ebt-ob-manager', 'approve', { id: pid, note: 'Own proposal' }),
     Denied,
   )
-  act('ceo', 'approve', { id: pid, note: 'Funding authorised' })
+  act('finance-head', 'approve', { id: pid, note: 'Funding authorised' })
   act('ebt-ob-manager', 'link', { id, projectId: pid })
   act(issue.owner, 'submit', { id, note: 'Restored; field log OB-17' })
   assert.throws(
@@ -92,14 +92,14 @@ test('Incident resolution, escalation, project approval, output verification and
     milestones:[milestone],expenditure:0,
     note: 'Site certificate A',
   },{name:'certificate.pdf',size:32,digest:'a'.repeat(64)})
-  assert.throws(() => act('ceo', 'complete', { id: pid, note: 'Too early' }))
+  assert.throws(() => act('finance-head', 'complete', { id: pid, note: 'Too early' }))
   act('manager', 'verify', { id: pid, milestone, note: 'Checked acceptance' })
   act('ebt-ob-manager', 'spend', {
     id: pid,
     value: 23000,
     note: 'Invoice summary',
   })
-  act('ceo', 'complete', { id: pid, note: 'All outputs accepted' })
+  act('finance-head', 'complete', { id: pid, note: 'All outputs accepted' })
   act('ebt-ob-manager', 'measure', {
     id: pid,
     value: 2,
@@ -121,17 +121,17 @@ test('Linking and proposing preserve scoped source records, evidence and rejecte
     digest: 'ABC',
     size: 32,
   }
-  const ceo = project(state, 'ceo')
-  assert.equal(ceo.portfolio?.projects.length, 1)
+  const approvingSponsor = project(state, 'finance-head')
+  assert.equal(approvingSponsor.portfolio?.projects.length, 1)
   assert.equal(project(state, 'hr').portfolio?.issues.length, 0)
   assert.equal(project(state, 'hr').portfolio?.projects.length, 0)
   assert.equal(visibleEvidence(project(state, 'hr'), 'ABC'), undefined)
   const isolated = apply(state, 'ebt-ob-manager', {
     ...proposal,
-    sponsor: 'finance-head',
+    sponsor: 'head',
     sourceId: id,
   })
-  const sponsor = project(isolated, 'finance-head')
+  const sponsor = project(isolated, 'head')
   assert.equal(sponsor.portfolio?.issues.length, 0)
   assert.equal(sponsor.portfolio?.projects.length, 1)
   assert.equal(visibleEvidence(sponsor, 'ABC'), undefined)
@@ -139,7 +139,7 @@ test('Linking and proposing preserve scoped source records, evidence and rejecte
     () => apply(state, 'hr', { ...proposal, sourceId: id, owner: 'hr' }),
     Denied,
   )
-  state = apply(state, 'ceo', {
+  state = apply(state, 'finance-head', {
     type: 'portfolio',
     op: 'reject',
     id: pid,
@@ -153,7 +153,7 @@ test('Linking and proposing preserve scoped source records, evidence and rejecte
     sourceId: 'MA-001',
   })
   assert(board.portfolio!.boardLinks.some((l) => l.matter === 'MA-001'))
-  assert.equal(project(board, 'member').portfolio!.boardLinks.length, 0)
+  assert.equal((project(board, 'member').portfolio?.boardLinks??[]).length, 0)
 })
 test('Migrate a populated legacy database and transact linked records, stale retries and scoped reporting rows', async (t) => {
   const db = await connect({ dir: 'memory://' })
@@ -181,7 +181,7 @@ test('Migrate a populated legacy database and transact linked records, stale ret
   const pid = proposalResult.state.portfolio!.projects[0].id,
     id = proposalResult.state.portfolio!.issues[0].id
   await update(
-    'ceo',
+    'finance-head',
     { type: 'portfolio', op: 'approve', id: pid, note: 'Approved' },
     3,
   )
@@ -261,4 +261,3 @@ test('staff propose severity and only the responsible head or M&E manager can co
     assert.equal(apply(seed(),actor,issue).portfolio!.issues[0].severityConfirmation,'Confirmed')
   }
 })
-

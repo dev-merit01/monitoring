@@ -1,3 +1,7 @@
+import {authorizeCommand} from "../../packages/shared/command-policy"
+import {freezePeriods} from "../../packages/shared/performance"
+import {refreshReminders} from "../../packages/shared/checkpoint-reminders"
+import {logAuditEvent} from "../../packages/shared/audit-event"
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
@@ -49,8 +53,10 @@ export async function applyDepartmentUpdate(
   actor: string,
   raw: unknown,
 ) {
+  authorizeCommand(prior,actor,raw)
   const command = parseUpdate(raw)
-  const state = activeState(prior)
+  const state = structuredClone(activeState(prior))
+  freezePeriods(state)
   const data = (state.reporting ??= { requests: [], reports: [] })
   const index =
     'id' in command ? data.requests.findIndex((r) => r.id === command.id) : -1
@@ -91,7 +97,7 @@ export async function applyDepartmentUpdate(
   if (output.invalid) throw new Error(output.invalid)
   if (command.op === 'templates' && Array.isArray(output.record?.templates)) {
     data.templates = output.record.templates
-    dispatch(state)
+    dispatch(state);refreshReminders(state);logAuditEvent(prior,state,actor,command)
     return state
   }
   if (!output.record?.id)
@@ -99,7 +105,6 @@ export async function applyDepartmentUpdate(
   if (command.op === 'report') data.reports.push(output.record)
   else if (command.op === 'request') data.requests.push(output.record)
   else data.requests[index] = output.record
-  dispatch(state)
+  dispatch(state);refreshReminders(state);logAuditEvent(prior,state,actor,command)
   return state
 }
-

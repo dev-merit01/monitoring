@@ -143,7 +143,7 @@
   background: #ecfdf5;
   border-color: #a7f3d0;
 }
-.rb-status:is([data-status="Watch"], [data-status="Pending review"]) {
+.rb-status:is([data-status="At Risk"], [data-status="Pending review"]) {
   color: #92400e;
   background: #fffbeb;
   border-color: #fde68a;

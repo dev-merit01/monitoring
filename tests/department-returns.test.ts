@@ -68,7 +68,9 @@ test('Python service and offline edition agree across the complete reporting lif
       command,
     )
     rehearsal = apply(rehearsal, actor, command)
-    assert.deepEqual(service, rehearsal)
+    // Transaction IDs and event instants belong to each independent execution.
+    const compare=(s:typeof service)=>({...s,governance:{...s.governance,audit:s.governance?.audit.map(({transaction_id,at,timestamp,...event})=>event)}});
+    assert.deepEqual(compare(service), compare(rehearsal))
   }
   const period = '2026-07'
   const request = {

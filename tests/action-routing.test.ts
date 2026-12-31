@@ -1,3 +1,4 @@
+import {withChairSignatory} from "./signatory";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -113,7 +114,7 @@ for (const [name, change] of [
   );
 }
 test("only the Board Chair receives the closure decision before Secretariat records the closing minute", () => {
-  let s = presentationSeed();
+  let s = withChairSignatory(presentationSeed());
   const card = inbox(s, "chair").find(
     (i) => i.target?.label === "Decide closure",
   )!;

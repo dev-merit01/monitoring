@@ -1,4 +1,6 @@
 'use client'
+import {documents,type Hit} from "../../packages/shared/search"
+import {actorRole,emptyGov} from "../../packages/shared/governance"
 import {queueItems} from '../../packages/shared/action-queue'
 import {Portrait} from './PortfolioControls'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
@@ -336,22 +338,22 @@ export default function ModuleShell({
   const matchingPages = pages.filter(p => !p.planned && (
     p.label.toLowerCase().includes(q) || p.id === 'projects' && 'projects'.includes(q)
   ))
-  const records = dialog === 'search' && q && pages.some(p => p.id === 'projects')
-    ? [...(state.portfolio?.projects ?? []), ...(state.portfolio?.issues ?? [])]
-        .filter(r => [r.id, r.title, roster[r.owner]?.name].some(v => v?.toLowerCase().includes(q)))
-        .slice(0, 25)
-    : []
-  const hits = dialog !== 'search' ? [] : state.matters
-    .filter((m) =>
-      [
-        m.id,
-        m.title,
-        m.resolution,
-        m.meeting,
-        ...m.actions.map((a) => a.title),
-      ].some((t) => t.toLowerCase().includes(q)),
-    )
-    .slice(0, 25)
+  const [results,setResults]=useState<Hit[]>([])
+  useEffect(()=>{
+    setResults([])
+    if(!q || dialog!=="search")return
+    const controller=new AbortController()
+    const timer=setTimeout(async()=>{
+      try{
+        const hits:Hit[]=offline?documents(state,actorRole(state.governance??emptyGov(),actor)!=="Executive Viewer")
+          .filter(h=>[h.code,h.title].some(v=>v.toLowerCase().includes(q)))
+          .sort((a,b)=>Number(b.code.toLowerCase()===q)-Number(a.code.toLowerCase()===q)).slice(0,40)
+          :await fetch("/api/search?q="+encodeURIComponent(q),{signal:controller.signal,cache:"no-store"}).then(r=>r.ok?r.json():[])
+        if(!controller.signal.aborted)setResults(hits)
+      }catch{if(!controller.signal.aborted)setResults([])}
+    },250)
+    return ()=>{clearTimeout(timer);controller.abort()}
+  },[q,dialog,actor,state,offline])
   return (
     <div className={'mod-app' + (collapsed ? ' mod-compact' : '')}>
       <a className="skip-link" href="#workspace-main">
@@ -400,7 +402,7 @@ export default function ModuleShell({
             value={query} onFocus={() => setDialog('search')} onClick={() => setDialog('search')}
             onChange={event => { search(event.target.value); setDialog('search') }} />
           <kbd aria-hidden="true">⌘ K</kbd>
-          {dialog === 'search' && active!=='action-queue' && (
+          {dialog === 'search' && (
             <div className="shell-results shell-popover">
               {matchingPages.length > 0 && <h3>Pages</h3>}
               {matchingPages.map(p => (
@@ -408,21 +410,8 @@ export default function ModuleShell({
                   <p.icon size={16} />{p.label}
                 </button>
               ))}
-              {records.length > 0 && <h3>Projects and arising matters</h3>}
-              {records.map(r => (
-                <button type="button" key={r.id} onClick={() => {
-                  setDialog(null)
-                  go('budget' in r ? 'projects' : 'issues', r.id)
-                }}><small>{r.id}</small> {r.title}</button>
-              ))}
-              {hits.length > 0 && <h3>Resolutions</h3>}
-              {hits.map(m => (
-                <button type="button" key={m.id} onClick={() => {
-                  setDialog(null)
-                  openMatter(m.id, go)
-                }}><small>{m.id}</small> {m.title}</button>
-              ))}
-              {!matchingPages.length && !records.length && !hits.length && <p role="status">No matches found.</p>}
+              {[...new Set(results.map(h=>h.group))].map(group=><div key={group}><h3>{group}</h3>{results.filter(h=>h.group===group).map(h=><button type="button" key={h.record} onClick={()=>{setDialog(null);go(h.page,h.record)}}><small>{h.code}</small> {h.title}</button>)}</div>)}
+              {!matchingPages.length && !results.length && <p role="status">No matches found.</p>}
             </div>
           )}
         </form>
