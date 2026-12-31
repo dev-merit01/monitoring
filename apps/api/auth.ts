@@ -2,6 +2,8 @@ import {argon2,createHash,randomBytes,timingSafeEqual} from 'node:crypto'
 import {TOTP} from 'otpauth'
 import type {Request,Response} from 'express'
 import {initialActor,roster} from '../../packages/shared/index.ts'
+import {accountEmail,workEmail} from '../../packages/shared/work-email'
+import type {Governance} from '../../packages/shared/governance'
 import {checkDemo} from './dispatch.ts'
 
 function derive(password:string,salt:Buffer){
@@ -55,17 +57,21 @@ export class PresenterAuth {
  private get options(){
    return {httpOnly:true,sameSite:'strict' as const,secure:this.origin.startsWith('https:'),path:'/api'}
  }
- async login(password:string,code:string|undefined,res:Response,username?:string){
+ async login(password:string,code:string|undefined,res:Response,username?:string,staff:Governance["staff"]=[]) {
    if(this.busy||this.now()<this.retryAfter)return 'busy'
    this.busy=true
    try{
      const result=await derive(password,this.salt)
      const timestamp=this.now()
-     const account=username ? this.accounts.get(username) : undefined
+     const email = username && workEmail(username)
+     const directory = new Map(staff.map(person => [person.id, person]))
+     const matchingActors = email ? this.rosterActors.filter(id => accountEmail(id,directory.get(id)) === email) : []
+     const actor = matchingActors.length === 1 ? matchingActors[0] : undefined
+     const account = actor ? this.accounts.get(actor) : undefined
      const match=code && !this.rosterPasswordOnly ? (account?.otp ?? this.otp).validate({timestamp,token:code,window:1}) : null
      const counter=Math.floor(timestamp/30000)+(match??0)
      const valid = this.rosterLogin ? !!account && timingSafeEqual(result,account.hash) && (this.rosterPasswordOnly || (match!==null && counter>account.counter)) : username !== undefined
-       ? !!this.tester && timingSafeEqual(result,this.tester.hash) && username===this.tester.username
+       ? !!this.tester && timingSafeEqual(result,this.tester.hash) && !!email && email===workEmail(this.tester.username)
        : timingSafeEqual(result,this.hash) && match!==null && counter>this.lastCounter
      if(!valid){
        this.failures++
@@ -79,7 +85,7 @@ export class PresenterAuth {
      for(const [id,s] of this.sessions)if(s.expires<=timestamp)this.sessions.delete(id)
      const token=randomBytes(32).toString('hex')
      const key=tokenKey(token)
-     const session:Session={key,actor:account ? username! : initialActor,expires:timestamp+ttl,busy:false}
+     const session:Session={key,actor:actor ?? initialActor,expires:timestamp+ttl,busy:false}
      this.sessions.set(key,session)
      res.cookie('meridian_session',token,{...this.options,maxAge:ttl})
      return session
@@ -98,4 +104,3 @@ export class PresenterAuth {
    res.clearCookie('meridian_session',this.options)
  }
 }
-

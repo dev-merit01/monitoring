@@ -3,7 +3,7 @@ import {chromium} from 'playwright'
 import {TOTP} from 'otpauth'
 import {roster} from '../packages/shared/identity'
 const accounts=JSON.parse(process.env.DEMO_ROSTER_ACCOUNTS!)
-const browser=await chromium.launch()
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined})
 try {
   for(const [index,account] of accounts.entries()){
     const width=index%2 ? 390 : 1440
@@ -19,7 +19,10 @@ try {
         assert.equal(invalid.status(),401)
       }
       await page.goto('http://localhost:3000')
-      await page.getByLabel('Username',{exact:true}).fill(account.actor)
+      const email = page.getByLabel('Work email',{exact:true})
+      await page.getByText('@zbc.co.zw',{exact:true}).waitFor()
+      await email.fill(index % 2 ? account.actor : account.actor.toUpperCase()+'@ZBC.CO.ZW')
+      assert.equal((await email.inputValue()).toLowerCase(),account.actor)
       await page.getByLabel('Password',{exact:true}).fill(account.actor === 'manager' ? process.env.DEMO_MANAGER_PASSWORD ?? account.password : account.password)
       const code=page.getByLabel('One-time code',{exact:true})
       if(process.env.DEMO_REQUIRE_ROSTER_TOTP === 'false') assert.equal(await code.count(),0)

@@ -22,7 +22,7 @@ import {openStore,tick} from './dispatch.ts'
 
 const actorSchema=z.string().min(1).max(48)
 const password=z.string().min(1).max(256)
-const loginBody=z.union([z.strictObject({password,username:z.string().trim().min(1).max(64),otp:z.string().regex(/^\d{6}$/)}),z.strictObject({password,otp:z.string().regex(/^\d{6}$/)}),z.strictObject({password,username:z.string().trim().min(1).max(64)})])
+const loginBody=z.union([z.strictObject({password,username:z.string().trim().min(1).max(74),otp:z.string().regex(/^\d{6}$/)}),z.strictObject({password,otp:z.string().regex(/^\d{6}$/)}),z.strictObject({password,username:z.string().trim().min(1).max(74)})])
 const switchBody=z.strictObject({actor:actorSchema})
 const changeBody=z.strictObject({actor:actorSchema,revision:z.number().int().min(1),command:z.record(z.string(),z.unknown())})
 class UserInputError extends Error{}
@@ -44,7 +44,8 @@ class Commands{
  async login(@Req() req:Request,@Res() res:Response){
    const body=loginBody.safeParse(req.body)
    if(!body.success)return fault(res,400,'Enter your sign-in details.')
-   const session=await this.auth.login(body.data.password,'otp' in body.data ? body.data.otp : undefined,res,'username' in body.data ? body.data.username : undefined)
+   const staff=this.auth.rosterLogin ? (await this.store.read()).state.governance?.staff : undefined
+   const session=await this.auth.login(body.data.password,'otp' in body.data ? body.data.otp : undefined,res,'username' in body.data ? body.data.username : undefined,staff)
    if(session==='busy')return fault(res,429,'Wait a moment before signing in again.')
    if(session==='invalid')return fault(res,401,'Check your sign-in details and try again.')
    const previous=this.auth.get(req)

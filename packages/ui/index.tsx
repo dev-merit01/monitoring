@@ -1,6 +1,7 @@
 "use client"
 
 import { cloneElement, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import {workEmail,workEmailSuffix} from '../shared/work-email'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   AlertTriangle, CircleCheck, CircleAlert, CircleDashed, Info,
@@ -96,16 +97,32 @@ export function Login({onLogin,initialUsername,onCancel,busy=false,error,rosterL
   initialUsername?:string;onCancel?:()=>void;rosterLogin?:boolean;passwordOnlyLogin?:boolean;onLogin:(password:string,otp?:string,username?:string)=>void;busy?:boolean;error?:string
 }) {
   const [visible, setVisible] = useState(false)
+  const [mailbox,setMailbox] = useState(initialUsername?.split('@')[0] ?? '')
   return <main className="zbc-access">
     <form aria-label="Sign in" aria-busy={busy} onSubmit={event=>{
       event.preventDefault()
       if (busy) return
       const data = new FormData(event.currentTarget)
+      const needsEmail = rosterLogin || passwordOnlyLogin
+      const email = workEmail(mailbox)
+      if (needsEmail && !email) {
+        const input = event.currentTarget.elements.namedItem('username') as HTMLInputElement
+        input.setCustomValidity('Enter the part before @zbc.co.zw, or your full ZBC work email.')
+        input.reportValidity()
+        return
+      }
       onLogin(String(data.get('password')), passwordOnlyLogin ? undefined : String(data.get('otp')).trim(),
-        (rosterLogin || passwordOnlyLogin) ? String(data.get('username')).trim() : undefined)
+        needsEmail ? email : undefined)
     }}>
       <img src="/zbc-login.svg" alt="Zimbabwe Broadcasting Corporation"/>
-      {(rosterLogin || passwordOnlyLogin) && <label><User aria-hidden="true"/><input aria-label="Username" name="username" defaultValue={initialUsername} readOnly={!!initialUsername} placeholder="Username" autoComplete="username" autoCapitalize="none" maxLength={64} required/></label>}
+      {(rosterLogin || passwordOnlyLogin) && <label><User aria-hidden="true"/><input aria-label="Work email" aria-describedby="work-domain" name="username" value={mailbox}
+        onChange={event=>{
+          const input=event.currentTarget
+          input.setCustomValidity('')
+          const value=input.value.trim()
+          setMailbox(value.toLowerCase().endsWith(workEmailSuffix) ? value.slice(0,-workEmailSuffix.length) : value)
+        }}
+        placeholder="Work email" autoComplete="username" autoCapitalize="none" spellCheck={false} inputMode="email" maxLength={74} required/><span id="work-domain">{workEmailSuffix}</span></label>}
       <label><LockKeyhole aria-hidden="true"/><input aria-label="Password" type={visible?'text':'password'} name="password" placeholder="Password" autoComplete="current-password" maxLength={256} required/>
         <button type="button" aria-label={visible?'Hide password':'Show password'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button>
       </label>
