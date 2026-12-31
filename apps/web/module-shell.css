@@ -31,7 +31,7 @@
   background: var(--hover);
   box-shadow: 0 2px 7px #1111111a;
 }
-.mod-mobile, .mobile-header-logo { display: none; }
+.mod-mobile { display: none; }
 .mod-sidebar, .mod-mobile-nav {
   display: flex;
   flex-direction: column;
@@ -261,8 +261,7 @@
 }
 @media (max-width: 767px) {
   .mod-sidebar, .shell-search kbd { display: none; }
-  .mobile-header-logo { display: block; flex: none; object-fit: contain; }
-  .mod-header .mod-mobile { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid #e2e8f0; border-radius: 8px; background: white; color: #334155; }
+  .mod-header .mod-mobile { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: white; }
   .mod-header .mod-mobile:is(:hover,:focus-visible) { background: #f8fafc; }
   .mod-icon { width: 44px; height: 44px; }
   .mod-header { padding: 0 8px; gap: 6px; }

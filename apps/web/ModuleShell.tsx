@@ -5,7 +5,6 @@ import { useEffect, useState, useRef, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   SidebarPanel,
-  Menu,
   Briefcase,
   Search,
   SwitchUser,
@@ -359,7 +358,6 @@ export default function ModuleShell({
         Skip to content
       </a>
       <header className="mod-header">
-        <img className="mobile-header-logo" src="/zbc-login.svg" width="34" height="28" alt="Zimbabwe Broadcasting Corporation" />
         <Dialog.Root open={mobile} onOpenChange={setMobile}>
           <Dialog.Trigger asChild>
             <button
@@ -367,7 +365,7 @@ export default function ModuleShell({
               className="mod-icon mod-mobile"
               aria-label="Open navigation"
             >
-              <Menu size={18} aria-hidden="true"/>
+              <img src="/zbc-login.svg" width="34" height="28" alt="" />
             </button>
           </Dialog.Trigger>
           <Dialog.Portal>
