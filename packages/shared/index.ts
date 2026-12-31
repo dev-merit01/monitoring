@@ -138,7 +138,10 @@ export function project(prior: State, actor: string): State {
     if(!value||typeof value!=="object")return;
     const record=value as Record<string,unknown>;
     if(typeof record.id==="string" && !record.allowed_actions)record.allowed_actions=["read"];
-    for(const [key,item] of Object.entries(record))if(key!=="changed_values")annotate(item);
+    // Configuration field definitions and immutable documents are data, not actionable records.
+    for(const [key,item] of Object.entries(record)){
+      if(!["changed_values","configuration","snapshot"].includes(key))annotate(item);
+    }
   };
   annotate(result);
   return result;
