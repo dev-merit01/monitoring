@@ -1,6 +1,6 @@
 import {validProgressFiles} from '../../packages/shared/evidence'
-import { useState, type FormEvent } from "react";
-import { Button, Field } from "../../packages/ui";
+import { useId, useState, type FormEvent } from "react";
+import { Button, Field, DialogActions } from "../../packages/ui";
 import {
   milestoneWeights,
   type Project,
@@ -155,6 +155,7 @@ export function ScopeForm({
   const [editResults,setEditResults]=useState(false);
   const resultFields={scope:'Project scope',output:'Planned output',outcome:'Intended outcome',indicator:'Outcome indicator',unit:'Measurement unit',baseline:'Baseline',target:'Target',period:'Reporting period'} as const;
 
+  const formId=useId();
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -175,7 +176,7 @@ export function ScopeForm({
       close();
   }
   return (
-    <form className="pf-form" onSubmit={save}>
+    <form id={formId} className="pf-form" onSubmit={save}>
       <Field label={"Approved CapEx (" + p.currency + ")"}>
         <input
           type="number"
@@ -193,13 +194,13 @@ export function ScopeForm({
         <textarea name="note" required rows={2} maxLength={1000} />
       </Field>
       {x.requestError && <p role="alert">{x.requestError}</p>}
-      <Button
-        type="submit"
+      <DialogActions><Button
+        type="submit" form={formId}
         variant="primary"
         disabled={x.busy || plan.total !== 100}
       >
         Save scope change
-      </Button>
+      </Button></DialogActions>
     </form>
   );
 }
@@ -227,6 +228,7 @@ export function Submission({
     if(!validProgressFiles(next)){setError('Choose up to 12 JPG, PNG, PDF or DOCX files, 8 MB total.');return}
     setFiles(next);setError('');
   }
+  const formId=useId();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!files.length || !checked.length) return;
@@ -255,7 +257,7 @@ export function Submission({
   if (x.offline)
     return <p>Sign in to the hosted workspace to upload evidence.</p>;
   return (
-    <form className="pf-form" onSubmit={submit}>
+    <form id={formId} className="pf-form" onSubmit={submit}>
       <fieldset className="pf-checklist">
         <legend>Milestones completed</legend>
         {available.map((m) => (
@@ -332,13 +334,13 @@ export function Submission({
         <textarea required rows={4} name="note" maxLength={1000} />
       </Field>
       {error && <p role="alert">{error}</p>}
-      <Button
-        type="submit"
+      <DialogActions><Button
+        type="submit" form={formId}
         variant="primary"
         disabled={x.busy || !files.length || !checked.length}
       >
         Submit for verification
-      </Button>
+      </Button></DialogActions>
     </form>
   );
 }

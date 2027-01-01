@@ -103,7 +103,6 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
 tbody tr:hover td,tbody tr:focus-within td{background:var(--hover)}
 table .badge{white-space:nowrap}
 .overlay{position:fixed;inset:0;background:rgb(7 22 35 / .46);z-index:80}
-.drawer{z-index:81;position:fixed;inset:0 0 0 auto;width:min(100%,36rem);background:white;box-shadow:-8px 0 28px rgb(9 29 53 / .12);display:flex;flex-direction:column;animation:enter .16s ease-out}
 .drawer-header{display:flex;flex-wrap:nowrap;padding:1rem 1.5rem;border-bottom:1px solid var(--line)}
 .drawer-header h2{font-size:1.125rem;overflow-wrap:anywhere}
 .drawer-header button{flex-shrink:0}

@@ -358,20 +358,6 @@
   padding: 14px;
   color: #64748b;
 }
-.drawer.zc-detail,
-body:has(.pf-workspace) .drawer.zc-detail {
-  position: fixed;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  width: min(520px, 94vw);
-  height: auto;
-  max-height: 90dvh;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: white;
-  animation: none;
-}
 .zc-detail .drawer-content {
   min-height: 0;
   overflow: auto;

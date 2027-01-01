@@ -1,4 +1,5 @@
 'use client'
+import {FloatingMenu} from './FloatingMenu'
 import {documents,type Hit} from "../../packages/shared/search"
 import {actorRole,emptyGov} from "../../packages/shared/governance"
 import {queueItems} from '../../packages/shared/action-queue'
@@ -316,14 +317,14 @@ export default function ModuleShell({
           <span className="sr-only">Account options</span>
         </button>
         {dialog === 'account' && (
-          <div className="shell-account shell-popover" role="group" aria-label="Account options">
+          <FloatingMenu preferredWidth={folded?220:undefined} above className="shell-account shell-popover" role="group" aria-label="Account options">
             <button onClick={() => { setMobile(false); setDialog('help') }}><HelpCircle size={16} />Help</button>
               <button className="shell-logout" disabled={busy} onClick={() => {
                 setDialog(null)
                 setMobile(false)
                 logout()
               }}><LogOut size={16} />Sign out</button>
-          </div>
+          </FloatingMenu>
         )}
       </div>
     </>
@@ -384,7 +385,7 @@ export default function ModuleShell({
             </button>
           </Dialog.Trigger>
           <Dialog.Portal>
-            <Dialog.Overlay className="overlay" />
+            <Dialog.Overlay className="overlay hub-backdrop" />
             <Dialog.Content
               className="mod-mobile-nav"
               aria-describedby={undefined}
@@ -416,7 +417,7 @@ export default function ModuleShell({
             onChange={event => { search(event.target.value); setDialog('search') }} />
           <kbd aria-hidden="true">⌘ K</kbd>
           {dialog === 'search' && (
-            <div className="shell-results shell-popover">
+            <FloatingMenu  className="shell-results shell-popover">
               {indicatorHit&&<button type="button" onClick={()=>{setDialog(null);go('indicators',indicatorHit.code)}}>{indicatorHit.code} · {indicatorHit.name}</button>}
               {matchingPages.length > 0 && <h3>Pages</h3>}
               {matchingPages.map(p => (
@@ -426,7 +427,7 @@ export default function ModuleShell({
               ))}
               {[...new Set(results.map(h=>h.group))].map(group=><div key={group}><h3>{group}</h3>{results.filter(h=>h.group===group).map(h=><button type="button" key={h.record} onClick={()=>{setDialog(null);go(h.page,h.record)}}><small>{h.code}</small> {h.title}</button>)}</div>)}
               {!indicatorHit && !matchingPages.length && !results.length && <p role="status">No matches found.</p>}
-            </div>
+            </FloatingMenu>
           )}
         </form>
         <button className="shell-bell mod-icon" onClick={() => setDialog('notifications')}>

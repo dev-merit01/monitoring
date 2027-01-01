@@ -3,11 +3,11 @@ import {Objectives, ScopeForm, Submission, useObjectives} from './ProjectCheckpo
 import {Choice, Portrait, projectTitle} from './PortfolioControls'
 import { PortfolioRegister, health, severity, projectPillar, projectProvince } from './PortfolioRegister'
 import {FolderKanban, CircleCheck, Clock3, Flag, Plus} from '../../packages/ui/icons'
-import { useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import {
   Badge,
   Button,
-  Drawer,
+  Drawer, DialogActions, AuditEntry, Facts,
   Field,
   PageTitle,
   Panel,
@@ -100,7 +100,7 @@ function CommandForm({
   action,
   children,
   extra = {},
-  after,
+  after, inFooter=false,
 }: {
   x: Screen
   op: string
@@ -108,8 +108,11 @@ function CommandForm({
   action: string
   children?: ReactNode
   extra?: Record<string, string>
+  inFooter?:boolean
   after?: () => void
 }) {
+  const formId=useId()
+  const submitButton=<Button form={formId} type="submit" variant={['reject','revise','return'].includes(op)?'secondary':'primary'} disabled={x.busy}>{action}</Button>
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
@@ -139,11 +142,9 @@ function CommandForm({
     }
   }
   return (
-    <form className="pf-form" onSubmit={submit}>
+    <form id={formId} className="pf-form" onSubmit={submit}>
       {children}
-      <Button type="submit" variant="primary" disabled={x.busy}>
-        {action}
-      </Button>
+      {inFooter?<DialogActions>{submitButton}</DialogActions>:submitButton}
     </form>
   )
 }
@@ -166,16 +167,11 @@ function History({ record }: { record: Issue | Project }) {
   return (
     <section>
       <h3>Audit trail ({record.history.length})</h3>
-      <ol className="pf-history">
-        {record.history
-          .slice()
-          .reverse()
-          .map((h, n) => (
-            <li key={n}>
-              {roster[h.by] && <Portrait id={h.by}/>}<div><strong>{h.action}</strong><small><time dateTime={h.timestamp??h.date}>{h.timestamp && Number.isFinite(Date.parse(h.timestamp))?auditTime.format(new Date(h.timestamp)):h.date}</time> · {roster[h.by]?.name??h.by}</small><p>{h.note}</p>{h.expenditure!==undefined && <small>Expenditure · {h.expenditure.toLocaleString()}</small>}</div>{' '}
-              {(h.files??(h.file?[h.file]:[])).map((f,i)=><EvidenceLink key={i} file={f}/>)}
-            </li>
-          ))}
+      <ol className="hub-timeline">
+        {[...record.history].reverse().map((h,n)=><AuditEntry key={n} actor={roster[h.by]?.name??h.by} action={h.action} time={h.timestamp && Number.isFinite(Date.parse(h.timestamp))?auditTime.format(new Date(h.timestamp)):h.date}>
+          <p>{h.note}</p>{h.expenditure!==undefined && <small>Expenditure · {h.expenditure.toLocaleString()}</small>}
+          {(h.files??(h.file?[h.file]:[])).map((f,i)=><EvidenceLink key={i} file={f}/>)}
+        </AuditEntry>)}
       </ol>
     </section>
   )
@@ -199,9 +195,10 @@ function Action({
   return (
     <>
       <Button onClick={()=>setOpen(true)}>{title}</Button>
-      {open && <Drawer title={title} onClose={()=>setOpen(false)}>
+      {open && <Drawer title={title} kicker={record.id} onClose={()=>setOpen(false)}>
+      <Facts rows={[['Record',record.title],['Owner',identity(record.owner).name]]}/>
       {x.requestError && <p role="alert">{x.requestError}</p>}
-      <CommandForm x={x} op={op} id={record.id} action={title} extra={extra} after={()=>setOpen(false)}>
+      <CommandForm inFooter x={x} op={op} id={record.id} action={title} extra={extra} after={()=>setOpen(false)}>
         {children}
         <Input
           name="note" narrative={['submit','deliver','measure'].includes(op)}
@@ -567,7 +564,7 @@ function CreationWizard({
       ]
   return (
     <Drawer
-      className="pf-create pf-flow"
+      className="pf-create pf-flow" wizard
       title={
         receipt
           ? project
@@ -1061,11 +1058,11 @@ export default function PortfolioScreen(x: Screen) {
         today={portfolioToday()} details={id=>x.go(x.page,id)} progress={setQuick} convert={id=>x.go('projects','propose/'+id)}>
       <nav className="aq-tabs" aria-label="Activities & Issues views">{[['projects','Projects',d.projects.length],['issues','Arising Matters',d.issues.length]].map(([id,title,count])=><a key={id} href={(x.offline?'#?':'?')+'tab='+(id==='projects'?'projects':'matters')} aria-current={id===x.page?'page':undefined} onClick={e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();x.go(String(id))}}>{title} <b>{count}</b></a>)}</nav>
       </PortfolioRegister>
-      {quickRecord && <Drawer className="pf-update" title={quickRecord.status==='Proposed'?'Approve proposal':'Update Progress'} subtitle={projectTitle(quickRecord.title)} onClose={()=>setQuick('')}>
-        {quickRecord.status==='Proposed' ? <CommandForm x={x} op="approve" id={quick} action="Approve" after={()=>setQuick('')}><Input name="note" label="Approval note"/></CommandForm> :
+      {quickRecord && <Drawer className="pf-update" kicker={quickRecord.id} status={<Badge>{quickRecord.status}</Badge>} title={quickRecord.status==='Proposed'?'Approve proposal':'Update Progress'} subtitle={projectTitle(quickRecord.title)} onClose={()=>setQuick('')}>
+        {quickRecord.status==='Proposed' ? <CommandForm inFooter x={x} op="approve" id={quick} action="Approve" after={()=>setQuick('')}><Input name="note" label="Approval note"/></CommandForm> :
         <Submission x={x} project={quickRecord} close={()=>setQuick('')}/>}
         {x.requestError && <p role="alert">{x.requestError}</p>}</Drawer>}
-      {quickIssue && <Drawer className="pf-update" title="Update Matter" subtitle={quickIssue.title} onClose={()=>setQuick('')}>
+      {quickIssue && <Drawer className="pf-update" kicker={quickIssue.id} status={<Badge>{quickIssue.status}</Badge>} title="Update Matter" subtitle={quickIssue.title} onClose={()=>setQuick('')}>
         <MatterUpdate x={x} issue={quickIssue} close={()=>setQuick('')}/>
         {x.requestError && <p role="alert">{x.requestError}</p>}</Drawer>}
       {create && <CreationWizard key={x.page+selected} x={x} project={projects} sourceId={selected.split('/')[1]} close={dismiss} inspect={id=>{select('');x.go(x.page,id)}}/>}

@@ -531,7 +531,7 @@ function QuickDetail({
     p.status === "Active" && m.status === "Assigned" && m.owner === x.actor;
   return (
     <Drawer
-      className="zc-detail"
+      className="zc-detail" status={<Badge entry={entry} today={today}/>}
       title={editing ? "Update Progress" : "Checkpoint: " + m.title}
       kicker={
         <span>
@@ -577,7 +577,6 @@ function QuickDetail({
         <Submission x={x} project={p} initialMilestone={m.id} close={close} />
       ) : (
         <>
-          <Badge entry={entry} today={today} />
           <Facts
             rows={[
               ["Project name", p.title],

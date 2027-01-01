@@ -269,17 +269,6 @@
   border-radius: 8px;
   padding: 9px;
 }
-.drawer.aq-dialog {
-  position: fixed;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  width: min(480px, 94vw);
-  height: auto;
-  max-height: 90dvh;
-  overflow: auto;
-  border-radius: 16px;
-  animation: none;
-}
 .aq :focus-visible,
 .aq-form :focus-visible {
   outline: 2px solid #475569;

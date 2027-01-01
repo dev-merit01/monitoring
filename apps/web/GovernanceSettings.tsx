@@ -1,3 +1,4 @@
+import {Facts} from "../../packages/ui";
 import {ContractScorecard} from "./ContractScorecard";
 import { useEffect, useState } from "react";
 import type { Screen } from "./Workspace";
@@ -259,14 +260,8 @@ export function Settings({ x }: { x: Screen }) {
         <p>Settings access is restricted.</p>
       )}
       {staff && (
-        <Modal title={staff.name} close={() => openProfile("")}>
-          <p>
-            {staff.title} · {staff.dept}
-          </p>
-          <p>{staff.email}</p>
-          <p>
-            {staff.role} · {staff.active ? "Active" : "Inactive"}
-          </p>
+        <Modal title={staff.name} kicker={staff.id+' · Staff profile'} status={<Badge value={staff.active?'Active':'Inactive'}/>} close={()=>openProfile('')}>
+          <Facts rows={[[ 'Job title',staff.title ],['Department',staff.dept],['Work email',staff.email],['System role',staff.role]]}/>
         </Modal>
       )}
       {editing && (
@@ -279,7 +274,7 @@ export function Settings({ x }: { x: Screen }) {
           close={() => edit(undefined)}
         >
           <Form
-            action="Save Staff Member"
+            footerForm="hub-GovernanceSettings" action="Save Staff Member"
             save={async (fd) => {
               const ok = await run("staff", {
                 data: {

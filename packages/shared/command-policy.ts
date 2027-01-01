@@ -12,6 +12,11 @@ export function authorizeCommand(state: State, actor: string, raw: unknown) {
     decision?: string;
   };
   const g = state.governance ?? emptyGov();
+  if (c.type === "departmentUpdate" && c.op === "decideEscalation") {
+    const request = state.reporting?.requests.find(item => item.id === c.id);
+    const escalation = request?.escalations?.at(-1);
+    return check(canPerformAction(g, actor, "read") && escalation?.recipient === actor && !escalation.decision);
+  }
   check(
     canPerformAction(g, actor, "read") &&
       actorRole(g, actor) !== "Executive Viewer",

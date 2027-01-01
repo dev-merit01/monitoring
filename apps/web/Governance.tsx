@@ -1,3 +1,4 @@
+import {Facts, DialogActions} from "../../packages/ui";
 import {
   auditCsv,
   auditRecords,
@@ -211,7 +212,7 @@ export function Reports({ x }: { x: Screen }) {
       {custom && (
         <Modal title="Generate Custom Pack" close={() => setCustom(false)}>
           <Form
-            action="Generate Report"
+            footerForm="hub-Governance" action="Generate Report"
             save={(fd) =>
               generate(
                 String(fd.get("template")),
@@ -244,12 +245,8 @@ export function Reports({ x }: { x: Screen }) {
         </Modal>
       )}
       {pack && (
-        <Modal title={pack.title} close={() => setPreview("")}>
-          <p>
-            {pack.period} · v{pack.version ?? 1} · {name(pack.by)} ·{" "}
-            {pack.at.slice(0, 10)}
-          </p>
-          <Badge value={pack.approved ? "Approved" : "Draft"} />
+        <Modal title={pack.title} kicker={pack.id+' · Board report'} status={<Badge value={pack.approved?'Approved':'Draft'}/>} close={()=>setPreview('')}>
+          <Facts rows={[[ 'Reporting period',pack.period ],['Version',pack.version??1],['Prepared by',name(pack.by)],['Date',pack.at.slice(0,10)]]}/>
           <div className="gov-scroll">
             <table>
               <tbody>
@@ -264,17 +261,17 @@ export function Reports({ x }: { x: Screen }) {
             </table>
           </div>
           {!pack.rows.length && <p>No records in this period.</p>}
-          <div className="gov-actions">
+          <DialogActions><div className="gov-actions">
             <button onClick={() => void file(pack, "pdf")}>Download PDF</button>
             {!pack.approved &&
               pack.allowed_actions?.includes("approve") &&
               can("Approve Board Packs") && (
-                <button onClick={() => void run("approve", { id: pack.id })}>
+                <button className="gov-primary" onClick={() => void run("approve", { id: pack.id })}>
                   Approve Board Pack
                 </button>
               )}
-            <button onClick={() => setPreview("")}>Close</button>
-          </div>
+
+          </div></DialogActions>
         </Modal>
       )}
     </section>

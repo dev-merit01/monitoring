@@ -1,3 +1,4 @@
+import {Facts, DialogActions} from "../../packages/ui";
 import { useEffect, useState } from "react";
 import type { Screen } from "./Workspace";
 import { roster } from "../../packages/shared";
@@ -241,7 +242,7 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
       {show === "new" && (
         <Modal title="Record Meeting / Decision" close={() => setShow("")}>
           <Form
-            action="Log Decision"
+            footerForm="hub-GovernanceDecisions" action="Log Decision"
             save={async (fd) => {
               const ok = await run("decision", {
                 data: Object.fromEntries(fd),
@@ -303,17 +304,10 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
         </Modal>
       )}
       {selected && (
-        <Modal title={selected.title} close={() => setShow("")}>
-          <small>
-            {selected.id} · {selected.date} · {selected.forum}
-          </small>
-          <Badge value={label(selected)} />
+        <Modal title={selected.title} kicker={selected.id+' · '+selected.forum} status={<Badge value={label(selected)}/>} close={()=>setShow('')}>
+          <Facts rows={[[ 'Meeting',selected.meeting ],['Decision date',selected.date],['Accountable owner',name(selected.owner)||'Unassigned'],['Due date',selected.due||'Unscheduled']]}/>
           <h3>Minutes excerpt</h3>
           <p className="gov-minutes">{selected.minutes}</p>
-          <p>
-            Accountable owner · {name(selected.owner) || "Unassigned"} · Due{" "}
-            {selected.due || "unscheduled"}
-          </p>
           <h3>Owner evidence</h3>
           {board
             ? board.actions.flatMap((a) =>
@@ -360,7 +354,7 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
               a.history.some((h) => h.file || h.evidence),
             ) &&
             !queue(selected)?.history.length && <p>No evidence recorded.</p>}
-          <div className="gov-actions">
+          <DialogActions><div className="gov-actions">
             {board ? (
               <>
                 {canRecord &&
@@ -407,8 +401,8 @@ export default function GovernanceDecisions({ x }: { x: Screen }) {
                 </>
               )
             )}
-            <button onClick={() => setShow("")}>Close</button>
-          </div>
+
+          </div></DialogActions>
         </Modal>
       )}
     </section>

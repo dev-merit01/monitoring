@@ -1,8 +1,10 @@
 "use client";
+import {FloatingMenu} from './FloatingMenu'
 import {canUseReturns} from '../../modules/returns/workflow'
 import {openMatter} from "./module-links";
 import { useEffect, useRef, useState } from "react";
-import { Drawer } from "../../packages/ui";
+import { FileCard } from "./Evidence";
+import { Badge, Drawer, AuditEntry, DialogActions } from "../../packages/ui";
 import {
   Bell,
   CalendarDays,
@@ -288,7 +290,7 @@ export default function ActionQueue(x: Screen & { search: string }) {
             }}
           >
             <summary aria-label="Queue options">•••</summary>
-            <div className="aq-menu">
+            {menu && <FloatingMenu className="aq-menu" preferredWidth={192} alignEnd>
               <button
                 onClick={() => {
                   showArchive(true);
@@ -306,7 +308,7 @@ export default function ActionQueue(x: Screen & { search: string }) {
               >
                 Reset filters
               </button>
-            </div>
+            </FloatingMenu>}
           </details>
         </div>
       </header>
@@ -444,22 +446,14 @@ export default function ActionQueue(x: Screen & { search: string }) {
       </div>
       {archive && (
         <Drawer title="Decision history" onClose={() => showArchive(false)}>
-          {history.map((e, n) => (
-            <p key={n}>
-              <strong>
-                {e.action} · {e.title}
-              </strong>
-              <br />
-              {e.at} · {e.note} {e.reference}
-            </p>
-          ))}
+          <ol className="hub-timeline">{history.map((e,i)=><AuditEntry key={i} actor={identity(e.actor).name} action={e.action} time={e.at}><strong>{e.title}</strong><p>{e.note} {e.reference}</p></AuditEntry>)}</ol>
           {!history.length && <p>No decisions recorded yet.</p>}
         </Drawer>
       )}
       {dialog && current && (
         <Drawer
           title={current.title}
-          kicker={current.code + " · " + current.category}
+          kicker={current.code + " · " + current.category} status={<Badge tone={current.status==='Overdue'?'danger':'info'}>{current.status}</Badge>}
           className={
             "aq-drawer " + (dialog.mode === "decision" ? "aq-dialog" : "")
           }
@@ -485,31 +479,13 @@ export default function ActionQueue(x: Screen & { search: string }) {
               </dl>
               <h3>Attachments</h3>
               {current.files.length ? (
-                <ul>
-                  {current.files.map((f, n) => (
-                    <li key={n}>
-                      {f.digest ? (
-                        <a href={"/api/evidence/" + f.digest} download={f.name}>
-                          {f.name}
-                        </a>
-                      ) : (
-                        f.name
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <div>{current.files.map((f,i)=><FileCard key={i} name={f.name} href={f.digest?'/api/evidence/'+f.digest:undefined}/>)}</div>
               ) : (
                 <p>No attachments.</p>
               )}
               <h3>Audit trail</h3>
               {current.history.length ? (
-                current.history.map((e, n) => (
-                  <p key={n}>
-                    <b>{e.action}</b> · {e.at}
-                    <br />
-                    {identity(e.actor).name} · {e.note} {e.reference}
-                  </p>
-                ))
+                <ol className="hub-timeline">{[...current.history].sort((a,b)=>a.at.localeCompare(b.at)).map((e,i)=><AuditEntry key={i} actor={identity(e.actor).name} action={e.action} time={e.at}><p>{e.note} {e.reference}</p></AuditEntry>)}</ol>
               ) : (
                 <p>No decisions recorded yet.</p>
               )}
@@ -519,7 +495,7 @@ export default function ActionQueue(x: Screen & { search: string }) {
             </>
           ) : (
             <form
-              className="aq-form"
+              className="aq-form" id="queue-decision"
               onSubmit={(e) => {
                 e.preventDefault();
                 void save(current);
@@ -539,7 +515,7 @@ export default function ActionQueue(x: Screen & { search: string }) {
                   </label>
                 ))}
               </fieldset>
-              <label>
+              <DialogActions><label className="hub-review-note">
                 {decision === "Return"
                   ? "Return reason"
                   : decision === "Resolve"
@@ -547,7 +523,7 @@ export default function ActionQueue(x: Screen & { search: string }) {
                     : decision === "Resubmit"
                       ? "Updated evidence notes"
                       : "Comment (optional)"}
-                <textarea
+                <textarea form="queue-decision"
                   rows={3}
                   maxLength={
                     current.record && !current.record.reporting
@@ -562,7 +538,7 @@ export default function ActionQueue(x: Screen & { search: string }) {
                   value={notes}
                   onChange={(e) => note(e.target.value)}
                 />
-              </label>
+              </label></DialogActions>
               {decision === "Resolve" && (
                 <label>
                   Evidence / reference
@@ -587,8 +563,8 @@ export default function ActionQueue(x: Screen & { search: string }) {
                 </label>
               )}
               {error && <p role="alert">{error}</p>}
-              <button
-                className="aq-primary"
+              <DialogActions><button
+                form="queue-decision" type="submit" className={decision==="Return"?"btn btn-secondary":"btn btn-primary"}
                 disabled={
                   !!hidden ||
                   x.busy ||
@@ -598,7 +574,7 @@ export default function ActionQueue(x: Screen & { search: string }) {
                 }
               >
                 {hidden ? "Saving…" : "Confirm " + decision.toLowerCase()}
-              </button>
+              </button></DialogActions>
             </form>
           )}
         </Drawer>

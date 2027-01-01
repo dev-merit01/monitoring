@@ -1,6 +1,7 @@
 "use client"
 
-import { cloneElement, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { createPortal } from "react-dom"
+import { createContext, useContext, cloneElement, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import {workEmail,workEmailSuffix} from '../shared/work-email'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
@@ -67,14 +68,32 @@ export function Empty({title,detail,children}: {title: ReactNode;detail?: ReactN
   </div>
 }
 
-export function Drawer({title,children,onClose,className="",footer,kicker,subtitle}: {className?:string;footer?:ReactNode;kicker?:ReactNode;subtitle?:ReactNode;title:ReactNode;children:ReactNode;onClose:()=>void}) {
+const FooterHost = createContext<HTMLElement|null>(null)
+export function DialogActions({children}:{children:ReactNode}) {
+  const host=useContext(FooterHost)
+  return host ? createPortal(children,host) : <>{children}</>
+}
+export function Facts({rows}:{rows:[string,ReactNode][]}) {
+  return <dl className="hub-facts">{rows.map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+}
+export function AuditEntry({actor,action,time,children}:{actor:string;action:string;time:string;children?:ReactNode}) {
+  return <li className="hub-event"><span className="hub-initials" aria-hidden>{actor.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('')}</span>
+    <div><strong>{actor}</strong> <span className="hub-decision">{action}</span><time>{time}</time>{children}</div></li>
+}
+export function Drawer({title,children,onClose,className="",footer,kicker,subtitle,status,wizard=false}: {
+  className?:string;footer?:ReactNode;kicker?:ReactNode;subtitle?:ReactNode;status?:ReactNode;wizard?:boolean;
+  title:ReactNode;children:ReactNode;onClose:()=>void
+}) {
   const opener = useRef(typeof document !== 'undefined' ? document.activeElement : null)
+  const panel=useRef<HTMLDivElement>(null)
+  const [host,setHost]=useState<HTMLElement|null>(null)
   return <Dialog.Root open onOpenChange={open=>{if (!open) onClose()}}>
     <Dialog.Portal>
-      <Dialog.Overlay className="overlay"/>
-      <Dialog.Content className={'drawer '+className} aria-describedby={undefined}
+      <Dialog.Overlay className="overlay hub-backdrop"/>
+      <Dialog.Content ref={panel} className={'drawer hub-dialog '+className} data-wizard={wizard||undefined} aria-describedby={undefined}
         onEscapeKeyDown={event=>{
-          const pop=document.querySelector<HTMLElement>('.pf-project-detail .pf-checkpoint-pop:popover-open')
+          if(panel.current?.querySelector('.pf-choice-trigger[aria-expanded=true]')){event.preventDefault();return}
+          const pop=panel.current?.querySelector<HTMLElement>('.pf-checkpoint-pop:popover-open')
           if(pop){event.preventDefault();pop.hidePopover()}
         }}
         onCloseAutoFocus={event=>{
@@ -83,11 +102,13 @@ export function Drawer({title,children,onClose,className="",footer,kicker,subtit
             opener.current.focus()
           }
         }}>
-        <div className="spread drawer-header">
-          <div>{kicker}<Dialog.Title>{title}</Dialog.Title>{subtitle && <p>{subtitle}</p>}</div>
-          <Dialog.Close className="btn btn-quiet icon-button" aria-label="Close"><X size={20} aria-hidden="true"/></Dialog.Close>
-        </div>
-        <div className="drawer-content stack">{children}</div>{footer && <footer className="pf-drawer-foot">{footer}</footer>}
+        <header className="drawer-header">
+          {(kicker||status)&&<div className="hub-meta">{kicker&&<div className="hub-ref">{kicker}</div>}{status}</div>}
+          <Dialog.Title>{title}</Dialog.Title>{subtitle && <p>{subtitle}</p>}
+          <Dialog.Close className="btn btn-quiet icon-button" aria-label="Close dialog"><X size={18}/></Dialog.Close>
+        </header>
+        <div className="drawer-content stack"><FooterHost.Provider value={host}>{children}</FooterHost.Provider></div>
+        <footer className="hub-foot pf-drawer-foot">{footer??<Dialog.Close className="btn btn-secondary">Close</Dialog.Close>}<span className="hub-footer-slot" ref={setHost}/></footer>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>

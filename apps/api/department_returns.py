@@ -50,7 +50,7 @@ def execute(payload):
     date = payload["date"]
     op = command["op"]
     audit_time = {"timestamp": datetime.now(timezone.utc).isoformat()} if command.get("fromQueue") else {}
-    me = actor in ("manager", "reviewer")
+    me = actor in ("manager", "reviewer", "admin")
     if op == "templates":
         authorize(actor == "manager")
         return {"templates": command["templates"]}
