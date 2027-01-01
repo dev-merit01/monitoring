@@ -11,8 +11,12 @@
 .mod-main:has(.gov) {
   background: #f8fafc;
 }
+.gov > details {
+  min-width: 0;
+}
 .gov {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 .gov-head,
