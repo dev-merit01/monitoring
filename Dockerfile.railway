@@ -5,4 +5,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 gosu po
 RUN npm install --global pnpm@11.25.0
 COPY . .
 RUN pnpm install --frozen-lockfile && pnpm build && chown -R node:node apps/web/.next
-CMD ["sh","-ec","install -d -o node -g node -m 0700 /data/records /data/backups /data/contracts && exec gosu node node scripts/start.mjs"]
+CMD ["sh","-ec","install -d -o node -g node -m 0700 /data/records /data/backups /data/contracts /data/zbc-private-export && exec gosu node node scripts/start.mjs"]
