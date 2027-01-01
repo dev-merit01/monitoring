@@ -622,7 +622,7 @@ try {
   assert.equal((await sidebar.boundingBox())?.width, 256)
   const activeLink = sidebar.getByRole('link', {name:'Activities & Issues'})
   const railBounds = await sidebar.boundingBox()
-  const toggle = sidebar.getByRole('button',{name:/^(Expand|Collapse) sidebar$/})
+  const toggle = btn('Toggle sidebar')
   const toggleBounds = await toggle.boundingBox()
   assert.deepEqual(await toggle.evaluate(el => {
     const style = getComputedStyle(el)
