@@ -24,6 +24,12 @@ import { canUseReturns } from '../../modules/returns/workflow'
 import { ApiError, type Body, type Endpoint, type Transport } from './transport'
 import './module-shell.css'
 import './hub-surfaces.css'
+import {PilotProvider, usePilot} from './pilot/components'
+import {Executive} from './pilot/views/Executive'
+import {Returns} from './pilot/views/Returns'
+import {Queue} from './pilot/views/Queue'
+import {BoardReports} from './pilot/views/Reports'
+import {Settings as PilotSettings} from './pilot/views/Settings'
 export type Run = (command: unknown, message?: string) => Promise<boolean>
 export interface Screen extends View {
   requestError?:string
@@ -187,25 +193,43 @@ export function Workspace({ transport }: { transport: Transport }) {
     busy,
     offline: transport.offline,
   }
+  return <PilotProvider key={actor} actor={actor}><AuthenticatedShell screen={screen} pages={pages} queueSearch={queueSearch} setQueueSearch={setQueueSearch} rosterLogin={rosterLogin} rosterActors={rosterActors} signInAs={id=>{setTargetUser(id);fail('')}} switchTo={actor=>void request('switch',{actor})} logout={()=>void request('logout')} reset={()=>{transport.reset?.();void request('state')}} ephemeral={!!transport.ephemeral?.()} message={message} error={error}/></PilotProvider>
+}
+
+function AuthenticatedShell({screen,pages,queueSearch,setQueueSearch,rosterLogin,rosterActors,signInAs,switchTo,logout,reset,ephemeral,message,error}: {screen:Screen;pages:ReturnType<typeof menuEntries>; queueSearch:string;setQueueSearch:(v:string)=>void;rosterLogin:boolean;rosterActors:string[];signInAs:(id:string)=>void;switchTo:(id:string)=>void;logout:()=>void;reset:()=>void;ephemeral:boolean;message:string;error:string}) {
+  const [pilot,setPilot]=useState(false)
+  useEffect(()=>{setPilot(new URLSearchParams(location.search).get('pilot')==='1')},[])
+  const {notices,state:pilotState}=usePilot()
+  const {actor,page:active,returnId,busy,go,offline}=screen
+  const usePilotView=pilot&&!returnId
+  function switchPilot(next:boolean){
+    setPilot(next)
+    const url=new URL(location.href)
+    if(next)url.searchParams.set('pilot','1')
+    else url.searchParams.delete('pilot')
+    if(!offline)history.replaceState(null,'',url)
+    if(next&&returnId&&['action-queue','ceo-performance','indicators','reports','settings'].includes(active))go(active)
+  }
   return (
     <ModuleShell
-      {...view}
+      {...screen}
       pages={pages}
       onSearch={setQueueSearch}
       active={active==='issues'?'projects':active}
       busy={busy}
-      offline={transport.offline}
+      offline={offline}
       go={go}
       rosterActors={rosterLogin ? rosterActors : undefined}
-      signInAs={id=>{setTargetUser(id);fail('')}}
-      switchTo={rosterLogin ? undefined : (actor) => void request('switch', { actor })}
-      logout={() => void request('logout')}
-      reset={() => {
-        transport.reset?.()
-        void request('state')
-      }}
+      signInAs={signInAs}
+      switchTo={rosterLogin ? undefined : switchTo}
+      logout={logout}
+      reset={reset}
+      pilot={pilot}
+      togglePilot={()=>switchPilot(!pilot)}
+      pilotNotices={notices}
+      pilotQueueCount={pilotState.returns.filter(r=>['Pending','Under review'].includes(r.status)).length}
     >
-      {transport.ephemeral?.() && (
+      {ephemeral && (
         <div className="notice">
           Browser storage is unavailable. Changes last until this tab closes.
         </div>
@@ -220,7 +244,7 @@ export function Workspace({ transport }: { transport: Transport }) {
           {message}
         </div>
       )}
-      {active==='action-queue' && ['dashboard','reviews'].includes(returnId??'')?<LandingDashboard key={actor+returnId} x={screen} full/>:active==='action-queue'?<ActionQueue key={actor} {...screen} search={queueSearch}/>:<Content key={actor + active} {...screen} />}
+      {usePilotView&&active==='ceo-performance'?<Executive/>:usePilotView&&active==='indicators'?<Returns/>:usePilotView&&active==='action-queue'?<Queue search={queueSearch} openOperations={()=>switchPilot(false)}/>:usePilotView&&active==='reports'?<BoardReports openContext={()=>go('projects')}/>:usePilotView&&active==='settings'?<PilotSettings/>:active==='action-queue' && ['dashboard','reviews'].includes(returnId??'')?<LandingDashboard key={actor+returnId} x={screen} full/>:active==='action-queue'?<ActionQueue key={actor} {...screen} search={queueSearch}/>:<Content key={actor + active} {...screen} />}
     </ModuleShell>
   )
 }

@@ -34,6 +34,7 @@ import { Button, Drawer } from '../../packages/ui'
 import { registry, type ModuleManifest } from '../../packages/platform/manifest'
 import catalog from '../../modules/catalog/index.json'
 import { openMatter } from './module-links'
+import type {Notice} from './pilot/types'
 export const modules = registry(catalog)
 const icons: Record<ModuleManifest['icon'], HubIcon> = {
   register: LayoutList,
@@ -110,6 +111,10 @@ interface Props extends View {
   signInAs: (id: string) => void
   reset?: () => void
   logout: () => void
+  pilot?: boolean
+  togglePilot?: () => void
+  pilotNotices?: Notice[]
+  pilotQueueCount?: number
   children: ReactNode
 }
 export default function ModuleShell({
@@ -126,6 +131,7 @@ export default function ModuleShell({
   signInAs,
   reset,
   logout,
+  pilot, togglePilot, pilotNotices = [], pilotQueueCount = 0,
   children,
 }: Props) {
   const [collapsed, collapse] = useState(false),
@@ -191,14 +197,14 @@ export default function ModuleShell({
     requestAnimationFrame(() => main.current?.focus({ preventScroll: true }))
   }
   useEffect(() => {
-    if (dialog !== 'account' && dialog !== 'search') return
+    if (dialog !== 'account' && dialog !== 'search' && !(pilot && dialog==='notifications')) return
     const closeOutside = (event: PointerEvent) => {
-      const selector = dialog === 'account' ? '.shell-profile' : '.shell-search'
+      const selector = dialog === 'account' ? '.shell-profile' : dialog==='notifications' ? '.pilot-bell-wrap' : '.shell-search'
       if (event.target instanceof Element && !event.target.closest(selector)) setDialog(null)
     }
     document.addEventListener('pointerdown', closeOutside)
     return () => document.removeEventListener('pointerdown', closeOutside)
-  }, [dialog])
+  }, [dialog,pilot])
 
   function showTip(target: EventTarget) {
     if (!collapsed || mobile || !(target instanceof Element)) return
@@ -212,7 +218,7 @@ export default function ModuleShell({
     setTip({ label, top: bounds.top + bounds.height / 2 })
   }
 
-  const outstanding=queueItems(state,actor).filter(i=>i.owner===actor&&i.status!=='Completed').length
+  const outstanding=pilot?pilotQueueCount:queueItems(state,actor).filter(i=>i.owner===actor&&i.status!=='Completed').length
   const folded = collapsed && !mobile
   function navButton(p: PageEntry) {
     const Icon = p.icon
@@ -334,7 +340,7 @@ export default function ModuleShell({
     .filter(m=>m.owner===actor && m.returned && m.status==='Assigned')
     .map(m=>({project:p.id,m})))
   const [contractNotices,setContractNotices]=useState<{code:string;kind:string;due:string}[]>([])
-  useEffect(()=>{let current=true;setContractNotices([]);fetch('/api/contracts/reminders').then(r=>r.ok?r.json():[]).then(n=>{if(current)setContractNotices(n)}).catch(()=>{});return()=>{current=false}},[actor,dialog])
+  useEffect(()=>{let current=true;setContractNotices([]);if(offline)return;fetch('/api/contracts/reminders').then(r=>r.ok?r.json():[]).then(n=>{if(current)setContractNotices(n)}).catch(()=>{});return()=>{current=false}},[actor,dialog,offline])
   const noticeCount=notices.length+returned.length+contractNotices.length
   const countLabel = noticeCount > 99 ? '99+' : noticeCount
   const q = query.trim().toLowerCase()
@@ -342,7 +348,7 @@ export default function ModuleShell({
   useEffect(()=>{
     let current=true
     setIndicatorHit(null)
-    if(dialog==='search' && /^[a-z]{2,8}[-.0-9a-z]+$/i.test(q)){
+    if(!offline && dialog==='search' && /^[a-z]{2,8}[-.0-9a-z]+$/i.test(q)){
       fetch('/api/contracts/search?q='+encodeURIComponent(q)).then(r=>r.ok?r.json():[]).then(rows=>{
         if(current)setIndicatorHit(rows[0]??null)
       }).catch(()=>{})
@@ -430,10 +436,18 @@ export default function ModuleShell({
             </FloatingMenu>
           )}
         </form>
-        <button className="shell-bell mod-icon" onClick={() => setDialog('notifications')}>
+        {togglePilot&&<button type="button" className="pilot-pill" aria-pressed={pilot} title={pilot?"Switch to connected workspace":"Open mock pilot workspace"} onClick={togglePilot}>Pilot Parallel Run • Parity vs. Excel</button>}
+        <div className="pilot-bell-wrap" onKeyDown={e=>{if(e.key==='Escape'&&dialog==='notifications')setDialog(null)}}><button className="shell-bell mod-icon" aria-label="Notifications" aria-expanded={dialog==='notifications'} onClick={() => setDialog(dialog==='notifications'?null:'notifications')}>
           <Bell size={18} /><span className="sr-only">Notifications</span>
-          {noticeCount > 0 && <span className="shell-count">{countLabel}</span>}
+          {(pilot ? pilotNotices.length > 0 : noticeCount > 0) && <span className="shell-count">{pilot ? pilotNotices.length : countLabel}</span>}
         </button>
+        {pilot && dialog==='notifications' && <FloatingMenu preferredWidth={340} alignEnd className="shell-popover pilot-notifications" role="region" aria-label="Pilot notifications">
+          <h3>Pilot notifications</h3>
+          {pilotNotices.map(n=><p key={n.id}>{n.text}</p>)}
+          {!pilotNotices.length&&<p>No pilot notifications yet.</p>}
+          <Button onClick={()=>{setDialog(null);go('action-queue')}}>Open action queue</Button>
+          <Button onClick={()=>setDialog(null)}>Close</Button>
+        </FloatingMenu>}</div>
       </header>
       <div className="mod-body">
         <aside id="workspace-sidebar" className="mod-sidebar" aria-label="Workspace">
@@ -449,7 +463,7 @@ export default function ModuleShell({
           {children}
         </main>
       </div>
-      {dialog==='notifications' && <Drawer title="Notifications" onClose={()=>setDialog(null)}>
+      {!pilot && dialog==='notifications' && <Drawer title="Notifications" onClose={()=>setDialog(null)}>
         {returned.map(({project,m})=><section key={m.id}><strong>Evidence returned · {m.title}</strong><p>{m.returnReason}</p><Button onClick={()=>{setDialog(null);go('projects',project)}}>Open checkpoint</Button></section>)}
         {contractNotices.map(n=><section key={n.kind+n.code}><b>{n.code} · Quarterly {n.kind}</b><p>Due {n.due}</p><button onClick={()=>{setDialog(null);go("indicators",n.code)}}>Open indicator</button></section>)}
         {notices.map(n=><section key={n.key}><strong>{n.subject}</strong><p>{n.assignment} · Due {n.due}</p></section>)}{noticeCount===0 && <p>You have no outstanding notifications.</p>}
