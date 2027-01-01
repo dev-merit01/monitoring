@@ -32,13 +32,12 @@ async function rosterActors(db) {
 async function staffView(db,workspace,actor) {
   const state=project(workspace.state,actor), accounts=await rosterActors(db)
   if(state.governance)state.governance.login_accounts=accounts
-  return {actor,revision:workspace.revision,state,rosterLogin:true,rosterActors:accounts}
+  return {actor,revision:workspace.revision,state,rosterLogin:true,rosterPasswordOnly:true,rosterActors:accounts}
 }
 async function login(request, db, store) {
   const {username:input,password,otp}=await request.json()
   const email=typeof input==='string' && workEmail(input)
-  if (!email || typeof password !== 'string' || password.length>256 ||
-      typeof otp!=='string' || !/^\d{6}$/.test(otp)) return error('Check your sign-in details.',401)
+  if (!email || typeof password !== 'string' || password.length===0 || password.length>256) return error('Check your sign-in details.',401)
   const state=await store.read(), staff=new Map((state.state.governance?.staff??[]).map(p=>[p.id,p]))
   const matching=(await rosterActors(db)).filter(id=>accountEmail(id,staff.get(id))===email)
   if(matching.length!==1)return error('Check your sign-in details.',401)
@@ -55,16 +54,22 @@ async function login(request, db, store) {
   let diff = 0
   const actual = new Uint8Array(derived)
   for (let i=0; i<actual.length; i++) diff |= actual[i] ^ expected[i]
-  const delta = new TOTP({secret:account.otp_secret}).validate({token:otp,timestamp:now,window:1})
-  if (diff !== 0 || delta === null) return error('Check your sign-in details.',401)
-  const counter = Math.floor(now/30000) + delta
+  if (diff !== 0) return error('Check your sign-in details.',401)
+  let counter = null
+  if (account.otp_secret !== 'password-only') {
+    if (otp === undefined) return json({error:'Enter your six-digit authenticator code.',rosterLogin:true,rosterPasswordOnly:false},401)
+    if (typeof otp !== 'string' || !/^\d{6}$/.test(otp)) return error('Check your sign-in details.',401)
+    const delta = new TOTP({secret:account.otp_secret}).validate({token:otp,timestamp:now,window:1})
+    if (delta === null) return error('Check your sign-in details.',401)
+    counter = Math.floor(now/30000) + delta
+  }
   const token = hex(crypto.getRandomValues(new Uint8Array(32)))
   if(state.state.governance?.staff.find(p=>p.id===username)?.active===false)return error("Account deactivated.",401)
   const prior = request.headers.get('Cookie')?.match(/(?:^|;\s*)meridian_session=([a-f0-9]{64})(?:;|$)/)?.[1]
   const statements=[
     db.prepare('DELETE FROM session WHERE expires<=?').bind(now),
-    db.prepare('INSERT INTO session(key,actor,expires) SELECT ?,actor,? FROM roster_account WHERE actor=? AND last_counter<?').bind(await hash(token),now+3600000,username,counter),
-    db.prepare('UPDATE roster_account SET last_counter=?,attempts=0 WHERE actor=? AND last_counter<?').bind(counter,username,counter)
+    db.prepare('INSERT INTO session(key,actor,expires) SELECT ?,actor,? FROM roster_account WHERE actor=? AND verifier=? AND otp_secret=? AND (? IS NULL OR last_counter<?)').bind(await hash(token),now+3600000,username,account.verifier,account.otp_secret,counter,counter),
+    db.prepare('UPDATE roster_account SET last_counter=COALESCE(?,last_counter),attempts=0 WHERE actor=? AND verifier=? AND otp_secret=? AND (? IS NULL OR last_counter<?)').bind(counter,username,account.verifier,account.otp_secret,counter,counter)
   ]
   if(prior) statements.push(db.prepare('DELETE FROM session WHERE key=? AND EXISTS(SELECT 1 FROM session WHERE key=?)').bind(await hash(prior),await hash(token)))
   const result=await db.batch(statements)
@@ -101,7 +106,7 @@ async function route(request, env) {
   const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)meridian_session=([a-f0-9]{64})(?:;|$)/)?.[1]
   const key=token && await hash(token)
   const session=key && await db.prepare('SELECT actor FROM session WHERE key=? AND expires>?').bind(key,Date.now()).first()
-  if(!session)return json({error:'Sign in to continue.',rosterLogin:true,rosterPasswordOnly:false,testLogin:false},401)
+  if(!session)return json({error:'Sign in to continue.',rosterLogin:true,rosterPasswordOnly:true,testLogin:false},401)
   const actor=session.actor
   if(!Object.hasOwn(roster,actor))return error('Unknown account.',403)
   const workspace=await store.read()
