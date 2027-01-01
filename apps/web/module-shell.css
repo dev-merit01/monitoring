@@ -360,7 +360,6 @@
   .work-switch button { min-height: 44px; }
 }
 
-body:has(.pf-workspace) .drawer{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(44rem,calc(100vw - 24px));height:auto;max-height:calc(100dvh - 32px);overflow:hidden;border:1px solid #dedfe3;border-radius:16px;box-shadow:0 18px 70px #17181b36;animation:none}
 body:has(.pf-workspace) .drawer-content{overflow:auto;min-height:0;overscroll-behavior:contain}
 body:has(.pf-workspace) .drawer-header{flex:none}
 @media print{.mod-app .mod-main{background:white}}

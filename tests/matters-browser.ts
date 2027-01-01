@@ -650,7 +650,7 @@ try {
   assert.equal(new URLSearchParams(portable ? new URL(page.url()).hash.slice(2) : new URL(page.url()).search).get('tab'),'projects')
   assert.deepEqual(await page.evaluate(()=>['.mod-sidebar','.mod-header','.mod-main'].map(selector=>
     getComputedStyle(document.querySelector(selector)!).backgroundColor
-  )),['rgb(255, 255, 255)','rgb(248, 250, 252)','rgb(248, 250, 252)'])
+  )),['rgb(255, 255, 255)','rgb(248, 250, 252)','rgb(248, 248, 248)'])
   await page.locator('.mod-sidebar').getByRole('img',{name:'Zimbabwe Broadcasting Corporation'}).waitFor()
   const sidebar = page.locator('.mod-sidebar')
   assert.equal((await sidebar.boundingBox())?.width, 256)

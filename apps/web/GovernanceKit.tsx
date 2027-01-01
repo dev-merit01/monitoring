@@ -1,5 +1,5 @@
 import { useState, type ReactNode, type FormEvent } from "react";
-import { Drawer } from "../../packages/ui";
+import { Drawer, DialogActions } from "../../packages/ui";
 import type { Screen } from "./Workspace";
 import { roster } from "../../packages/shared";
 import { allowed, emptyGov } from "../../packages/shared/governance";
@@ -142,15 +142,15 @@ export function Select({
 }
 export function Modal({
   title,
-  close,
+  close, kicker, status,
   children,
 }: {
   title: string;
-  close: () => void;
+  close: () => void; kicker?:ReactNode; status?:ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Drawer className="gov-modal" title={title} onClose={close}>
+    <Drawer className="gov-modal" title={title} kicker={kicker} status={status} onClose={close}>
       {children}
     </Drawer>
   );
@@ -159,9 +159,9 @@ export function Form({
   save,
   action,
   children,
-  disabled = false,
+  disabled = false, footerForm,
 }: {
-  disabled?: boolean;
+  disabled?: boolean; footerForm?:string;
   save: (fd: FormData) => Promise<boolean>;
   action: string;
   children: ReactNode;
@@ -182,12 +182,10 @@ export function Form({
     }
   }
   return (
-    <form className="gov-form" onSubmit={submit}>
+    <form id={footerForm} className="gov-form" onSubmit={submit}>
       {children}
       {error && <p role="alert">{error}</p>}
-      <button className="gov-primary" disabled={busy || disabled}>
-        {action}
-      </button>
+      {footerForm?<DialogActions><button form={footerForm} className="btn btn-primary" disabled={busy||disabled}>{action}</button></DialogActions>:<button className="gov-primary" disabled={busy||disabled}>{action}</button>}
     </form>
   );
 }

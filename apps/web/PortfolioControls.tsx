@@ -61,7 +61,9 @@ export function Choice({
     const rootNode = root.current
     const panel = rootNode?.querySelector<HTMLElement>('[role="listbox"]')
     if (!panel || !rootNode) return
-    const container = rootNode.closest('.drawer-content')
+    const floating = typeof panel.showPopover === 'function'
+    if (floating) panel.showPopover()
+    const container = floating ? null : rootNode.closest('.drawer-content')
     function positionMenu() {
       if (!rootNode || !panel) return
       const triggerBounds = rootNode.getBoundingClientRect()
@@ -70,15 +72,18 @@ export function Choice({
       const right = Math.min(document.documentElement.clientWidth, edge?.right ?? Infinity) - 8
       const below = Math.min(window.innerHeight, edge?.bottom ?? Infinity) - triggerBounds.bottom - 8
       const above = triggerBounds.top - Math.max(0, edge?.top ?? 0) - 8
-      const flip = below < Math.min(230, panel.scrollHeight + 2) && above > below
+      const flip = below < Math.min(260, panel.scrollHeight + 2) && above > below
       panel.style.maxWidth = Math.max(0, Math.min(320, right - left)) + 'px'
       panel.style.width = 'max-content'
       panel.style.minWidth = Math.min(200, Math.max(0, right-left)) + 'px'
-      panel.style.maxHeight = Math.max(0, Math.min(230, flip ? above : below)) + 'px'
-      panel.style.top = flip ? 'auto' : 'calc(100% + 4px)'
-      panel.style.bottom = flip ? 'calc(100% + 4px)' : 'auto'
-      panel.style.left = Math.max(left, Math.min(triggerBounds.left, right - panel.offsetWidth)) - triggerBounds.left + 'px'
-      panel.style.right = 'auto'
+      panel.style.maxHeight = Math.max(0, Math.min(260, flip ? above : below)) + 'px'
+      const x = Math.max(left, Math.min(triggerBounds.left, right-panel.offsetWidth))
+      const y = flip ? triggerBounds.top-panel.offsetHeight-4 : triggerBounds.bottom+4
+      panel.style.position = floating ? 'fixed' : 'absolute'
+      panel.style.left = (floating ? x : x-triggerBounds.left)+'px'
+      panel.style.top = (floating ? y : y-triggerBounds.top)+'px'
+      panel.style.bottom = panel.style.right = 'auto'
+      panel.style.margin = '0'
     }
     positionMenu()
     window.addEventListener('resize', positionMenu)
@@ -93,6 +98,7 @@ export function Choice({
     }
     document.addEventListener('pointerdown', close)
     return () => {
+      if (floating && panel.matches(':popover-open')) panel.hidePopover()
       document.removeEventListener('pointerdown', close)
       window.removeEventListener('resize', positionMenu)
       window.removeEventListener('scroll', positionMenu, true)
@@ -159,7 +165,7 @@ export function Choice({
       {open && (
         <div
           id={menu}
-          className="pf-choice-menu"
+          className="pf-choice-menu" popover="manual"
           role="listbox"
           aria-label={label}
         >

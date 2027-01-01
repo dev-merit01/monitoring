@@ -1,3 +1,4 @@
+import {FileCard} from "./Evidence"
 import { useState } from 'react'
 import { audiences } from '../../modules/matters/board'
 import { Field, Panel, Button } from '../../packages/ui'
@@ -173,9 +174,7 @@ export default function MinutesInbox({
           )}
           {m.text && <p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p>}
           {m.attachment && (
-            <a href={'/api/minutes-file/' + m.attachment.digest} download>
-              Download {m.attachment.name}
-            </a>
+            <FileCard name={m.attachment.name} label={"Download "+m.attachment.name} href={"/api/minutes-file/"+m.attachment.digest}/>
           )}
           {m.document && (
             <a href={m.document} target="_blank" rel="noopener noreferrer">

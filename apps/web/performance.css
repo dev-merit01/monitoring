@@ -261,16 +261,6 @@
   border-top: 1px solid #f1f5f9;
   padding: 8px 0;
 }
-.drawer.rb-modal {
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  width: min(540px, 94vw);
-  height: auto;
-  max-height: 90dvh;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  animation: none;
-}
 .rb-form {
   display: grid;
   gap: 10px;

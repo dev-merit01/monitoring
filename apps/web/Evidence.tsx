@@ -7,6 +7,10 @@ export function EvidenceInput({onChange}: {onChange?: (file?: File) => void}) {
     <input type="file" name="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png" onChange={e=>onChange?.(e.target.files?.[0])}/>
   </Field>
 }
-export function EvidenceLink({file}: {file?: EvidenceFile}) {
-  return file ? <a className="evidence-link" href={'/api/evidence/'+file.digest} download={file.name}><Paperclip size={15} aria-hidden/>{file.name}</a> : null
+export function FileCard({name,href,label,download}: {name:string;href?:string;label?:string;download?:string|boolean}) {
+  const body=<><Paperclip size={16} aria-hidden/><span>{name}</span><b>{href?'Download':'Reference'}</b></>
+  return href?<a className="hub-file" href={href} download={download??name} aria-label={label??name}>{body}</a>:<span className="hub-file">{body}</span>
+}
+export function EvidenceLink({file}:{file?:EvidenceFile}) {
+  return file?<FileCard name={file.name} href={'/api/evidence/'+file.digest}/>:null
 }

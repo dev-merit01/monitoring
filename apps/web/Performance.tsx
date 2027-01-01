@@ -1,7 +1,7 @@
 "use client";
 import {ContractScorecard} from "./ContractScorecard";
 import { useEffect, useState } from "react";
-import { Drawer } from "../../packages/ui";
+import { Drawer, DialogActions, Facts } from "../../packages/ui";
 import { identity, isHead, roster } from "../../packages/shared";
 import {
   metrics,
@@ -126,10 +126,10 @@ function Editor({ x, k, close }: { x: Screen; k: Kpi; close: () => void }) {
   return (
     <Drawer
       className="rb-modal"
-      title={k.id ? "Edit KPI" : "Add KPI"}
+      title={k.id ? "Edit KPI" : "Add KPI"} kicker={k.id || undefined}
       onClose={close}
     >
-      <form
+      <form id="kpi-editor"
         className="rb-form"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -245,9 +245,7 @@ function Editor({ x, k, close }: { x: Screen; k: Kpi; close: () => void }) {
           </select>
         </label>
         {x.requestError && <p role="alert">{x.requestError}</p>}
-        <button className="rb-primary" disabled={x.busy}>
-          Save Changes
-        </button>
+        <DialogActions><button className="btn btn-primary" type="submit" form="kpi-editor" disabled={x.busy}>Save Changes</button></DialogActions>
       </form>
     </Drawer>
   );
@@ -495,10 +493,10 @@ export function Strategic({ x }: { x: Screen }) {
       {measurement && (
         <Drawer
           className="rb-modal"
-          title={measurement.name}
+          title={measurement.name} kicker={measurement.id+" · "+period}
           onClose={() => setMeasurement(null)}
         >
-          <form
+          <form id="kpi-measurement"
             className="rb-form"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -528,9 +526,7 @@ export function Strategic({ x }: { x: Screen }) {
               Evidence reference
               <input required name="evidence" maxLength={500} />
             </label>
-            <button className="rb-primary" disabled={x.busy}>
-              Submit for review
-            </button>
+            <DialogActions><button className="btn btn-primary" type="submit" form="kpi-measurement" disabled={x.busy}>Submit for review</button></DialogActions>
             {x.requestError && <p role="alert">{x.requestError}</p>}
           </form>
         </Drawer>
@@ -727,10 +723,10 @@ export function Scorecards({ x }: { x: Screen }) {
         <Drawer
           className="rb-modal"
           title={emp.p.name}
-          subtitle={emp.p.role + " · " + emp.p.dept + " · " + period}
+          kicker={period+" · Executive scorecard"}
           onClose={() => setSelected("")}
         >
-          <strong>Delivery score · {pct(emp.composite)}</strong>
+          <Facts rows={[[ "Role",emp.p.role ],["Station / unit",emp.p.dept],["Reporting period",period],["Delivery score",pct(emp.composite)]]}/>
           <p>
             Based on verified deliverable weights. On-time completion uses
             verified dates where recorded.
@@ -747,7 +743,7 @@ export function Scorecards({ x }: { x: Screen }) {
           ) : (
             <p>No project deliverables due in this period.</p>
           )}
-          <button onClick={() => setSelected("")}>Close</button>
+
         </Drawer>
       )}
     </section>

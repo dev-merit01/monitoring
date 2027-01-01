@@ -1,3 +1,4 @@
+import {Facts,AuditEntry,DialogActions} from "../../packages/ui";
 import {participates} from '../../modules/portfolio/workflow'
 import {BoardProjectLinks} from './Portfolio'
 import { useEffect, useState } from "react";
@@ -25,7 +26,7 @@ import {
 } from "../../modules/matters/config";
 import "./board.css";
 import { minuteDrafts } from "../../modules/matters/minute-drafts";
-import { EvidenceInput, EvidenceLink } from "./Evidence";
+import { EvidenceInput, EvidenceLink, FileCard } from "./Evidence";
 import MinutesInbox from "./MinutesInbox";
 import {
   Badge,
@@ -537,38 +538,16 @@ export default function Board(x: Screen) {
         </Drawer>
       )}
       {current && (
-        <Drawer title={current.title} onClose={() => open("")}>
+        <Drawer kicker={current.id} status={<Status m={current} pack={historical}/>} title={current.title} onClose={() => open("")}>
           <BoardProjectLinks x={x} id={current.id}/>
           <div className="matter-detail">
-            <div className="matter-ref">
-              {current.id} <Status m={current} pack={historical} />
-            </div>
-            <h3>Resolution</h3>
-            <p>{current.resolution}</p>
-            <dl>
-              <dt>From</dt>
-              <dd>
-                {current.origin} · {current.meeting}
-              </dd>
-              <dt>Meeting</dt>
-              <dd>
-                {dateLabel(current.date)} · {current.minute}
-                {current.minutesVersion &&
-                  " · Minutes v" + current.minutesVersion}
-              </dd>
-              <dt>Visibility</dt>
-              <dd>{current.audience}</dd>
-              <dt>{historical.columnLabels.risk}</dt>
-              <dd>{historical.riskLabels[current.risk]}</dd>
-              <dt>{historical.columnLabels.priority}</dt>
-              <dd>{historical.priorityLabels[current.priority]}</dd>
-              {historical.customFields.map((f) => (
-                <div className="matter-dl-pair" key={f.id}>
-                  <dt>{f.label}</dt>
-                  <dd>{current.customValues?.[f.id] ?? "—"}</dd>
-                </div>
-              ))}
-            </dl>
+            <Facts rows={[
+              ['From',current.origin+' · '+current.meeting],['Meeting',dateLabel(current.date)+' · '+current.minute+(current.minutesVersion?' · Minutes v'+current.minutesVersion:'')],
+              ['Visibility',current.audience],[historical.columnLabels.risk,historical.riskLabels[current.risk]],
+              [historical.columnLabels.priority,historical.priorityLabels[current.priority]],
+              ...historical.customFields.map((f):[string,string|number]=>[f.label,current.customValues?.[f.id]??'—'])
+            ]}/>
+            <h3>Resolution</h3><p>{current.resolution}</p>
             <h3>Board expectation</h3>
             <p>{current.expectation}</p>
             <div className="matter-closure">
@@ -677,12 +656,11 @@ function History({
   return (
     <div>
       <h3>{title}</h3>
-      {events
+      <ol className="hub-timeline">{events
         .slice()
         .reverse()
         .map((e, i) => (
-          <div className="record small activity-event" key={i}>
-            <strong>{e.event}</strong> · {roster[e.by].name} · {e.at ? new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Harare",dateStyle:"medium",timeStyle:"short"}).format(new Date(e.at))+" CAT" : dateLabel(e.date)}
+          <AuditEntry key={i} actor={roster[e.by].name} action={e.event} time={e.at??dateLabel(e.date)}>
             <p>{e.note}</p>
             {e.progress !== undefined && <small>{e.progress}% reported</small>}{e.evidence && <p>Evidence · {e.evidence}</p>}<EvidenceLink file={e.file}/>
             {e.revisedDue && (
@@ -690,8 +668,8 @@ function History({
                 {e.previousDue} → {e.revisedDue}
               </p>
             )}
-          </div>
-        ))}
+          </AuditEntry>
+        ))}</ol>
     </div>
   );
 }
@@ -924,7 +902,7 @@ function NewMatter({
     </Field>
   );
   return (
-    <form
+    <form id="board-matter-form"
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -1020,9 +998,7 @@ function NewMatter({
             <p style={{ whiteSpace: "pre-wrap" }}>{source.text}</p>
           )}
           {source.attachment && (
-            <a href={"/api/minutes-file/" + source.attachment.digest} download>
-              Download original {source.attachment.name}
-            </a>
+            <FileCard name={source.attachment.name} label={"Download original "+source.attachment.name} href={"/api/minutes-file/"+source.attachment.digest}/>
           )}
           {source.document && (
             <a href={source.document} target="_blank" rel="noopener noreferrer">
@@ -1190,9 +1166,9 @@ function NewMatter({
         />
         Continue capturing this meeting
       </label>
-      <Button type="submit" variant="primary" disabled={x.busy}>
+      <DialogActions><Button type="submit" form="board-matter-form" variant="primary" disabled={x.busy}>
         {"Save " + pack.singular.toLowerCase()}
-      </Button>
+      </Button></DialogActions>
     </form>
   );
 }

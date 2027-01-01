@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { Drawer } from "../../packages/ui";
+import {FileCard} from "./Evidence";
+import { Drawer, Facts, DialogActions, AuditEntry } from "../../packages/ui";
 import type { Pack } from "../../packages/shared/governance";
 import { exportPack } from "./GovernanceExports";
 
@@ -423,17 +424,10 @@ export function ContractScorecard({
         <Drawer
           className="rb-modal"
           title={row.name}
-          subtitle={row.code + " · " + period}
+          kicker={row.code + " · " + period}
           onClose={() => select("")}
         >
-          <p>
-            Actual {displayValue(row.comparison.actual, row.plan.unit)} · Target
-            used {displayValue(row.comparison.target, row.plan.unit)} · ALV{" "}
-            {displayValue(row.comparison.alv, row.plan.unit)} · {row.plan.unit}
-          </p>
-          <p>
-            Signed target {row.signed_target ?? "—"} · {row.source}
-          </p>
+          <Facts rows={[[ 'Actual',displayValue(row.comparison.actual,row.plan.unit) ],['Target used',displayValue(row.comparison.target,row.plan.unit)],['ALV',displayValue(row.comparison.alv,row.plan.unit)],['Unit',row.plan.unit],['Signed target',row.signed_target??'—'],['Source',row.source]]}/>
           {row.links?.map((l) => (
             <p key={l.version + l.ref}>
               {l.version} · KPI {l.ref}
@@ -474,7 +468,7 @@ export function ContractScorecard({
               {r.evidence.map((v, i) => (
                 <p key={i}>
                   {/^\/api\/contracts\/file\/[a-f0-9-]+$/.test(v) ? (
-                    <a href={v}>Download evidence</a>
+                    <FileCard name={"Q"+r.quarter+" evidence"} href={v} label="Download evidence" download={true}/>
                   ) : (
                     v
                   )}
@@ -486,19 +480,11 @@ export function ContractScorecard({
           {audit.length > 0 && (
             <details>
               <summary>Decision history ({audit.length})</summary>
-              {audit.map((a, i) => (
-                <p key={i}>
-                  {new Date(a.at).toLocaleString("en-GB", {
-                    timeZone: "Africa/Harare",
-                  })}{" "}
-                  · {a.actor} · {a.action} ·{" "}
-                  {a.result.rationale ?? a.result.assessment}
-                </p>
-              ))}
+              <ol className="hub-timeline">{audit.map((a,i)=><AuditEntry key={i} actor={a.actor} action={a.action} time={new Date(a.at).toLocaleString('en-GB',{timeZone:'Africa/Harare'})}><p>{a.result.rationale??a.result.assessment}</p></AuditEntry>)}</ol>
             </details>
           )}
           {row.allowed_actions.includes("submit") && (
-            <form onSubmit={submit("submit")}>
+            <form id="contract-submit" onSubmit={submit("submit")}>
               <label>
                 Quarter actual{" "}
                 {row.plan.unit === "%"
@@ -517,21 +503,21 @@ export function ContractScorecard({
                   accept=".pdf,.xlsx,.docx,.jpg,.jpeg,.png"
                 />
               </label>
-              <button disabled={busy}>Submit quarterly return</button>
+              <DialogActions><button className="btn btn-primary" form="contract-submit" disabled={busy}>Submit quarterly return</button></DialogActions>
             </form>
           )}
           {row.allowed_actions.includes("verify") && (
-            <form onSubmit={submit("verify")}>
+            <form id="contract-verify" onSubmit={submit("verify")}>
               <select name="status">
                 <option>Verified</option>
                 <option>Returned</option>
               </select>
               <input name="note" placeholder="Evidence assessment" required />
-              <button disabled={busy}>Record verification</button>
+              <DialogActions><button className="btn btn-primary" form="contract-verify" disabled={busy}>Record verification</button></DialogActions>
             </form>
           )}
           {row.allowed_actions.some((a) => a.startsWith("rate:")) && (
-            <form onSubmit={submit("rate")}>
+            <form id="contract-rate" onSubmit={submit("rate")}>
               <label>
                 Rating basis{" "}
                 <select name="tier">
@@ -546,7 +532,7 @@ export function ContractScorecard({
               <label>
                 Rationale <textarea name="note" required />
               </label>
-              <button disabled={busy}>Record rating</button>
+              <DialogActions><button className="btn btn-primary" form="contract-rate" disabled={busy}>Record rating</button></DialogActions>
             </form>
           )}
         </Drawer>

@@ -261,19 +261,6 @@
   background: #1e293b;
   justify-content: flex-end;
 }
-.drawer.gov-modal {
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  background: white;
-  border: 1px solid var(--gov-line);
-  border-radius: 12px;
-  width: min(640px, calc(100vw - 24px));
-  max-height: 90dvh;
-  height: auto;
-  overflow: hidden;
-  animation: none;
-  box-shadow: 0 20px 60px #0f172a25;
-}
 .gov-form,
 .gov-form fieldset {
   display: grid;

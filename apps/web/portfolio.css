@@ -192,9 +192,6 @@
 .pf-choice-menu .pf-reset {border-top:1px solid #ddd}
 .pf-form .field {position:relative;min-width:0}
 .pf-form .pf-validate {position:absolute;bottom:0;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none}
-body:has(.pf-workspace) .drawer.pf-detail {inset:0 0 0 auto;transform:none;width:min(42rem,100vw);max-height:100dvh;height:100dvh;border-radius:0;border-width:0 0 0 1px}
-body:has(.pf-workspace) .drawer.pf-create {width:min(36rem,calc(100vw - 20px))}
-body:has(.pf-workspace) .drawer.pf-update {width:min(32rem,calc(100vw - 20px))}
 .pf-detail,.pf-create,.pf-update {display:flex;flex-direction:column}
 .pf-create .drawer-header,.pf-update .drawer-header {background:#17191c;color:white}
 .pf-create .drawer-header :is(h2,button),.pf-update .drawer-header :is(h2,button) {color:inherit}
@@ -249,11 +246,6 @@ body:has(.pf-workspace) .drawer.pf-update {width:min(32rem,calc(100vw - 20px))}
   }
 }
 
-body:has(.pf-workspace) .drawer.pf-project-detail {
-  inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(48rem,calc(100vw - 1.5rem));
-  max-height:calc(100dvh - 2rem);height:auto;overflow:hidden;background:#fff;color:#111827;
-  border:1px solid #e5e7eb;border-radius:1rem;box-shadow:0 24px 64px #11182735;animation:none;
-}
 body:has(.pf-workspace) .drawer-header .icon-button {
   display:inline-grid;place-items:center;color:#6b7280;background:transparent;border:0;
   border-radius:.5rem;padding:.375rem;transition:background-color .15s,color .15s;
@@ -278,9 +270,6 @@ body:has(.pf-workspace) .drawer-header .icon-button svg {color:inherit}
 .pf-project-detail .pf-summary-strip>div {min-width:0}
 @media(min-width:640px){.pf-source-pair {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:768px){.pf-project-detail .pf-metadata{grid-template-columns:repeat(3,minmax(0,1fr))}}
-body:has(.pf-workspace) .drawer.pf-project-detail {inset:0 0 0 auto;transform:none;width:min(48rem,100vw);height:100dvh;max-height:100dvh;border-radius:0;border-width:0 0 0 1px}
-body:has(.pf-workspace) .drawer.pf-create {width:min(42rem,calc(100vw - 16px))}
-body:has(.pf-workspace) .drawer.pf-update {width:min(36rem,calc(100vw - 16px))}
 body:has(.pf-workspace) .drawer :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],.pf-validate),textarea),.pf-choice-trigger {border:1px solid #d1d5db;border-radius:.5rem;padding:.5rem .875rem;font-size:.875rem;min-width:0}
 body:has(.pf-workspace) .drawer :is(input,textarea):focus-visible,.pf-choice-trigger:focus-visible {outline:2px solid #11182726;border-color:#111827}
 .pf-choice-trigger {height:40px;background:white;box-shadow:0 1px 2px #1111}.pf-choice-menu {padding:.375rem;border-radius:.75rem;z-index:50;box-shadow:0 8px 28px #1112}
@@ -295,9 +284,6 @@ body:has(.pf-workspace) .drawer :is(input,textarea):focus-visible,.pf-choice-tri
 @media(max-width:639px){.pf-identity,.pf-objectives fieldset{grid-template-columns:1fr}}
 .pf-checklist input[type="checkbox"] {width:1rem;height:1rem;flex:none;accent-color:#111}
 .pf-file-chips {display:flex;gap:.5rem;flex-wrap:wrap}.pf-file-chips span{border:1px solid #e5e7eb;border-radius:.5rem;padding:.25rem .5rem;font-size:.85rem}.pf-file-chips .btn {min-height:24px}
-body:has(.pf-workspace) .overlay {background:rgb(0 0 0 / 50%);backdrop-filter:blur(3px)}
-body:has(.pf-workspace) .drawer:is(.pf-flow,.pf-project-detail) {position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;height:min(43rem,90dvh);max-height:90dvh;width:min(42rem,94vw);background:#fff;border:1px solid #e5e7eb;border-radius:1rem;box-shadow:0 24px 72px #0003;overflow:hidden}
-body:has(.pf-workspace) .drawer.pf-project-detail {width:min(64rem,94vw);height:min(52rem,90dvh)}
 .pf-flow .drawer-content,.pf-project-detail .drawer-content{flex:1;min-height:0;overflow:auto}
 .pf-flow .pf-drawer-foot,.pf-project-detail .pf-drawer-foot{justify-content:space-between}
 .pf-flow .pf-drawer-foot>div{display:flex;gap:.375rem}

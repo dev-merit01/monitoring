@@ -23,6 +23,7 @@ import DepartmentReturns from './DepartmentReturns'
 import { canUseReturns } from '../../modules/returns/workflow'
 import { ApiError, type Body, type Endpoint, type Transport } from './transport'
 import './module-shell.css'
+import './hub-surfaces.css'
 export type Run = (command: unknown, message?: string) => Promise<boolean>
 export interface Screen extends View {
   requestError?:string
