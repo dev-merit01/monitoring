@@ -1,3 +1,4 @@
+import {landingData,type LandingData} from './landing-dashboard'
 import {authorizeCommand} from "./command-policy"
 import {refreshReminders,type CheckpointReminder} from "./checkpoint-reminders"
 import {logAuditEvent} from "./audit-event"
@@ -30,6 +31,7 @@ import {
 
 export * from './identity'
 export interface State {
+  landing?:LandingData
   governance?:Governance
   reminderDay?: string
   checkpointReminders?: CheckpointReminder[]
@@ -143,6 +145,7 @@ export function project(prior: State, actor: string): State {
       if(!["changed_values","configuration","snapshot"].includes(key))annotate(item);
     }
   };
+  result.landing=landingData(state,result,actor);
   annotate(result);
   return result;
 }

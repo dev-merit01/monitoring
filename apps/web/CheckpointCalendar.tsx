@@ -176,15 +176,18 @@ export default function Calendar({
 }) {
   const today = portfolioToday(),
     projects = x.state.portfolio?.projects;
+  const scoped = useMemo(() => x.returnId === 'dashboard' && !project
+    ? new Set(x.state.landing?.checkpoints.map(c => c.record)) : undefined,
+    [x.returnId, x.state.landing, project]);
   const entries = useMemo(
     () =>
       (project ? [project] : (projects ?? []))
-        .flatMap((p) => p.milestones.map((m) => ({ m, p })))
+        .flatMap((p) => p.milestones.filter(m => !scoped || scoped.has(p.id+'/'+m.id)).map((m) => ({ m, p })))
         .sort(
           (a, b) =>
             a.m.due.localeCompare(b.m.due) || a.p.id.localeCompare(b.p.id),
         ),
-    [projects, project],
+    [projects, project, scoped],
   );
   const [month, setMonth] = useState(() =>
     (

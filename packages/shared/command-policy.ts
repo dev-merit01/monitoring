@@ -16,6 +16,7 @@ export function authorizeCommand(state: State, actor: string, raw: unknown) {
     canPerformAction(g, actor, "read") &&
       actorRole(g, actor) !== "Executive Viewer",
   );
+  if (c.type === "portfolio" && ["issue", "propose"].includes(c.op ?? "") && actor === "reviewer" && allowed(g,actor,"Verify Checkpoints")) return;
   if (c.type === "governance") {
     if (["rule", "staff", "config"].includes(c.op ?? ""))
       return check(canPerformAction(g, actor, "settings"));

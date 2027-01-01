@@ -17,7 +17,7 @@ import { EvidenceInput, EvidenceLink } from './Evidence'
 import {
   portfolioToday,
   canAssign, milestonesVerified,
-  canSponsor,
+  canCreateProject, canSponsor,
   emptyPortfolio,
   canWork,
 
@@ -1055,7 +1055,7 @@ export default function PortfolioScreen(x: Screen) {
     <section className="stack pf-workspace">
       <PageTitle
         title="Activities and Issues" subtitle="Strategic RBM projects and executive escalations"
-        actions={(projects?canSponsor(x.actor):canWork(x.actor))&&<Button variant="primary" onClick={()=>select('new')}><Plus size={16}/>{projects?'Create New Project':'Log Arising Matter'}</Button>}
+        actions={(projects?canCreateProject(x.actor):canWork(x.actor))&&<Button variant="primary" onClick={()=>select('new')}><Plus size={16}/>{projects?'Create New Project':'Log Arising Matter'}</Button>}
       />
       <PortfolioRegister records={projects ? d.projects : d.issues} projects={projects} actor={x.actor}
         today={portfolioToday()} details={id=>x.go(x.page,id)} progress={setQuick} convert={id=>x.go('projects','propose/'+id)}>

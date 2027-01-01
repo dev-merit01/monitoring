@@ -164,7 +164,7 @@ try {
       .fill(TOTP.generate({ secret: process.env.DEMO_TOTP_SECRET! }))
     await btn('Sign in').click()
   }
-  await page.getByRole('heading', { name:'Welcome to your workspace' }).waitFor()
+  await page.getByRole('heading', { name:'Welcome back, Blessing' }).waitFor()
   assert.equal(await page.getByRole('heading', { name:'M&E Manager workspace' }).count(), 0)
   await page.getByRole('button',{name:/^My Action Queue/}).click()
   await page.getByRole('heading',{name:'My Action Queue'}).waitFor()

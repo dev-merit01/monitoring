@@ -121,7 +121,7 @@ export const participates = (a: string) =>
   isHead(a) ||
   isOwner(a) ||
   isTechnicalChief(a) ||
-  ['secretary', 'chair'].includes(a) ||
+  ['secretary', 'chair', 'admin', 'radio-zimbabwe-manager', 'oversea'].includes(a) ||
   a.startsWith('director-')
 export const canWork = (actor: string) =>
   actor !== 'auditor' && participates(actor)
@@ -141,6 +141,7 @@ export const canSponsor = (a: string) =>
   isHead(a) ||
   ['ceo', 'coo', 'manager'].includes(a) ||
   a.startsWith('director-')
+export const canCreateProject = (actor:string) => canSponsor(actor) || ['reviewer','admin','radio-zimbabwe-manager','oversea'].includes(actor)
 const sameDept = (a: string, b: string) =>
   identity(a).dept !== 'Corporate' && identity(a).dept === identity(b).dept
 export function projectHealth(p:Project,today=portfolioToday()){
@@ -153,7 +154,7 @@ export function issueRecipient(candidate:string, i:Issue, actor:string){
   return candidate!==actor && (director || supervises(candidate,i.owner) || ['coo','ceo','chair'].includes(candidate) || reportsTo(i.owner)?.id===candidate && canWork(candidate))
 }
 const visibleIssue = (i: Issue, a: string) =>
-  oversight(a) ||
+  a === 'admin' || oversight(a) ||
   [i.reporter, i.owner, i.escalatedTo].includes(a) ||
   ((isHead(a) || a.startsWith('director-')) && sameDept(a, i.owner))
 const visibleProject = (p: Project, a: string,s:State) =>
@@ -349,7 +350,7 @@ export function portfolioCommand(s: State, a: string, raw: unknown, attachment?:
     const id = 'PRJ-' + String(d.projects.length + 1).padStart(4, '0')
     const { type, op, sourceId, objectives, ...fields } = c
     if(objectives){
-      check(canSponsor(a) || (a==='secretary' && !!sourceId),'Only managers or the originating Secretariat can create weighted projects.')
+      check(canCreateProject(a) || (a==='secretary' && !!sourceId),'Only managers or the originating Secretariat can create weighted projects.')
       ensure(c.owner!=='manager','Choose a project officer independent of M&E verification.')
       validateSchedule(objectives,c.start,c.end,c.budget)
       ensure(objectives.every(r=>!r.id),'New objectives cannot reference existing checkpoints.')

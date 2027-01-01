@@ -7,6 +7,7 @@ import { canBoard } from '../../modules/matters/board'
 import { activePack, canConfigure } from '../../modules/matters/config'
 import { canReadMeetingPacks } from '../../modules/matters/meetings'
 import ModuleShell, { menuEntries, modules } from './ModuleShell'
+import {LandingDashboard, LandingSkeleton} from './LandingDashboard'
 import Calendar from './CheckpointCalendar'
 import {Strategic,Scorecards} from './Performance'
 import {Reports,Settings} from './Governance'
@@ -126,7 +127,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     return () => clearTimeout(t)
   }, [message])
   useEffect(() => {
-    if (!['my-work','action-queue'].includes(page) || transport.offline) return
+    if (!view?.actor || !['','welcome','my-work','action-queue'].includes(page) || transport.offline) return
     let active = true
     let reading = false
     async function refresh() {
@@ -148,9 +149,9 @@ export function Workspace({ transport }: { transport: Transport }) {
     window.addEventListener('focus', refresh)
     const timer = window.setInterval(refresh, 30000)
     return () => { active = false; window.removeEventListener('focus', refresh); window.clearInterval(timer) }
-  }, [page, transport])
+  }, [page, transport, view?.actor])
   if (phase === 'starting')
-    return <main className="loading" aria-busy="true"><span>Opening the workspace…</span><div className="pf-skeleton" aria-hidden="true"/></main>
+    return <main aria-label="Opening workspace" aria-busy="true"><LandingSkeleton/></main>
   if (!view && transport.offline)
     return <main className="zbc-access"><button className="zbc-submit" onClick={()=>void request('login')}>Open demo workspace</button></main>
   if (!view || targetUser)
@@ -171,7 +172,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     canUseReturns(actor),
     participates(actor),oversight(actor),
   )
-  const active = (page==='issues' && pages.some(x=>x.id==='projects') ? 'issues' : pages.find((x) => x.id === page)?.id) || 'welcome'
+  const active = page==='checkpoint-calendar' ? page : (page==='issues' && pages.some(x=>x.id==='projects') ? 'issues' : pages.find((x) => x.id === page)?.id) || 'welcome'
   const run: Run = (command, text = 'Changes saved.') =>
     request('command', { command, revision, actor }, text)
   const screen: Screen = {
@@ -217,12 +218,12 @@ export function Workspace({ transport }: { transport: Transport }) {
           {message}
         </div>
       )}
-      {active==='action-queue'?<ActionQueue key={actor} {...screen} search={queueSearch}/>:<Content key={actor + active} {...screen} />}
+      {active==='action-queue' && ['dashboard','reviews'].includes(returnId??'')?<LandingDashboard key={actor+returnId} x={screen} full/>:active==='action-queue'?<ActionQueue key={actor} {...screen} search={queueSearch}/>:<Content key={actor + active} {...screen} />}
     </ModuleShell>
   )
 }
 function Content(x: Screen) {
-  if (x.page === 'welcome') return <PageTitle title="Welcome to your workspace" subtitle="Choose a section from the navigation menu to get started." />
+  if (x.page === 'welcome') return <LandingDashboard x={x}/>
   if(x.page==='settings')return <Settings x={x}/>
   if(x.page==='indicators')return <Strategic x={x}/>
   if(x.page==='ceo-performance')return <Scorecards x={x}/>
