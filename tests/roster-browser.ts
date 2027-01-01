@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {TOTP} from 'otpauth'
+import {accountEmail} from '../packages/shared/work-email'
 import {roster} from '../packages/shared/identity'
 const accounts=JSON.parse(process.env.DEMO_ROSTER_ACCOUNTS!)
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined})
@@ -21,8 +22,9 @@ try {
       await page.goto('http://localhost:3000')
       const email = page.getByLabel('Work email',{exact:true})
       await page.getByText('@zbc.co.zw',{exact:true}).waitFor()
-      await email.fill(index % 2 ? account.actor : account.actor.toUpperCase()+'@ZBC.CO.ZW')
-      assert.equal((await email.inputValue()).toLowerCase(),account.actor)
+      const prefix = accountEmail(account.actor)!.split('@')[0]
+      await email.fill(index % 2 ? prefix : prefix.toUpperCase()+'@ZBC.CO.ZW')
+      assert.equal((await email.inputValue()).toLowerCase(),prefix)
       await page.getByLabel('Password',{exact:true}).fill(account.actor === 'manager' ? process.env.DEMO_MANAGER_PASSWORD ?? account.password : account.password)
       const code=page.getByLabel('One-time code',{exact:true})
       if(process.env.DEMO_REQUIRE_ROSTER_TOTP === 'false') assert.equal(await code.count(),0)

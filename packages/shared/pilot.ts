@@ -119,7 +119,7 @@ export function seedPilot(s: State) {
       g.staff.push({
         ...person,
         user_id: null,
-        email: person.id + "@zbc-uat.example",
+        email: person.email || person.id + "@zbc-uat.example",
       });
   }
   if (!g.decisions.some((d) => d.id === "BRD-2027-04"))

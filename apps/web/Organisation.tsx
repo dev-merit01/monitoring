@@ -67,7 +67,7 @@ export default function Organisation() {
     <div className="stack directory">
       <PageTitle
         title="ZBC organisation"
-        subtitle="Presentation directory · Fictional staff and demonstration assignments"
+        subtitle="Staff roles and reporting lines"
       />
       <Field label="Find a team, role or person">
         <input

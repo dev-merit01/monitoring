@@ -2,7 +2,7 @@ import { periodSchema } from "./reporting-period";
 import { z } from "zod";
 import type { EvidenceFile } from "./evidence";
 import type { State } from "./index";
-import { check, ensure, roster, isHead } from "./identity";
+import { check, ensure, roster, isHead, namedStaffEmail } from "./identity";
 import { initialQueue } from "./action-queue";
 import {
   metrics,
@@ -160,7 +160,7 @@ export function directory(g: Governance): Staff[] {
         id: p.id,
         user_id: p.id,
         name: p.name,
-        email: "",
+        email: namedStaffEmail(p.id) ?? "",
         title: p.role,
         dept: p.dept,
         role: defaultRole(p.id),
@@ -168,7 +168,11 @@ export function directory(g: Governance): Staff[] {
       },
     ]),
   );
-  for (const p of g.staff) rows.set(p.id, { ...p, user_id: loginId(p) });
+  for (const p of g.staff) {
+    const placeholder = !p.email || p.email.endsWith("@zbc-uat.example");
+    const email = namedStaffEmail(p.id);
+    rows.set(p.id, { ...p, ...(placeholder && email ? { name: roster[p.id].name, email } : {}), user_id: loginId(p) });
+  }
   return [...rows.values()]
     .map((p) => ({
       ...p,

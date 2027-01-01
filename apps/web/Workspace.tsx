@@ -171,7 +171,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     canUseReturns(actor),
     participates(actor),oversight(actor),
   )
-  const active = (page==='issues' && pages.some(x=>x.id==='projects') ? 'issues' : pages.find((x) => x.id === page)?.id) || (actor === 'manager' ? 'returns' : pages.find(p=>p.id==='board')?.id ?? pages[0].id)
+  const active = (page==='issues' && pages.some(x=>x.id==='projects') ? 'issues' : pages.find((x) => x.id === page)?.id) || 'welcome'
   const run: Run = (command, text = 'Changes saved.') =>
     request('command', { command, revision, actor }, text)
   const screen: Screen = {
@@ -222,6 +222,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   )
 }
 function Content(x: Screen) {
+  if (x.page === 'welcome') return <PageTitle title="Welcome to your workspace" subtitle="Choose a section from the navigation menu to get started." />
   if(x.page==='settings')return <Settings x={x}/>
   if(x.page==='indicators')return <Strategic x={x}/>
   if(x.page==='ceo-performance')return <Scorecards x={x}/>

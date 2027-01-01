@@ -2,6 +2,7 @@ import {argon2,createHash,randomBytes,timingSafeEqual} from 'node:crypto'
 import {TOTP} from 'otpauth'
 import type {Request,Response} from 'express'
 import {initialActor,roster} from '../../packages/shared/index.ts'
+import {namedStaffIds} from '../../packages/shared/identity'
 import {accountEmail,workEmail} from '../../packages/shared/work-email'
 import type {Governance} from '../../packages/shared/governance'
 import {checkDemo} from './dispatch.ts'
@@ -45,9 +46,20 @@ export class PresenterAuth {
   if(env.DEMO_ROSTER_ACCOUNTS !== undefined){
     const entries=JSON.parse(env.DEMO_ROSTER_ACCOUNTS)
     if(!Array.isArray(entries)||!entries.length) throw Error('Missing demo accounts.')
+    const temporaryPassword = env.DEMO_NAMED_STAFF_PASSWORD
+    if (temporaryPassword !== undefined) {
+      if (temporaryPassword.length < 8 || temporaryPassword.length > 256) throw Error('Invalid staff password configuration.')
+      if (!auth.requireRosterTotp) {
+        for (const actor of namedStaffIds) {
+          if (!entries.some((entry: {actor:string}) => entry.actor === actor)) {
+            entries.push({actor, password:randomBytes(32).toString('hex'), secret:new TOTP().secret.base32})
+          }
+        }
+      }
+    }
     for(const {actor,password,secret} of entries){
       if(!Object.hasOwn(roster,actor)||auth.accounts.has(actor)||typeof password!=='string'||password.length<12||password.length>256||typeof secret!=='string'||!/^[A-Z2-7]{32,128}$/.test(secret)) throw Error('Invalid demo account.')
-      const effectivePassword = actor === 'manager' ? env.DEMO_MANAGER_PASSWORD ?? password : password
+      const effectivePassword = temporaryPassword && namedStaffIds.includes(actor) ? temporaryPassword : actor === 'manager' ? env.DEMO_MANAGER_PASSWORD ?? password : password
       if(effectivePassword.length<8 || effectivePassword.length>256) throw Error('Invalid demo manager password.')
       auth.accounts.set(actor,{hash:await derive(effectivePassword,salt),otp:new TOTP({secret}),counter:-1})
     }

@@ -1,3 +1,5 @@
+import { namedStaffEmail } from './identity'
+
 export const workEmailSuffix = '@zbc.co.zw'
 
 /** Accept a mailbox prefix or a complete ZBC work address. */
@@ -10,5 +12,5 @@ export function workEmail(value: string): string | undefined {
 
 export function accountEmail(actor: string, staff?: { email: string }): string | undefined {
   const email = staff?.email.trim()
-  return (email?.includes('@') && workEmail(email)) || workEmail(actor)
+  return (email?.includes('@') && workEmail(email)) || namedStaffEmail(actor) || workEmail(actor)
 }

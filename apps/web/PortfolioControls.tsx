@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useLayoutEffect, useId, useRef, useState } from 'react'
 import { identity } from '../../packages/shared'
 import { ChevronDown } from '../../packages/ui/icons'
 import portraits from './demo-portraits.json'
@@ -56,23 +56,33 @@ export function Choice({
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return
     const rootNode = root.current
     const panel = rootNode?.querySelector<HTMLElement>('[role="listbox"]')
-    if (panel && rootNode) {
-      const bounds = rootNode.getBoundingClientRect()
-      const edge = rootNode.closest('.drawer-content')?.getBoundingClientRect()
-      const left = Math.max(
-        8,
-        Math.min(
-          bounds.left,
-          (edge?.right ?? window.innerWidth) - panel.offsetWidth - 8,
-        ),
-      )
-      panel.style.left = left - bounds.left + 'px'
+    if (!panel || !rootNode) return
+    const container = rootNode.closest('.drawer-content')
+    function positionMenu() {
+      if (!rootNode || !panel) return
+      const triggerBounds = rootNode.getBoundingClientRect()
+      const edge = container?.getBoundingClientRect()
+      const left = Math.max(0, edge?.left ?? 0) + 8
+      const right = Math.min(document.documentElement.clientWidth, edge?.right ?? Infinity) - 8
+      const below = Math.min(window.innerHeight, edge?.bottom ?? Infinity) - triggerBounds.bottom - 8
+      const above = triggerBounds.top - Math.max(0, edge?.top ?? 0) - 8
+      const flip = below < Math.min(230, panel.scrollHeight + 2) && above > below
+      panel.style.maxWidth = Math.max(0, Math.min(320, right - left)) + 'px'
+      panel.style.width = 'max-content'
+      panel.style.minWidth = Math.min(200, Math.max(0, right-left)) + 'px'
+      panel.style.maxHeight = Math.max(0, Math.min(230, flip ? above : below)) + 'px'
+      panel.style.top = flip ? 'auto' : 'calc(100% + 4px)'
+      panel.style.bottom = flip ? 'calc(100% + 4px)' : 'auto'
+      panel.style.left = Math.max(left, Math.min(triggerBounds.left, right - panel.offsetWidth)) - triggerBounds.left + 'px'
       panel.style.right = 'auto'
     }
+    positionMenu()
+    window.addEventListener('resize', positionMenu)
+    window.addEventListener('scroll', positionMenu, true)
     const selected =
       rootNode?.querySelector<HTMLButtonElement>('[aria-selected="true"]') ??
       rootNode?.querySelector<HTMLButtonElement>('[role="option"]')
@@ -82,7 +92,11 @@ export function Choice({
       if (!rootNode?.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      window.removeEventListener('resize', positionMenu)
+      window.removeEventListener('scroll', positionMenu, true)
+    }
   }, [open])
   function choose(next: string) {
     change(next)

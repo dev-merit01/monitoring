@@ -178,6 +178,8 @@
 .pf-choice {position:relative;min-width:0}
 .pf-choice button {font:inherit;color:inherit;cursor:pointer}
 .pf-choice .pf-choice-trigger {display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 12px;background:white;color:#374151;border:1px solid #d7dbe0;border-radius:8px;font-size:12px;font-weight:500;box-shadow:0 1px 2px #1111;text-align:left}
+.pf-choice-trigger span, .pf-choice-menu button span {min-width:0;overflow-wrap:anywhere}
+.pf-choice-menu button {white-space:normal}
 .pf-choice-trigger:hover {border-color:#aeb4be}
 .pf-choice-trigger svg {margin-left:auto;flex:none;transition:transform .1s}
 .pf-choice-trigger[aria-expanded=true] svg {transform:rotate(180deg)}

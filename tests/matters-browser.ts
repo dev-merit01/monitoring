@@ -164,7 +164,8 @@ try {
       .fill(TOTP.generate({ secret: process.env.DEMO_TOTP_SECRET! }))
     await btn('Sign in').click()
   }
-  await page.getByRole('heading', { name:'M&E Manager workspace' }).waitFor()
+  await page.getByRole('heading', { name:'Welcome to your workspace' }).waitFor()
+  assert.equal(await page.getByRole('heading', { name:'M&E Manager workspace' }).count(), 0)
   await page.getByRole('button',{name:/^My Action Queue/}).click()
   await page.getByRole('heading',{name:'My Action Queue'}).waitFor()
   assert.equal(await page.locator('.aq-list article').count(),4)
@@ -248,8 +249,8 @@ try {
   await dialog.getByRole('button',{name:'Settings',exact:true}).click()
   await page.getByPlaceholder('Search name, email, or title...').fill('Engineer')
   await checkLayout('staff directory')
-  await page.getByPlaceholder('Search name, email, or title...').fill('Tatenda Mupfumi')
-  const chairRow = page.getByRole('row').filter({hasText:'Tatenda Mupfumi'})
+  await page.getByPlaceholder('Search name, email, or title...').fill('Helliate Rushwaya')
+  const chairRow = page.getByRole('row').filter({hasText:'Helliate Rushwaya'})
   await chairRow.getByText('Executive Viewer').waitFor()
   // The legacy closure scenario below needs a designated signatory in this disposable dataset.
   await chairRow.getByRole('button', {name:'Edit'}).click()

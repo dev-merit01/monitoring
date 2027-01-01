@@ -6,6 +6,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { createService } from "../apps/api/service";
 import { seedPilot } from "../packages/shared/pilot";
+import { accountEmail } from "../packages/shared/work-email";
 import { emptyGov, templates } from "../packages/shared/governance";
 import type { View } from "../packages/shared";
 
@@ -91,7 +92,7 @@ test("live API independently verifies evidence, serves matching PDF and XLSX fig
     assert.equal((await call("reviewer", "login", { username:invalid, password })).status, 401);
   for (const { actor } of accounts)
     assert.equal(
-      (await call(actor, "login", { username: actor === "reviewer" ? "VERIFIER.TEST@ZBC.CO.ZW" : actor, password })).status,
+      (await call(actor, "login", { username: actor === "reviewer" ? "VERIFIER.TEST@ZBC.CO.ZW" : accountEmail(actor), password })).status,
       200,
     );
   await api.store.change(null, "worker", "seed_zbc_data", seedPilot);

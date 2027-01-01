@@ -38,15 +38,15 @@ function add(
 ) {
   people.push({ id, name, role, dept, person })
 }
-add('manager', 'Tendai Chiweshe', 'M&E Manager')
+add('manager', 'Blessing Muchineuta', 'M&E Manager')
 add('reviewer', 'Rumbidzai Mavhunga', 'M&E Officer')
 add('hr', 'Tariro Chikonde', 'HR data owner', 'HR')
 add('head', 'Rudo Mapuranga', 'HR department head', 'HR')
-add('ceo', 'Tinashe Gwarada', 'CEO')
+add('ceo', 'Sugar Chagonda', 'CEO')
 add('consultant', 'Farai Mugariri', 'Consultant')
 add('moderator', 'Vimbai Chitiyo', 'Moderator')
 add('secretary', 'Nyasha Muchena', 'Board Secretariat')
-add('chair', 'Tatenda Mupfumi', 'Board Chair')
+add('chair', 'Helliate Rushwaya', 'Board Chair')
 add('member', 'Tanaka Chikowore', 'Committee member')
 add('executive', 'Chipo Madzima', 'Executive')
 add('auditor', 'Rutendo Makoni', 'Internal Audit')
@@ -84,7 +84,7 @@ for (const [i, dept] of originalDepartments.slice(1).entries()) {
 const responders = new Set<string>()
 const observers = new Set<string>()
 for (const [dept, manager, chief, engineer] of [
-  ['EBT Radio', 'Munashe Dube', 'Nokuthula Sibanda', 'Tafadzwa Hove'],
+  ['EBT Radio', 'Tinashe Zitsanza', 'Nokuthula Sibanda', 'Tafadzwa Hove'],
   ['EBT TV', 'Farai Ncube', 'Ropafadzo Duri', 'Takunda Zulu'],
   ['EBT OB', 'Nyasha Ndlovu', 'Tatenda Moyo', 'Shamiso Dube'],
   ['IT', 'Tawanda Manda', 'Rutendo Zenda', 'Munashe Chari'],
@@ -102,7 +102,7 @@ for (const [dept, manager, chief, engineer] of [
   observers.add(id + '-chief')
 }
 for (const [dept, name, head, owner] of [
-  ['Radio Services', 'Kudzai Matsika', 'Chipo Nhema', 'Tendai Dube'],
+  ['Radio Services', 'Albert Chekayi', 'Chipo Nhema', 'Tendai Dube'],
   ['News and Current Affairs', 'Rudo Nyoni', 'Tariro Mandi', 'Vimbai Hove'],
   ['Transport', 'Musa Ndlovu', 'Rufaro Gumbo', 'Tawanda Moyo'],
   ['Finance', 'Tsitsi Dube', '', ''],
@@ -115,8 +115,9 @@ for (const [dept, name, head, owner] of [
     add(id + '-owner', owner, dept + ' data owner', dept)
   }
 }
-add('coo', 'Mufaro Chuma', 'Chief Operating Officer')
-add('oversea', 'Rumbidzai Dube', 'Engineering Overseer', 'EBT')
+add('radio-zimbabwe-manager', 'Sifelani Chikwape', 'Radio Zimbabwe Station Manager', 'Radio Services')
+add('coo', 'Tapiwa Mudzamba', 'Chief Operating Officer')
+add('oversea', 'Edmore Gosha', 'Engineering Overseer', 'EBT')
 add(
   'procurement-head',
   'Rudo Chuma',
@@ -141,6 +142,13 @@ export const observesDepartment = (actor: string) => observers.has(actor)
 export const roster: Record<string, Identity> = Object.fromEntries(
   people.map((p) => [p.id, p]),
 )
+export const namedStaffIds = [
+  'ceo', 'coo', 'manager', 'oversea', 'director-radio-services',
+  'ebt-radio-manager', 'radio-zimbabwe-manager', 'chair',
+]
+export function namedStaffEmail(id: string) {
+  if (namedStaffIds.includes(id)) return roster[id].name.toLowerCase().replaceAll(' ', '.') + '@zbc.co.zw'
+}
 export class Denied extends Error {}
 export class Conflict extends Error {}
 export function check(
@@ -167,6 +175,7 @@ export function isHead(id: string) {
 export function reportsTo(id: string): Identity | undefined {
   const person = identity(id)
   const team = people.filter(p => p.dept === person.dept)
+  if (id === 'radio-zimbabwe-manager') return roster['director-radio-services']
   if (isTechnicalChief(id)) return team.find(p => isTechnicalManager(p.id))
   if (isOwner(id)) return team.find(p => isTechnicalChief(p.id)) ?? team.find(p => isHead(p.id))
   if (isHead(id)) return team.find(p => p.id.startsWith('director-')) ??
