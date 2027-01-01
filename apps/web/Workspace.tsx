@@ -101,6 +101,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         if (path !== 'login' || !targetUser) {set(null);show('')}
+        if (path === 'login' && e.rosterLogin) setPasswordOnlyLogin(e.passwordOnlyLogin)
         if (path === 'state') {setRosterLogin(e.rosterLogin);setPasswordOnlyLogin(e.passwordOnlyLogin);return false}
       }
       if (e instanceof ApiError && e.status === 409) {

@@ -393,7 +393,7 @@ try {
   await switchTo('ebt-ob-chief')
   await openReturns()
     await page.locator('.rv-table tr').filter({hasText:'Transmission uptime'}).click()
-  assert.equal(await page.locator('select').evaluateAll(els=>els.some(e=>e.value==='All statuses')),true)
+  assert.equal(await page.locator('select').evaluateAll(els=>els.some(e=>e instanceof HTMLSelectElement && e.value==='All statuses')),true)
   await page.getByLabel('Departmental results').fill('99.7% uptime')
   await page.getByLabel('Supporting evidence').fill('Signed log TX-07')
   await btn('Submit Departmental Results').click()
