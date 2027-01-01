@@ -1,9 +1,12 @@
+import {
+  auditCsv,
+  auditRecords,
+  filteredAudit,
+} from "../../packages/shared/audit-report";
 import { useEffect, useState } from "react";
 import type { Screen } from "./Workspace";
-import { canBoard } from "../../modules/matters/board";
-import { periods } from "../../packages/shared/performance";
+import { reportingPeriods } from "../../packages/shared/performance";
 import {
-  packRows,
   templates,
   type Pack,
   type Audit,
@@ -32,6 +35,7 @@ const auditHeaders = [
   "Verification Notes",
 ];
 export function Reports({ x }: { x: Screen }) {
+  const periods = reportingPeriods(x.state);
   const { g, can, run } = useGov(x),
     [tab, setTab] = useState(tabs[0]),
     [custom, setCustom] = useState(false),
@@ -42,7 +46,7 @@ export function Reports({ x }: { x: Screen }) {
   const pack = g.packs.find((p) => p.id === preview);
   async function file(p: Pack, format: "pdf" | "xlsx") {
     try {
-      await exportPack(p, format);
+      await exportPack(p, format, x.offline);
     } catch {
       fail("The report could not be exported.");
     }
@@ -62,23 +66,12 @@ export function Reports({ x }: { x: Screen }) {
   ) {
     if(template===templates[2]){x.go("ceo-performance");return true;}
     const id = crypto.randomUUID();
-    if (format && !can("Create/Edit")) {
-      const t = templates.find((t) => t === template),
-        p = periods.find((p) => p === period);
-      if (!t || !p) return false;
-      await file(
-        {
-          id,
-          title,
-          template: t,
-          period: p,
-          rows: packRows(x.state, x.actor, t, p),
-          by: x.actor,
-          at: new Date().toISOString(),
-          approved: false,
-        },
-        format,
+    if (format && !g.allowed_actions?.includes("generatePack")) {
+      const saved = g.packs.find(
+        (p) => p.approved && p.template === template && p.period === period,
       );
+      if (!saved) return false;
+      await file(saved, format);
       return true;
     }
     if (!(await run("pack", { id, title, template, period }))) return false;
@@ -93,8 +86,7 @@ export function Reports({ x }: { x: Screen }) {
         title="Board & Audit Reports"
         subtitle="Standardized quarterly M&E packs, compliance summaries, and verification audit logs"
       >
-        {canBoard(x.actor) && <button onClick={() => x.go("board")}>Board register</button>}
-        {can("Create/Edit") && (
+        {g.allowed_actions?.includes("generatePack") && (
           <button className="gov-primary" onClick={() => setCustom(true)}>
             + Generate Custom Pack
           </button>
@@ -102,7 +94,11 @@ export function Reports({ x }: { x: Screen }) {
       </Header>
       {can("View") ? (
         <>
-          <Tabs names={tabs} value={tab} onChange={setTab} />
+          <Tabs
+            names={g.allowed_actions?.includes("audit") ? tabs : [tabs[0]]}
+            value={tab}
+            onChange={setTab}
+          />
           {error && <p role="alert">{error}</p>}
           {tab === tabs[0] ? (
             <>
@@ -120,6 +116,7 @@ export function Reports({ x }: { x: Screen }) {
                         ][i]
                       }
                     </p>
+                    {t === templates[2] ? <button onClick={() => x.go("ceo-performance")}>Open executive scorecards</button> : <>
                     <Select
                       label="Reporting period"
                       options={periods}
@@ -129,7 +126,16 @@ export function Reports({ x }: { x: Screen }) {
                     <div className="gov-actions">
                       {(["pdf", "xlsx"] as const).map((f) => (
                         <button
-                          disabled={x.busy}
+                          disabled={
+                            x.busy ||
+                            (!g.allowed_actions?.includes("generatePack") &&
+                              !g.packs.some(
+                                (p) =>
+                                  p.approved &&
+                                  p.template === t &&
+                                  p.period === (selected[t] ?? periods[0]),
+                              ))
+                          }
                           key={f}
                           onClick={() =>
                             void generate(t, selected[t] ?? periods[0], t, f)
@@ -139,6 +145,7 @@ export function Reports({ x }: { x: Screen }) {
                         </button>
                       ))}
                     </div>
+                    </>}
                   </article>
                 ))}
               </div>
@@ -239,7 +246,8 @@ export function Reports({ x }: { x: Screen }) {
       {pack && (
         <Modal title={pack.title} close={() => setPreview("")}>
           <p>
-            {pack.period} · {name(pack.by)} · {pack.at.slice(0, 10)}
+            {pack.period} · v{pack.version ?? 1} · {name(pack.by)} ·{" "}
+            {pack.at.slice(0, 10)}
           </p>
           <Badge value={pack.approved ? "Approved" : "Draft"} />
           <div className="gov-scroll">
@@ -259,7 +267,7 @@ export function Reports({ x }: { x: Screen }) {
           <div className="gov-actions">
             <button onClick={() => void file(pack, "pdf")}>Download PDF</button>
             {!pack.approved &&
-              pack.by !== x.actor &&
+              pack.allowed_actions?.includes("approve") &&
               can("Approve Board Packs") && (
                 <button onClick={() => void run("approve", { id: pack.id })}>
                   Approve Board Pack
@@ -296,26 +304,7 @@ function AuditTrail({ x }: { x: Screen }) {
     [officer, setOfficer] = useState("All officers"),
     [from, start] = useState(""),
     [to, end] = useState("");
-  const items: Audit[] = [...(x.state.governance?.audit ?? [])];
-  for (const r of [
-    ...(x.state.portfolio?.projects ?? []),
-    ...(x.state.portfolio?.issues ?? []),
-  ])
-    for (const h of r.history) {
-      items.push({
-        at: h.timestamp || h.date,
-        by: h.by,
-        code: r.id,
-        action: h.action.toLowerCase().includes("verif")
-          ? "Checkpoint Verified"
-          : h.action.toLowerCase().includes("escalat")
-            ? "Issue Escalated"
-            : "budget" in r
-              ? "Project Modified"
-              : h.action,
-        note: h.action + " · " + h.note,
-      });
-    }
+  const items = auditRecords(x.state);
   const ids = [...new Set(items.map((e) => e.by))];
   const rows = items
     .filter(
@@ -328,17 +317,26 @@ function AuditTrail({ x }: { x: Screen }) {
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((e) => [
       e.at.replace("T", " ").replace(/\.\d+Z$/, " UTC"),
-      name(e.by) + " · " + (roster[e.by]?.role ?? "System"),
+      name(e.by) +
+        " · " +
+        (e.actor_role_at_time ?? roster[e.by]?.role ?? "System"),
       e.action,
       e.code,
       e.note,
     ]);
   function csv() {
-    const cell = (v: string) =>
-      '"' + (/^[=+@\-\t\r]/.test(v) ? "'" : "") + v.replaceAll('"', '""') + '"';
+    const f = {
+      action: action === "All actions" ? "" : action,
+      officer: ids.find((id) => name(id) === officer) ?? "",
+      from,
+      to,
+    };
+    if (!x.offline) {
+      window.location.assign("/api/audit.csv?" + new URLSearchParams(f));
+      return;
+    }
     download(
-      "\uFEFF" +
-        [auditHeaders, ...rows].map((r) => r.map(cell).join(",")).join("\r\n"),
+      auditCsv(filteredAudit(x.state, f)),
       "text/csv;charset=utf-8",
       "ZBC-verification-audit.csv",
     );

@@ -26,6 +26,7 @@ function owns(actor, owner) {
 }
 export function canPerformAction(user, op, row, context) {
   if (!user.active || !user.can("View")) return false;
+  if (user.role === "Executive Viewer" && op !== "read") return false;
   const manage = ["manager", "admin"].includes(user.id),
     read = readers.includes(user.id),
     live = context.history !== "Standalone";
@@ -251,6 +252,9 @@ export async function contractRequest(db, user, url, body = null, file = null) {
       by: rec.generator,
       at: rec.captured,
       approved: !!rec.approver,
+      approved_by: rec.approver,
+      approved_at: rec.approved_at,
+      version: rec.sequence,
       rows: rows.map((r) => r.map((v) => String(v ?? ""))),
     };
   }

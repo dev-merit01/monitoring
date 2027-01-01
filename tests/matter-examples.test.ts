@@ -1,3 +1,4 @@
+import {withChairSignatory} from "./signatory";
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { apply, project, seed } from '../packages/shared'
@@ -50,7 +51,7 @@ test('a new tenant has forty unique fictional resolutions with traceable decisio
 })
 
 test('sample committee records observe membership and an awaiting matter can close through the existing command', () => {
-  const s = seed()
+  const s = withChairSignatory(seed())
   const visible = project(s, 'member').matters
   assert.ok(visible.length > 0 && visible.length < 40)
   assert.ok(visible.every((m) => m.audience === 'Audit & Risk Committee'))

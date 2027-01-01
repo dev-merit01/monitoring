@@ -1,9 +1,18 @@
+import { periodSchema } from "./reporting-period";
 import { z } from "zod";
 import type { EvidenceFile } from "./evidence";
 import type { State } from "./index";
 import { check, ensure, roster, isHead } from "./identity";
 import { initialQueue } from "./action-queue";
-import { metrics, periods } from "./performance";
+import {
+  metrics,
+  score,
+  type Period,
+  rating,
+  thresholds,
+  executiveScorecard,
+  bounds,
+} from "./performance";
 import type { Notice } from "./work";
 import {
   portfolioScope,
@@ -55,6 +64,8 @@ const staffSchema = z.object({
   dept: text,
   role: z.enum(roles),
   active: z.boolean(),
+  user_id: z.string().nullable().optional(),
+  scope_departments: z.array(z.string().min(1)).max(40).optional(),
 });
 const decisionSchema = z.object({
   date: z.iso.date(),
@@ -63,7 +74,9 @@ const decisionSchema = z.object({
   title: text,
   minutes: z.string().trim().min(1).max(6000),
   owner: text,
-  additionalOwners:z.array(text).max(50).optional(),
+  readers: z.array(text).max(100).optional(),
+  owners: z.array(text).max(40).optional(),
+  signoff: z.enum(["chair", "secretary"]).optional(),
   due: z.iso.date(),
   link: z.string().max(100),
 });
@@ -77,6 +90,7 @@ type Staff = z.infer<typeof staffSchema>;
 export type Decision = z.infer<typeof decisionSchema> & {
   id: string;
   by: string;
+  allowed_actions?: string[];
   closed: boolean;
   queued?: boolean;
   evidence?: EvidenceFile[];
@@ -85,21 +99,35 @@ export type Pack = {
   id: string;
   title: string;
   template: (typeof templates)[number];
-  period: (typeof periods)[number];
+  period: Period;
   by: string;
   at: string;
   approved: boolean;
+  version?: number;
+  evidence_actors?: string[];
+  approved_by?: string;
+  approved_at?: string;
+  allowed_actions?: string[];
   rows: string[][];
 };
 export type Audit = {
+  timestamp?: string;
+  actor_id?: string;
+  entity_id?: string;
+  transaction_id?: string;
+  actor_role_at_time?: string;
+  entity_type?: string;
+  changed_values?: unknown;
+  evidence_ref?: string;
   at: string;
   by: string;
   action: string;
   code: string;
   note: string;
-  transaction_id?:string;actor_role_at_time?:string;before?:unknown;after?:unknown;evidence_ref?:string;zone?:string;
 };
 type Governance = {
+  login_accounts?: string[];
+  allowed_actions?: string[];
   staff: Staff[];
   rules: Record<string, boolean>;
   config: z.infer<typeof configSchema>;
@@ -125,11 +153,12 @@ const defaultRole = (id: string): Staff["role"] =>
         ? roles[1]
         : roles[2];
 export function directory(g: Governance): Staff[] {
-  const rows = new Map(
+  const rows = new Map<string, Staff>(
     Object.values(roster).map((p) => [
       p.id,
       {
         id: p.id,
+        user_id: p.id,
         name: p.name,
         email: "",
         title: p.role,
@@ -139,21 +168,45 @@ export function directory(g: Governance): Staff[] {
       },
     ]),
   );
-  for (const p of g.staff) rows.set(p.id, p);
-  return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+  for (const p of g.staff) rows.set(p.id, { ...p, user_id: loginId(p) });
+  return [...rows.values()]
+    .map((p) => ({
+      ...p,
+      user_id: g.login_accounts?.includes(p.id) ? p.id : null,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+function loginId(p: Staff) {
+  return Object.hasOwn(roster, p.id) ? p.id : null;
+}
+export function actorRole(g: Governance, actor: string) {
+  return g.staff.find((s) => loginId(s) === actor)?.role ?? defaultRole(actor);
+}
+export function accountActive(g: Governance, actor: string) {
+  return (
+    Object.hasOwn(roster, actor) &&
+    !g.staff.some((s) => loginId(s) === actor && !s.active)
+  );
 }
 export function policy(
   g: Governance,
   role: Staff["role"],
   right: (typeof rights)[number],
 ) {
+  if (role === "Executive Viewer" && right !== "View") return false;
+  if (
+    role === "Project Owner" &&
+    ["Verify Checkpoints", "Approve Board Packs", "Manage Settings"].includes(
+      right,
+    )
+  )
+    return false;
   return (
     g.rules[role + "|" + right] ??
     (role === roles[0] ||
       right === "View" ||
       (role === roles[2] && right === "Create/Edit") ||
-      (role === roles[3] && right === "Verify Checkpoints") ||
-      (role === roles[1] && right === "Approve Board Packs"))
+      (role === roles[3] && right === "Verify Checkpoints"))
   );
 }
 export function allowed(
@@ -161,45 +214,186 @@ export function allowed(
   actor: string,
   right: (typeof rights)[number],
 ) {
-  if (actor === "admin") return true;
-  const p = g.staff.find((s) => s.id === actor);
-  return p?.active !== false && policy(g, p?.role ?? defaultRole(actor), right);
+  return accountActive(g, actor) && policy(g, actorRole(g, actor), right);
+}
+export function canPerformAction(
+  g: Governance,
+  actor: string,
+  action: string,
+  resource?: {
+    by?: string;
+    owner?: string;
+    department?: string;
+    approved?: boolean;
+    evidence_actors?: string[];
+  },
+) {
+  if (!allowed(g, actor, "View")) return false;
+  const role = actorRole(g, actor);
+  if (action === "generatePack")
+    return role === "M&E Admin" && allowed(g, actor, "Create/Edit");
+  if (action === "readPack")
+    return (
+      !!resource &&
+      (role === "Executive Viewer"
+        ? !!resource.approved
+        : resource.by === actor || role === "M&E Admin" || actor === "auditor")
+    );
+  if (action === "read") return true;
+  if (role === "Executive Viewer") return false;
+  if (action === "approvePack")
+    return (
+      !!resource &&
+      !resource.approved &&
+      allowed(g, actor, "Approve Board Packs") &&
+      !!resource.evidence_actors &&
+      [resource.by, ...resource.evidence_actors].every(
+        (id) => !id || roster[id]?.person !== roster[actor]?.person,
+      )
+    );
+  if (action === "verify" || action === "measure") {
+    const staff = g.staff.find((p) => p.id === actor);
+    const department =
+      resource?.department ??
+      roster[resource?.owner ?? ""]?.dept ??
+      "Corporate";
+    const scoped =
+      role === "M&E Admin" ||
+      (staff?.scope_departments
+        ? staff.scope_departments.includes(department)
+        : roster[actor]?.dept === "Corporate" ||
+          roster[actor]?.dept === department);
+    if (action === "measure")
+      return (
+        allowed(g, actor, "Manage Settings") ||
+        (resource?.owner === actor && allowed(g, actor, "Create/Edit")) ||
+        (scoped && allowed(g, actor, "Verify Checkpoints"))
+      );
+    return (
+      !!resource?.owner &&
+      roster[resource.owner]?.person !== roster[actor]?.person &&
+      scoped &&
+      allowed(g, actor, "Verify Checkpoints")
+    );
+  }
+  if (action === "settings") return allowed(g, actor, "Manage Settings");
+  if (action === "submit")
+    return resource?.owner === actor && allowed(g, actor, "Create/Edit");
+  return action === "edit" && allowed(g, actor, "Create/Edit");
 }
 const oversight = (actor: string) =>
   ["manager", "admin", "ceo", "chair", "auditor"].includes(actor);
 export function govScope(state: State, actor: string): Governance {
   const g = state.governance ?? emptyGov(),
     view = allowed(g, actor, "View");
+  let boardIds: Set<string> | undefined;
   return {
     ...g,
+    allowed_actions: [
+      "read",
+      ...(canPerformAction(g, actor, "generatePack") ? ["generatePack"] : []),
+      ...(view && actorRole(g, actor) !== "Executive Viewer"
+        ? ["directory", "audit"]
+        : []),
+      ...(allowed(g, actor, "Manage Settings") ? ["settings"] : []),
+    ],
     staff:
-      view || allowed(g, actor, "Manage Settings")
+      (view && actorRole(g, actor) !== "Executive Viewer") ||
+      allowed(g, actor, "Manage Settings")
         ? g.staff
         : g.staff.filter((p) => p.id === actor),
     packs: view
-      ? g.packs.filter((p) => p.by === actor || oversight(actor))
+      ? g.packs
+          .filter((p) => canPerformAction(g, actor, "readPack", p))
+          .map((p) => ({
+            ...p,
+            allowed_actions: [
+              "download",
+              ...(canPerformAction(g, actor, "approvePack", p)
+                ? ["approve"]
+                : []),
+            ],
+          }))
       : [],
     decisions: view
       ? g.decisions
           .filter(
             (d) =>
-              d.owner === actor || d.additionalOwners?.includes(actor) || d.by === actor || canReadMeetingPacks(actor),
+              d.owner === actor ||
+              d.owners?.includes(actor) ||
+              d.by === actor ||
+              (d.readers
+                ? d.readers.includes(actor)
+                : canReadMeetingPacks(actor)),
           )
-          .map((d) => ({
-            ...d,
-            closed:
-              d.closed ||
-              !d.additionalOwners?.length && !!state.queue?.some(
-                (q) =>
-                  q.id === "governance-" + d.id && q.status === "Completed",
-              ),
-          }))
+          .map((d) => {
+            const complete = mandatesComplete(state, d),
+              closed = d.closed || (!d.signoff && complete);
+            const edit =
+              !closed &&
+              canPerformAction(g, actor, "edit") &&
+              [
+                d.owner,
+                d.by,
+                d.signoff,
+                ...(d.owners ?? []),
+                "manager",
+                "admin",
+              ].includes(actor);
+            return {
+              ...d,
+              ...(actorRole(g, actor) === "Executive Viewer"
+                ? { minutes: "Restricted minutes", evidence: [] }
+                : {}),
+              closed,
+              allowed_actions: [
+                "read",
+                ...(edit && !d.queued ? ["queue"] : []),
+                ...(edit && complete && (!d.signoff || d.signoff === actor)
+                  ? ["close"]
+                  : []),
+                ...(edit && [d.owner, ...(d.owners ?? [])].includes(actor)
+                  ? ["decisionEvidence"]
+                  : []),
+              ],
+            };
+          })
       : [],
-    audit: view
-      ? g.audit.filter((e) => e.by === actor || oversight(actor))
-      : [],
+    audit:
+      view && actorRole(g, actor) !== "Executive Viewer"
+        ? g.audit
+            .filter((e) => {
+              if (
+                e.entity_type === "board" &&
+                !(boardIds ??= new Set(
+                  boardScope(state, actor).map((m) => m.id),
+                )).has(e.code)
+              )
+                return false;
+              if (
+                e.entity_type === "meetingMinutes" &&
+                !["secretary", "manager", "reviewer"].includes(actor)
+              )
+                return false;
+              return e.by === actor || oversight(actor);
+            })
+            .map((e) =>
+              e.by === actor || ["manager", "auditor"].includes(actor)
+                ? e
+                : { ...e, changed_values: undefined },
+            )
+        : [],
   };
 }
+export function mandatesComplete(s: State, d: Decision) {
+  return [...new Set([d.owner, ...(d.owners ?? [])])].every((owner) =>
+    s.queue?.some(
+      (q) => q.id === mandateId(d, owner) && q.status === "Completed",
+    ),
+  );
+}
+const mandateId = (d: Decision, owner: string) =>
+  "governance-" + d.id + (owner === d.owner ? "" : "/" + owner);
 export function packRows(
   s: State,
   actor: string,
@@ -226,9 +420,55 @@ export function packRows(
         i.plan || "No mitigation recorded",
       ]);
   if (template === templates[2]) {
-    throw new Error("Capture contract assessments from Executive Scorecards.");
+    const result = (name: string, rows: typeof kpis) => {
+      const value = score(rows);
+      return [
+        name,
+        value === null ? "Awaiting data" : value.toFixed(1) + "%",
+        value === null
+          ? "Awaiting data"
+          : value >= thresholds(s, period).on
+            ? "On Track"
+            : value >= thresholds(s, period).risk
+              ? "At Risk"
+              : "Off Track",
+        rows.filter((k) => k.verified).length + " verified KPIs",
+      ];
+    };
+    const composite = (title: string, chair: boolean) => {
+      const { overall } = executiveScorecard(kpis, chair);
+      return [
+        title,
+        overall === null ? "Awaiting data" : overall.toFixed(1) + "%",
+        rating(overall, thresholds(s, period)),
+      ];
+    };
+    const departments = new Map<string, { done: number; total: number }>();
+    for (const p of data.projects)
+      for (const m of p.milestones) {
+        if (m.due < start || m.due > end) continue;
+        const dept = roster[m.owner]?.dept ?? "Unassigned",
+          work = departments.get(dept) ?? { done: 0, total: 0 };
+        work.total += m.weight ?? 1;
+        if (m.status === "Verified") work.done += m.weight ?? 1;
+        departments.set(dept, work);
+      }
+    return [
+      composite("Verified project attainment · CEO weights", false),
+      composite("Verified project attainment · Board Chair weights", true),
+      ...Array.from(departments, ([d, w]) => [
+        d,
+        w.total ? ((100 * w.done) / w.total).toFixed(1) + "%" : "Awaiting data",
+        "Verified checkpoint weight",
+      ]),
+      ...Array.from(new Set(kpis.map((k) => k.pillar)), (i) =>
+        result(
+          "Pillar " + (i + 1),
+          kpis.filter((k) => k.pillar === i),
+        ),
+      ),
+    ];
   }
-
   return [
     ...data.projects
       .filter((p) => p.start <= end && p.end >= start)
@@ -251,7 +491,7 @@ const schema = z.discriminatedUnion("op", [
     op: z.literal("pack"),
     title: text,
     template: z.enum(templates),
-    period: z.enum(periods),
+    period: periodSchema,
     id: z.uuid(),
   }),
   z.object({ op: z.literal("routeBoard"), id: text }),
@@ -312,29 +552,78 @@ export function governanceCommand(
         ),
         "Email already in use.",
       );
-      g.staff = [...g.staff.filter((p) => p.id !== c.data.id), c.data];
+      c.data.user_id = loginId(c.data);
+      const prior = g.staff.find((p) => p.id === c.data.id);
+      g.staff = [
+        ...g.staff.filter((p) => p.id !== c.data.id),
+        { ...prior, ...c.data },
+      ];
       code = c.data.id;
     }
   } else if (c.op === "pack") {
-    check(allowed(g, actor, "Create/Edit"));
+    check(canPerformAction(g, actor, "generatePack"));
+    ensure(c.template !== templates[2], "Capture executive contract assessments in Executive Scorecards.");
     ensure(!g.packs.some((p) => p.id === c.id), "Pack already exists.");
+    const kpis = metrics(s, c.period);
+    const scope = portfolioScope(s, actor);
+    const evidenceActors = new Set(
+      (s.measurements ?? [])
+        .filter((m) => m.period === c.period && m.approved_by)
+        .map((m) => m.by),
+    );
+    for (const project of scope.projects) {
+      const included =
+        kpis.some((k) => k.projectId === project.id) ||
+        (project.start <= bounds(c.period)[1] &&
+          project.end >= bounds(c.period)[0]);
+      if (included) {
+        for (const m of project.milestones)
+          if (m.status === "Verified") evidenceActors.add(m.owner);
+        for (const event of project.history)
+          if (event.file || event.files?.length) evidenceActors.add(event.by);
+      }
+    }
+    for (const issue of scope.issues)
+      if (
+        issue.opened <= bounds(c.period)[1] &&
+        (!issue.resolved || issue.resolved >= bounds(c.period)[0])
+      )
+        for (const event of issue.history)
+          if (event.file) evidenceActors.add(event.by);
     g.packs.unshift({
       ...c,
       by: actor,
       at,
       approved: false,
-      rows: packRows(s, actor, c.template, c.period),
+      version:
+        1 +
+        Math.max(
+          0,
+          ...g.packs
+            .filter((p) => p.period === c.period && p.template === c.template)
+            .map((p) => p.version ?? 1),
+        ),
+      evidence_actors: [...evidenceActors],
+      rows: [
+        ...templates.flatMap((t) => [[t === templates[2] ? "Verified project performance" : t], ...packRows(s, actor, t, c.period)]),
+        ["Indicator", "Actual", "Unit", "Target", "Attainment", "RAG"],
+        ...kpis.map((k) => [
+          k.name,
+          String(k.actual ?? "Awaiting data"),
+          k.unit,
+          String(k.target),
+          String(score([k]) ?? "Awaiting data"),
+          rating(score([k]), thresholds(s, c.period)),
+        ]),
+      ],
     });
     code = c.id;
   } else if (c.op === "approve") {
     const p = g.packs.find((p) => p.id === c.id);
-    check(
-      p &&
-        oversight(actor) &&
-        allowed(g, actor, "Approve Board Packs") &&
-        p.by !== actor,
-    );
+    check(p && canPerformAction(g, actor, "approvePack", p));
     p.approved = true;
+    p.approved_by = actor;
+    p.approved_at = at;
     code = p.id;
   } else if (c.op === "routeBoard") {
     check(canReadMeetingPacks(actor) && allowed(g, actor, "Create/Edit"));
@@ -377,7 +666,11 @@ export function governanceCommand(
   } else if (c.op === "decision") {
     check(canReadMeetingPacks(actor) && allowed(g, actor, "Create/Edit"));
     ensure(c.data.due >= c.data.date, "Due date must follow the meeting date.");
-    check(Object.hasOwn(roster, c.data.owner));
+    check(
+      [c.data.owner, ...(c.data.owners ?? [])].every((id) =>
+        Object.hasOwn(roster, id),
+      ),
+    );
     const data = portfolioScope(s, actor);
     ensure(
       !c.data.link ||
@@ -388,7 +681,17 @@ export function governanceCommand(
       "BRD-" +
       c.data.date.slice(0, 4) +
       "-" +
-      String(g.decisions.length + 1).padStart(2, "0");
+      String(
+        1 +
+          Math.max(
+            0,
+            ...g.decisions
+              .filter((d) =>
+                d.id.startsWith("BRD-" + c.data.date.slice(0, 4) + "-"),
+              )
+              .map((d) => Number(d.id.split("-").at(-1)) || 0),
+          ),
+      ).padStart(2, "0");
     g.decisions.push({ ...c.data, id: code, by: actor, closed: false });
   } else {
     const d = g.decisions.find((d) => d.id === c.id);
@@ -397,12 +700,16 @@ export function governanceCommand(
         allowed(g, actor, "Create/Edit") &&
         (actor === d.by ||
           actor === d.owner ||
+          d.owners?.includes(actor) ||
+          d.signoff === actor ||
           actor === "manager" ||
           actor === "admin"),
     );
     code = d.id;
     if (c.op === "decisionEvidence") {
-      check(actor === d.owner && file && !d.closed);
+      check(
+        (actor === d.owner || d.owners?.includes(actor)) && file && !d.closed,
+      );
       (d.evidence ??= []).push(file);
       g.audit.unshift({
         by: actor,
@@ -413,39 +720,34 @@ export function governanceCommand(
       });
       return;
     }
-    const queue = (s.queue ??= initialQueue()),
-      id = "governance-" + d.id,
-      item = queue.find((i) => i.id === id);
+    const queue = (s.queue ??= initialQueue());
     if (c.op === "queue") {
-      if(d.queued)return;
-      ensure(!d.closed, "Mandate already closed.");
-      const owners=[...new Set([d.owner,...(d.additionalOwners??[])])];
-      ensure(owners.every(id=>Object.hasOwn(roster,id)), "Unknown mandate owner.");
+      const owners = [...new Set([d.owner, ...(d.owners ?? [])])].filter(
+        (owner) => !queue.some((q) => q.id === mandateId(d, owner)),
+      );
+      if (!owners.length) return;
+      ensure(!d.closed, "Resolution is closed.");
       d.queued = true;
-      for(const owner of owners)queue.push({
-        id:owner===d.owner?id:id+"|"+owner,
-        code: d.id,
-        category: "Board decision",
-        owner,
-        submitter: actor,
-        created: at.slice(0, 10),
-        due: d.due,
-        title: d.title,
-        context: d.meeting,
-        station: d.forum,
-        status: "Upcoming",
-        files: [],
-        history: [],
-      });
+      for (const owner of owners)
+        queue.push({
+          id: mandateId(d, owner),
+          code: d.id,
+          category: "Board decision",
+          owner,
+          submitter: actor,
+          created: at.slice(0, 10),
+          due: d.due,
+          title: d.title,
+          context: d.meeting,
+          station: d.forum,
+          status: "Upcoming",
+          files: [],
+          history: [],
+        });
     } else {
-      if(d.additionalOwners?.length){
-        ensure(d.queued && [d.owner,...d.additionalOwners].every(owner=>queue.some(i=>i.id===(owner===d.owner?id:id+"|"+owner)&&i.status==="Completed")),"All required mandates must close first.");
-      }
+      ensure(mandatesComplete(s, d), "All mandates must be verified first.");
+      check(!d.signoff || d.signoff === actor);
       d.closed = true;
-      if (item && item.status !== "Completed") {
-        item.status = "Completed";
-        item.history.push({ actor, at, action: "Implemented", note: d.title });
-      }
     }
   }
   g.audit.unshift({
@@ -473,9 +775,9 @@ export function checkpointNotices(s: State, actor: string): Notice[] {
       if (p.status !== "Active" || m.owner !== actor || m.status !== "Assigned")
         continue;
       const remaining = (Date.parse(m.due) - Date.parse(today)) / 86400000;
-      if (remaining > lead) continue;
+      if (remaining < 0 || remaining > lead) continue;
       notices.push({
-        key: ["checkpoint",p.id,m.id,actor,today].join("|"),
+        key: "checkpoint-" + m.id + "-" + m.due,
         assignment: p.id + " · " + m.title,
         recipient: actor,
         kind: "board",
@@ -487,7 +789,7 @@ export function checkpointNotices(s: State, actor: string): Notice[] {
         delivered: today,
         status: "Delivered",
         closed: null,
-        subject: remaining < 0 ? "Overdue" : remaining === 0 ? "Due today" : "Reminder",
+        subject: remaining === 0 ? "Due today" : "Reminder",
       });
     }
   return notices;

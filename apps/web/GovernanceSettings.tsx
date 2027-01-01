@@ -1,5 +1,5 @@
 import {ContractScorecard} from "./ContractScorecard";
-import { useEffect,useState } from "react";
+import { useEffect, useState } from "react";
 import type { Screen } from "./Workspace";
 import {
   directory,
@@ -46,8 +46,6 @@ export function Settings({ x }: { x: Screen }) {
     [query, search] = useState(""),
     [dept, filter] = useState("All Departments"),
     [editing, edit] = useState<typeof blank>();
-  const [loginActors,setLoginActors]=useState<string[]|null>(null);
-  useEffect(()=>{let live=true;fetch("/api/contracts/accounts").then(r=>r.ok?r.json():null).then(v=>{if(live)setLoginActors(v)}).catch(()=>{});return()=>{live=false}},[x.actor]);
   const people = directory(g),
     units = [...new Set([...departments, ...people.map((p) => group(p.dept))])],
     rows = people.filter(
@@ -58,13 +56,20 @@ export function Settings({ x }: { x: Screen }) {
           .toLowerCase()
           .includes(query.toLowerCase()),
     );
+  const [profile, openProfile] = useState("");
+  useEffect(() => {
+    openProfile(x.returnId ?? "");
+  }, [x.returnId]);
+  const staff =
+    g.allowed_actions?.includes("directory") &&
+    people.find((p) => p.id === profile);
   return (
     <section className="gov">
       <Header
         title="Settings"
         subtitle="Manage ZBC staff directory, role-based permissions, and M&E reporting thresholds"
       />
-      {can("View") || manage ? (
+      {g.allowed_actions?.includes("directory") || manage ? (
         <>
           <Tabs names={tabs} value={tab} onChange={setTab} />
           {tab===tabs[2] && <ContractScorecard mode="settings"/>}
@@ -113,11 +118,16 @@ export function Settings({ x }: { x: Screen }) {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.name}</strong>
-                      <small>{p.email || "Email unavailable"} · {loginActors===null ? "Login status unavailable" : loginActors.includes(p.id) ? "Has Login" : "Directory Only"}</small>
+                      <small>{p.email || "Email unavailable"}</small>
                     </td>
                     <td>{p.title}</td>
                     <td>{group(p.dept)}</td>
-                    <td>{p.role}</td>
+                    <td>
+                      {p.role}
+                      <small>
+                        {p.user_id ? "Has Login Account" : "Directory Only"}
+                      </small>
+                    </td>
                     <td>
                       <Badge value={p.active ? "Active" : "Inactive"} />
                     </td>
@@ -247,6 +257,17 @@ export function Settings({ x }: { x: Screen }) {
         </>
       ) : (
         <p>Settings access is restricted.</p>
+      )}
+      {staff && (
+        <Modal title={staff.name} close={() => openProfile("")}>
+          <p>
+            {staff.title} · {staff.dept}
+          </p>
+          <p>{staff.email}</p>
+          <p>
+            {staff.role} · {staff.active ? "Active" : "Inactive"}
+          </p>
+        </Modal>
       )}
       {editing && (
         <Modal

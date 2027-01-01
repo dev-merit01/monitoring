@@ -1,3 +1,4 @@
+import {withChairSignatory} from "./signatory";
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { apply, seed, project } from '../packages/shared'
@@ -7,7 +8,7 @@ import { unzipSync, strFromU8 } from 'fflate'
 import { PDFDocument } from 'pdf-lib'
 
 test('Secretariat captures current meeting values, with separate versions and audience-checked downloads', async () => {
-  const s = seed(),
+  const s = withChairSignatory(seed()),
     meeting = groupMeetings(s.matters).find((g) =>
       g.items.some((m) => m.id === 'MA-001'),
     )!

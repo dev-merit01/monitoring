@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
+import {accountEmail} from '../../packages/shared/work-email'
 import { Login, PageTitle, Panel } from '../../packages/ui'
 import { type View } from '../../packages/shared'
 import { canBoard } from '../../modules/matters/board'
@@ -154,7 +155,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     return <main className="zbc-access"><button className="zbc-submit" onClick={()=>void request('login')}>Open demo workspace</button></main>
   if (!view || targetUser)
     return (
-      <Login key={targetUser} initialUsername={targetUser} onCancel={targetUser ? ()=>{setTargetUser('');fail('')} : undefined}
+      <Login key={targetUser} initialUsername={accountEmail(targetUser,view?.state.governance?.staff.find(person=>person.id===targetUser))} onCancel={targetUser ? ()=>{setTargetUser('');fail('')} : undefined}
         rosterLogin={rosterLogin} passwordOnlyLogin={passwordOnlyLogin}
         onLogin={(password, otp, username) => void request('login', { password, otp, username })}
         error={error}

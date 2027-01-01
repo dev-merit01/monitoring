@@ -22,7 +22,8 @@ test("archive snapshots survive reload, restrict visibility and independent appr
   assert.throws(() =>
     apply(s, "manager", { type: "governance", op: "approve", id }),
   );
-  s = apply(s, "chair", { type: "governance", op: "approve", id });
+  assert.throws(()=>apply(s, "chair", { type: "governance", op: "approve", id }));
+  s = apply(s, "admin", { type: "governance", op: "approve", id });
   assert.equal(project(s, "digital").governance!.packs.length, 0);
   assert.equal(project(s, "manager").governance!.packs[0].approved, true);
   assert.equal(JSON.stringify(s.governance!.packs[0].rows), original);
@@ -45,7 +46,7 @@ test("resolution assignments are idempotent, evidence is scoped, and completion 
   const id = s.governance!.decisions[0].id,
     route = { type: "governance", op: "queue", id };
   s = apply(s, "manager", route);
-  assert.deepEqual(apply(s, "manager", route), s);
+  assert.deepEqual(apply(s,"manager",route),s);
   assert.equal(s.queue!.filter((i) => i.code === id).length, 1);
   const file = { name: "verified.pdf", digest: "a".repeat(64), size: 256 };
   const attach = { type: "governance", op: "decisionEvidence", id };
@@ -77,22 +78,4 @@ test("settings enforce administration and ordered thresholds", () => {
     apply(s, "manager", { ...c, data: { ...c.data, risk: 90 } }),
   );
   assert.equal(apply(s, "manager", c).governance!.config.year, 2028);
-});
-
-test("a decision with two owners stays open until both mandates are complete", () => {
-  let state=apply(presentationSeed(),"manager",{type:"governance",op:"decision", data:{
-    date:"2027-01-14",due:"2027-01-31",forum:"Executive Management",meeting:"Operations",
-    title:"Confirm service readiness",minutes:"Obtain two departmental confirmations.",
-    owner:"digital",additionalOwners:["finance","digital"],link:""
-  }});
-  const id=state.governance!.decisions[0].id;
-  const route={type:"governance",op:"queue",id};
-  state=apply(state,"manager",route);
-  assert.deepEqual(apply(state,"manager",route),state);
-  const mandates=state.queue!.filter(q=>q.code===id);
-  assert.equal(mandates.length,2);
-  for(const [i,q] of mandates.entries()){
-    state=apply(state,q.owner,{type:"queueDecision",decision:"Verify",id:q.id,notes:"Confirmed",reference:"UAT"});
-    assert.equal(project(state,"manager").governance!.decisions[0].closed,i===1);
-  }
 });

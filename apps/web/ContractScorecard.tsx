@@ -190,7 +190,7 @@ export function ContractScorecard({
   async function download(id: string, format: "pdf" | "xlsx") {
     try {
       const p: Pack = await api("/snapshot/" + encodeURIComponent(id));
-      await exportPack(p, format);
+      await exportPack(p, format, true);
     } catch (e) {
       fail((e as Error).message);
     }

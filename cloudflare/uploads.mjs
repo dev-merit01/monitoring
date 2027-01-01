@@ -1,5 +1,7 @@
 import {validProgressFiles} from '../packages/shared/evidence'
 import { apply, Denied, project } from '../packages/shared/index.ts'
+import {logAuditEvent} from '../packages/shared/audit-event'
+import {authorizeCommand} from '../packages/shared/command-policy'
 import { sendMinutes } from '../modules/matters/minutes'
 
 const maxFile = 8 * 1024 * 1024
@@ -38,7 +40,8 @@ export async function upload(request,store,actor,minutes){
   if(!Number.isSafeInteger(body.revision)||body.revision<1)throw new UploadError('Invalid revision.',400)
   const c=body.command
   const portfolio=c?.type==='portfolio' && ['issue','submit','deliver','measure','submitProgress'].includes(c.op)
-  if(minutes ? c?.type!=='uploadMinutes' : !(portfolio || c?.op==='submit' && ['departmentUpdate','board'].includes(c.type)))
+  const decision=c?.type==='governance' && c.op==='decisionEvidence'
+  if(minutes ? c?.type!=='uploadMinutes' : !(decision || portfolio || c?.op==='submit' && ['departmentUpdate','board'].includes(c.type)))
     throw new Denied('Unavailable submission.')
   const bytes=new Uint8Array(await file.arrayBuffer())
   if(minutes){
@@ -60,7 +63,10 @@ export async function upload(request,store,actor,minutes){
   const result=await store.change(body.revision,actor,minutes?'meetingMinutes':portfolio?'portfolio':'submitEvidence',prior=>{
     try{
       if(minutes){
+        authorizeCommand(prior,actor,{type:"meetingMinutes"})
+        const before=structuredClone(prior)
         sendMinutes(prior,actor,{type:'meetingMinutes',meeting:c.meeting,date:c.date,audience:c.audience,text:form.get('text'),document:''},{digest,name:file.name})
+        logAuditEvent(before,prior,actor,{type:"meetingMinutes",id:c.meeting},digest)
         return prior
       }
       const round=prior.reporting?.requests.find(r=>r.id===c.id)?.attempts.length??0
@@ -71,7 +77,7 @@ export async function upload(request,store,actor,minutes){
         record.history.at(-1).file=attachment
       }else if(c.type==='board'){
         state.matters.find(m=>m.id===c.id).actions.find(a=>a.id===c.action).history.at(-1).file=attachment
-      }else{
+      }else if(!decision){
         const item=state.reporting.requests.find(r=>r.id===c.id)
         const task=item.assignments?.find(t=>t.round===round && t.assignee===actor)
         if(task?.reply)task.reply.file=attachment

@@ -1,5 +1,8 @@
-import {allowed,checkpointNotices,emptyGov,govScope,governanceCommand,type Governance} from './governance'
-import {saveKpi,type Kpi} from './performance'
+import {authorizeCommand} from "./command-policy"
+import {refreshReminders,type CheckpointReminder} from "./checkpoint-reminders"
+import {logAuditEvent} from "./audit-event"
+import {accountActive,actorRole,canPerformAction,allowed,checkpointNotices,emptyGov,govScope,governanceCommand,type Governance} from './governance'
+import {saveKpi,measureKpi,mayReviewMeasurement,freezePeriods,serializeMetrics,reportingPeriods,type Metric,type PeriodSnapshot,type Measurement,type Period,type Kpi} from './performance'
 import {queueDecision,visibleQueue,type ActionItem} from './action-queue'
 import {portfolioCommand,portfolioScope,type Portfolio} from '../../modules/portfolio/workflow'
 import { readsMinutes, sendMinutes, type Minutes } from '../../modules/matters/minutes'
@@ -28,6 +31,11 @@ import {
 export * from './identity'
 export interface State {
   governance?:Governance
+  reminderDay?: string
+  checkpointReminders?: CheckpointReminder[]
+  metricProjection?: Partial<Record<Period,Metric[]>>
+  closedPeriods?: Partial<Record<Period,PeriodSnapshot>>
+  measurements?: Measurement[]
   performance?: Kpi[]
   queue?: ActionItem[]
   portfolio?: Portfolio
@@ -79,6 +87,8 @@ export function activeState(prior: State): State {
     date: prior.date,
     matters: prior.matters,
     ...(prior.governance && {governance:prior.governance}),
+    reminderDay:prior.reminderDay,checkpointReminders:prior.checkpointReminders,
+    closedPeriods:prior.closedPeriods?{...prior.closedPeriods}:undefined, measurements:prior.measurements,
     ...(prior.performance && {performance:prior.performance}),
     ...(prior.queue && {queue:prior.queue}),
     ...(prior.portfolio && {portfolio:prior.portfolio}),
@@ -93,18 +103,27 @@ export function activeState(prior: State): State {
 
 export function project(prior: State, actor: string): State {
   identity(actor)
+  check(accountActive(prior.governance??emptyGov(),actor))
   const state = activeState(prior)
+  freezePeriods(state)
   const matters = boardScope(state, actor)
   const work=workScope(state,actor)
-  work.mail=[...checkpointNotices(state,actor),...work.mail]
-  return structuredClone({
+  const reminders=state.checkpointReminders?.filter(r=>r.recipient===actor && !r.closed)
+  work.mail=[...(reminders??checkpointNotices(state,actor)),...work.mail]
+  const g=state.governance??emptyGov()
+  check(allowed(g,actor,"View"))
+  const executive=actorRole(g,actor)==="Executive Viewer"
+  const result:State=structuredClone({
     schemaVersion: 1,
     date: state.date,
     governance:govScope(state,actor),
+    closedPeriods:state.closedPeriods, metricProjection:Object.fromEntries(reportingPeriods(state).map(period=>[period,serializeMetrics(state,period,actor)])),
     ...(state.performance && {performance:state.performance}),
-    queue:visibleQueue(state,actor),
+    measurements:state.measurements?.filter(m=>!executive && (m.by===actor || mayReviewMeasurement(state,actor,m))).map(m=>({...m,allowed_actions:["read",...(!m.approved_by && !state.closedPeriods?.[m.period] && mayReviewMeasurement(state,actor,m)?["approve"]:[])]})),
+    checkpointReminders:reminders,
+    queue:executive?[]:visibleQueue(state,actor),
     matters,
-    ...(state.portfolio && {portfolio:portfolioScope(state,actor)}),
+    ...(!executive && state.portfolio && {portfolio:portfolioScope(state,actor)}),
     reporting: reportingScope(state, actor),
     work,
     configuration: configScope(
@@ -112,12 +131,23 @@ export function project(prior: State, actor: string): State {
       actor,
       matters.map((m) => m.configVersion ?? 1),
     ),
-    ...(readsMinutes(actor) && state.minutes && { minutes: state.minutes }),
-    meetingPacks: meetingPackScope(state, actor),
+    ...(!executive && readsMinutes(actor) && state.minutes && { minutes: state.minutes }),
+    meetingPacks: executive?[]:meetingPackScope(state, actor),
   })
+  const annotate=(value:unknown)=>{
+    if(!value||typeof value!=="object")return;
+    const record=value as Record<string,unknown>;
+    if(typeof record.id==="string" && !record.allowed_actions)record.allowed_actions=["read"];
+    // Configuration field definitions and immutable documents are data, not actionable records.
+    for(const [key,item] of Object.entries(record)){
+      if(!["changed_values","configuration","snapshot"].includes(key))annotate(item);
+    }
+  };
+  annotate(result);
+  return result;
 }
 
-const userCommands = ['governance','performanceKpi','queueDecision','portfolio', 'departmentUpdate', 'meetingMinutes', 'board', 'configuration', 'meetingPack', 'work'] as const
+const userCommands = ['governance','measurement','performanceKpi','queueDecision','portfolio', 'departmentUpdate', 'meetingMinutes', 'board', 'configuration', 'meetingPack', 'work'] as const
 export function isUserCommand(type: unknown): type is (typeof userCommands)[number] {
   return userCommands.some(command => command === type)
 }
@@ -127,13 +157,16 @@ export function apply(prior: State, actor: string, raw: unknown, attachment?: im
   if (actor === 'worker') {
     check(type === 'dispatch' && Object.keys(raw as object).length === 1)
     const state = structuredClone(activeState(prior))
-    dispatch(state)
+    freezePeriods(state); refreshReminders(state); dispatch(state)
     return state
   }
   identity(actor)
+  authorizeCommand(prior,actor,raw)
   check(isUserCommand(type), 'Unavailable operation.')
   const state = structuredClone(activeState(prior))
+  freezePeriods(state)
   switch (type) {
+    case "measurement": measureKpi(state,actor,raw); break
     case 'governance': governanceCommand(state,actor,raw,Array.isArray(attachment)?attachment[0]:attachment); break
     case 'performanceKpi': {
       saveKpi(state,actor,raw)
@@ -156,15 +189,11 @@ export function apply(prior: State, actor: string, raw: unknown, attachment?: im
     case 'work': workCommand(state, actor, raw); break
     default: throw new Error('Unavailable operation.')
   }
-  const op=raw as {op?:string;id?:string;milestone?:string}
-  if(type==='portfolio'&&op.op==='verify'||type==='governance'&&op.op==='queue'){
-    const locate=(s:State)=>type==='portfolio'?s.portfolio?.projects.find(p=>p.id===op.id)?.milestones.find(m=>m.id===op.milestone):s.governance?.decisions.find(d=>d.id===op.id)
-    const before=locate(prior),after=locate(state)
-    if(JSON.stringify(before)!==JSON.stringify(after)){
-      const g=state.governance??=emptyGov()
-      g.audit.unshift({action:type==='portfolio'?'verifyCheckpoint':'pushResolutionToQueue',code:op.milestone??op.id!,by:actor,note:'',transaction_id:crypto.randomUUID(),actor_role_at_time:g.staff.find(p=>p.id===actor)?.role??identity(actor).role,at:new Date().toISOString(),zone:'Africa/Harare',before:structuredClone(before??null),after:structuredClone(after??null),evidence_ref:op.id})
-    }
-  }
   dispatch(state)
+  refreshReminders(state)
+  const command=raw as {type:string;op?:string;id?:string;milestone?:string}
+  const file=Array.isArray(attachment)?attachment[0]:attachment
+  const reference=command.milestone && state.portfolio?.projects.find(p=>p.id===command.id)?.history.slice().reverse().find(h=>h.milestones?.includes(command.milestone!))?.file?.digest
+  logAuditEvent(prior,state,actor,command,file?.digest || reference || undefined)
   return state
 }

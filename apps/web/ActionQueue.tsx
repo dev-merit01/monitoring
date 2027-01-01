@@ -58,7 +58,7 @@ function matches(i: ActionItem, tab: string, date: string) {
   if (tab === "All Items") return true;
   if (tab === "Verification Sign-offs") return i.category==="M&E Verification" || i.status==="Pending Verification";
   if (tab === "Requests & Reminders") return !!i.record?.reporting || i.target?.page==="returns" || i.category==="Assignment" || i.category==="Escalation" || i.id==="demo-spares";
-  if (tab === "Overdue") return daysLeft(i, date) < 0;
+  if (tab === "Overdue") return i.status !== "Completed" && daysLeft(i, date) < 0;
   if (tab === "Returned to Me") return i.status === "Returned";
   if (tab === "Awaiting Review")
     return ["Pending Approval", "Pending Verification"].includes(i.status);
