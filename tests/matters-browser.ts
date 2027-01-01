@@ -37,6 +37,11 @@ try {
   const btn = (title: string) =>
     page.getByRole('button', { name: title, exact: true })
   const actor = page.getByRole('combobox', { name: 'View as', exact: true })
+  async function openSection(label: string) {
+    const field=page.getByLabel('Search workspace',{exact:true})
+    await field.fill(label)
+    await page.locator('.shell-results').getByRole('button',{name:label,exact:true}).click()
+  }
   async function openReturns(){
     await page.getByRole('button',{name:/^My Action Queue/}).click()
     await page.getByRole('button',{name:/^Requests & Reminders/}).click()
@@ -283,6 +288,7 @@ try {
   await openReturns()
   await page.getByText('Please confirm the supplier delivery date.', {exact:false}).first().waitFor()
   await switchTo('coo')
+  await openReturns()
   await page.getByRole('heading', { name:'Executive briefing' }).waitFor()
   assert.equal(await actor.inputValue(), 'coo')
   const report = page.locator('.return-report')
@@ -326,6 +332,7 @@ try {
   await btn('Generate board report').click()
   await report.getByText('Both OB vehicles are ready for assignment.').waitFor()
   await switchTo('coo')
+  await openReturns()
   assert.deepEqual(await counts(), ['3','2','1'])
   assert.match(await report.innerText(), /Studio spares delivery/)
   await page.getByLabel('Report snapshot').selectOption('BR-1')
@@ -447,6 +454,7 @@ try {
   const action = 'Verify sample access records ' + mark
   const search = page.getByRole('searchbox')
   await switchTo('secretary')
+  await openSection('Board register')
   await btn('Upload meeting minutes').click()
   await dialog.getByLabel('Meeting name', {exact:true}).fill('Broadcast oversight')
   await dialog.getByLabel('Date of meeting', {exact:true}).fill('2026-07-07')
@@ -499,6 +507,7 @@ try {
   await btn('Save matter').click()
   await dialog.waitFor({ state: 'hidden' })
   async function openRecord() {
+    await openSection('Board register')
     await search.fill(title)
     await btn(title).press('Enter')
     await dialog.waitFor()
@@ -523,6 +532,7 @@ try {
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
   await switchTo('member')
+  await openSection('Board register')
   await search.fill(title)
   assert.equal(
     await btn(title).count(),
@@ -570,6 +580,7 @@ try {
   await dialog.getByLabel('Minuted closure decision').fill('The Board accepted the verified result.')
   await finish('Record formal closure')
   await page.reload()
+  await openSection('Board register')
   await search.fill(title)
   const row = page.getByRole('row').filter({ has: btn(title) })
   await row.getByText('Closed', { exact: true }).waitFor()
@@ -593,6 +604,7 @@ try {
   }
   console.log('My work, register views, guided help, meeting snapshot, PDF and Excel downloads passed.')
   await switchTo('admin')
+  await openSection('Configuration Studio')
   await page
     .getByRole('heading', { level: 1, name: 'Configuration Studio' })
     .waitFor()
@@ -604,6 +616,7 @@ try {
     .fill('Demonstrate a committee review register.')
   await btn('Publish version').click()
   await switchTo('secretary')
+  await openSection('Review findings')
   await page
     .getByRole('heading', { level: 1, name: 'Review findings' })
     .waitFor()
@@ -612,6 +625,7 @@ try {
   await dialog.getByLabel('Sample size', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await switchTo('admin')
+  await openSection('Configuration Studio')
   await page
     .getByLabel('Publication reason', { exact: true })
     .fill('Resume the Board register.')
