@@ -268,9 +268,9 @@ test('ZBC technical chiefs submit through unit managers, directors see their por
       op: 'report',
       period: '2026-07',
     })
-    for (const executive of ['coo', 'ceo']) {
+    for (const executive of ['coo', 'ceo', 'chair', 'member', 'executive']) {
       const reporting = project(state, executive).reporting!
-      assert.equal(reporting.requests.length, 0)
+      assert.equal(reporting.requests.length, state.reporting!.requests.length)
       assert.equal(reporting.reports[0].rows.length, 10)
     }
     assert.deepEqual(

@@ -137,7 +137,7 @@ export const canSubmitReturn = (id: string) =>
   isTechnicalChief(id) || (isHead(id) && !isTechnicalManager(id))
 export const engineeringUnits = ['EBT Radio', 'EBT TV', 'EBT OB'] as const
 export const readsBoardReports = (actor: string) =>
-  actor === 'ceo' || actor === 'coo'
+  ['ceo','coo','chair','member','executive'].includes(actor)
 export const observesDepartment = (actor: string) => observers.has(actor)
 export const roster: Record<string, Identity> = Object.fromEntries(
   people.map((p) => [p.id, p]),

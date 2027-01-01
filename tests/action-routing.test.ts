@@ -89,7 +89,8 @@ for (const [name, change] of [
       });
       assert(receives(s, "director-radio-services", "escalation/" + id));
       assert(!receives(s, "director-finance", "escalation/" + id));
-      assert.equal(project(s, "coo").reporting?.requests.length, 0);
+      assert(project(s, "coo").reporting?.requests.some(request => request.id === id));
+      assert(!receives(s, "coo", "escalation/" + id));
       s = await submit("director-radio-services", "escalate", {
         recipient: "coo",
         note: "Cross-department resources required.",

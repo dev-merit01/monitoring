@@ -186,7 +186,7 @@ export function canRespond(item: Update, actor: string) {
     : departmentHead(item.department).id === actor
 }
 export const isME = (actor: string) =>
-  actor === 'manager' || actor === 'reviewer'
+  actor === 'manager' || actor === 'reviewer' || actor === 'admin'
 export const canUseReturns = (actor: string) =>
   isME(actor) ||
   isHead(actor) ||
@@ -204,7 +204,7 @@ export function reportingScope(state: State, actor: string): Reporting {
       reports: [],
     }
   if (actor === 'manager') return data
-  if (isME(actor)) return { requests: data.requests, reports: data.reports }
+  if (isME(actor) || readsBoardReports(actor)) return { requests: data.requests, reports: data.reports }
   return {
     requests:
       isHead(actor) || observesDepartment(actor)
