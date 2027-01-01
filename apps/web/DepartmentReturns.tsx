@@ -1,3 +1,4 @@
+import {ContractScorecard} from "./ContractScorecard";
 import { ArrowDown, ClipboardList, CircleCheck, Clock3, Inbox, Plus, SlidersHorizontal } from '../../packages/ui/icons'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
@@ -281,6 +282,7 @@ export default function DepartmentReturns({ state, actor, busy, run, offline, re
         )}
       </div>
       </header>
+      <details><summary>Quarterly indicator returns</summary><ContractScorecard mode="register"/></details>
       {(!executive || requests.length>0) && (
         <section className="cycle-overview" aria-label="Reporting cycle overview">
           <div className="cycle-total">

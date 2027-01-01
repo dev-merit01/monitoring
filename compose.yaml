@@ -24,6 +24,8 @@ services:
       retries: 20
   api:
     <<: *boot
+    volumes:
+      - contracts:/srv/demo/.demo
     environment:
       <<: *common
       DEMO_PASSWORD: ${DEMO_PASSWORD:?Run pnpm run setup first}
@@ -53,4 +55,5 @@ services:
       api:
         condition: service_healthy
 volumes:
+  contracts:
   records:

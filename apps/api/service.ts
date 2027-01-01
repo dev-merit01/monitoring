@@ -1,3 +1,8 @@
+import {readContractSubmission} from '../../modules/contracts/evidence.mjs'
+import {dailyReminders,harareDay} from '../../modules/contracts/calendar.mjs'
+import {localContracts} from '../../modules/contracts/local.mjs'
+import {contractRequest} from '../../modules/contracts/commands.mjs'
+import {allowed} from '../../packages/shared/governance'
 import {portfolioToday} from "../../modules/portfolio/workflow"
 import {authorizeCommand} from "../../packages/shared/command-policy"
 import {logAuditEvent} from "../../packages/shared/audit-event"
@@ -263,7 +268,7 @@ export async function createService(env:NodeJS.ProcessEnv,now=Date.now){
    res.set({'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'",'Referrer-Policy':'no-referrer'})
    if(!req.headers.host||!hosts.has(req.headers.host))return fault(res,403,'Unrecognised host.')
    if((req.method!=='GET'||req.headers.origin)&&req.headers.origin!==auth.origin)return fault(res,403,'Use the configured application origin.')
-   if(req.method==='POST' && req.path==='/api/evidence'){
+   if(req.method==='POST' && ['/api/evidence','/api/contracts/upload'].includes(req.path)){
      if(!auth.get(req))return fault(res,401,'Sign in to upload evidence.')
      if(!req.is('multipart/form-data'))return fault(res,415,'Choose an evidence file.')
      return next()
@@ -276,17 +281,38 @@ export async function createService(env:NodeJS.ProcessEnv,now=Date.now){
    if(req.method==='POST'&&!req.is('application/json'))return fault(res,415,'Send a JSON body.')
    next()
  })
- server.use('/api/evidence',express.raw({type:'multipart/form-data',limit:'9mb',inflate:false}))
+ server.use(['/api/evidence','/api/contracts/upload'],express.raw({type:'multipart/form-data',limit:'9mb',inflate:false}))
  server.use('/api/minutes-file',express.raw({type:'application/octet-stream',limit:'8mb',inflate:false}))
  server.use(express.json({limit:'96kb',inflate:false,strict:true}))
  server.use((err:{status?:number},_req:Request,res:Response,_next:NextFunction)=>fault(res,err.status===413?413:400,'Invalid or oversized request.'))
+ const contractDB=localContracts(env.ZBC_CONTRACT_DB??(env.DEMO_DB_DIR==='memory://' ? ':memory:' : (env.DEMO_DB_DIR??'.demo/db')+'-contracts.sqlite'))
+ server.all(['/api/contracts','/api/contracts/snapshot/:id','/api/contracts/search','/api/contracts/reminders','/api/contracts/accounts','/api/contracts/upload','/api/contracts/file/:id'],async(req,res)=>{
+   if(!['POST','GET'].includes(req.method))return fault(res,405,'Unknown operation.')
+   const session=auth.get(req)
+   if(!session)return fault(res,401,'Sign in to continue.')
+   try{
+     const {state}=await store.read(),g=state.governance??emptyGov(),staff=g.staff.find(p=>p.id===session.actor)
+     if(staff?.active===false){auth.revoke(session,res);return fault(res,401,'Account deactivated.')}
+     const url=new URL(req.originalUrl,auth.origin)
+     const submission=req.path==='/api/contracts/upload'?await readContractSubmission(new globalThis.Request(url,{method:'POST',headers:{'content-type':req.get('content-type')!},body:new Uint8Array(req.body)})):{body:req.method==='POST'?req.body:null,file:null}
+     const output=await contractRequest(contractDB,{...roster[session.actor],dept:staff?.dept??roster[session.actor].dept,active:true,loginActors:auth.rosterActors,holidays:state.work.holidays,role:actorRole(g,session.actor),can:r=>allowed(g,session.actor,r)},url,submission.body,submission.file)
+     if(output instanceof globalThis.Response){output.headers.forEach((v,k)=>res.set(k,v));res.send(Buffer.from(await output.arrayBuffer()))}
+     else res.json(output)
+   }catch(e){const err=e as Error & {status?:number};fault(res,err.status??500,err.status?err.message:'Contract service unavailable.')}
+ })
  await app.init()
- let busy=false
+ let busy=false,lastReminderDay=""
  const timer=setInterval(async()=>{
    if(busy)return
    busy=true
-   try{await tick(store)}catch{console.error('The local dispatch tick failed. Will retry on the next interval.')}finally{busy=false}
+   try{
+     const {state}=await tick(store),day=harareDay()
+     if(day!==lastReminderDay){
+       await dailyReminders(contractDB,roster,state.governance??emptyGov(),state.work.holidays)
+       lastReminderDay=day
+     }
+   }catch{console.error('The local dispatch tick failed. Will retry on the next interval.')}finally{busy=false}
  },env.DEMO_DATABASE_URL?3600000:30000)
  timer?.unref()
- return {app,store,db,close:async()=>{clearInterval(timer);await app.close();await db.close()}}
+ return {app,store,db,close:async()=>{clearInterval(timer);contractDB.close();await app.close();await db.close()}}
 }

@@ -1,4 +1,5 @@
 "use client";
+import {ContractScorecard} from "./ContractScorecard";
 import { useEffect, useState } from "react";
 import { Drawer } from "../../packages/ui";
 import { identity, isHead, roster } from "../../packages/shared";
@@ -252,6 +253,7 @@ function Editor({ x, k, close }: { x: Screen; k: Kpi; close: () => void }) {
   );
 }
 export function Strategic({ x }: { x: Screen }) {
+  const [shared,setShared]=useState(false);
   const [period, setPeriod] = useState<Period>("Q4 2026"),
     [edit, setEdit] = useState<Kpi | null>(null);
   useEffect(() => {
@@ -324,6 +326,9 @@ export function Strategic({ x }: { x: Screen }) {
           )}
         </div>
       </header>
+      <details open={shared||!!x.returnId}><summary>Shared indicator register</summary><ContractScorecard mode="register" code={x.returnId} onAvailability={setShared}/></details>
+      <div>
+      {shared&&<h2>Project-linked performance indicators</h2>}
       <div className="rb-stats">
         {[
           ["Active Strategic Pillars", by.filter((r) => r.length).length],
@@ -486,6 +491,7 @@ export function Strategic({ x }: { x: Screen }) {
           </Table>
         </details>
       ))}
+      </div>
       {measurement && (
         <Drawer
           className="rb-modal"
@@ -613,11 +619,7 @@ export function Scorecards({ x }: { x: Screen }) {
       (dept === "All departments" || unit(e.p.dept) === dept) &&
       (status === "All statuses" || e.status === status),
   );
-  const data = metrics(x.state, period);
-  const { rows, overall } = executiveScorecard(data, chair);
-  const who = identity(chair ? "chair" : "ceo");
   function pack() {
-    if (staff)
       exportPack(
         "Employee performance " + period,
         [
@@ -637,36 +639,7 @@ export function Scorecards({ x }: { x: Screen }) {
           e.status,
         ]),
       );
-    else
-      exportPack(
-        tab + " " + period,
-        [
-          "Executive",
-          "Reporting period",
-          "Objective",
-          "Weight (%)",
-          "Metric",
-          "Target",
-          "Actual",
-          "Unit",
-          "Weighted objective score",
-          "Verification",
-        ],
-        rows.flatMap((r) =>
-          r.kpis.map((k) => [
-            who.name,
-            period,
-            r.title,
-            r.weight,
-            k.name,
-            k.target,
-            k.actual ?? "",
-            k.unit,
-            pct(r.contribution),
-            r.verification,
-          ]),
-        ),
-      );
+
   }
   return (
     <section className="rb">
@@ -679,6 +652,7 @@ export function Scorecards({ x }: { x: Screen }) {
           </p>
         </div>
         <div className="rb-controls">
+{staff && <>
           <PeriodChoice
             options={reportingPeriods(x.state)}
             period={period}
@@ -686,7 +660,7 @@ export function Scorecards({ x }: { x: Screen }) {
           />
           <button className="rb-primary" onClick={pack}>
             Export Pack
-          </button>
+          </button></>}
         </div>
       </header>
       <Segments items={executiveTabs} value={tab} change={setTab} />
@@ -747,73 +721,7 @@ export function Scorecards({ x }: { x: Screen }) {
           </div>
         </>
       ) : (
-        <>
-          <div className="rb-card rb-exec">
-            <div>
-              <small>
-                {who.role} · {period}
-              </small>
-              <h2>{who.name}</h2>
-              <p>
-                Composite attainment ·{" "}
-                {data.some((k) => k.sample)
-                  ? "Includes demonstration indicators"
-                  : "Recorded indicators"}
-              </p>
-            </div>
-            <div>
-              <strong>{pct(overall)}</strong>{" "}
-              {flag(rating(overall, thresholds(x.state, period)))}
-            </div>
-            <div className="rb-breakdown" aria-label="Pillar weights">
-              {rows.map((r, i) => (
-                <span
-                  key={r.title}
-                  style={{ flex: r.weight }}
-                  title={r.title + " · " + r.weight + "%"}
-                >
-                  P{i + 1} · {r.weight}%
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="rb-card">
-            <h2 className="rb-title">Key result areas</h2>
-            <Table
-              heads={[
-                "Strategic objective",
-                "Weight",
-                "Key performance metric",
-                "Target vs. actual",
-                "Weighted score",
-                "Verification status",
-              ]}
-            >
-              {rows.map((r) => (
-                <tr key={r.title}>
-                  <td>
-                    <b>{r.title}</b>
-                  </td>
-                  <td>{r.weight}%</td>
-                  <td>
-                    {r.kpis.map((k) => (
-                      <p key={k.id}>{k.name}</p>
-                    ))}
-                  </td>
-                  <td>
-                    {r.kpis.map((k) => (
-                      <p key={k.id}>
-                        {k.target} / {k.actual ?? "—"} {k.unit}
-                      </p>
-                    ))}
-                  </td>
-                  <td>{pct(r.contribution)}</td>
-                  <td>{flag(r.verification)}</td>
-                </tr>
-              ))}
-            </Table>
-          </div>
-        </>
+        <ContractScorecard key={tab} chair={chair}/>
       )}
       {emp && (
         <Drawer

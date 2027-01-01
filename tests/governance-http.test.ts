@@ -198,7 +198,7 @@ test("live API independently verifies evidence, serves matching PDF and XLSX fig
   ]);
   assert.ok(
     snapshot.rows.some(
-      (row) => row[0] === "CEO · corporate attainment" && row[1] === "81.0%",
+      (row) => row[0] === "Verified project attainment · CEO weights" && row[1] === "81.0%",
     ),
   );
   const pdf = await call("ceo", "packs/" + packId + "/pdf"),

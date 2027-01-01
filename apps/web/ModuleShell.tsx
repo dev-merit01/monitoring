@@ -332,9 +332,22 @@ export default function ModuleShell({
   const returned=(state.portfolio?.projects??[]).flatMap(p=>p.milestones
     .filter(m=>m.owner===actor && m.returned && m.status==='Assigned')
     .map(m=>({project:p.id,m})))
-  const noticeCount=notices.length+returned.length
+  const [contractNotices,setContractNotices]=useState<{code:string;kind:string;due:string}[]>([])
+  useEffect(()=>{let current=true;setContractNotices([]);fetch('/api/contracts/reminders').then(r=>r.ok?r.json():[]).then(n=>{if(current)setContractNotices(n)}).catch(()=>{});return()=>{current=false}},[actor,dialog])
+  const noticeCount=notices.length+returned.length+contractNotices.length
   const countLabel = noticeCount > 99 ? '99+' : noticeCount
   const q = query.trim().toLowerCase()
+  const [indicatorHit,setIndicatorHit]=useState<{code:string;name:string}|null>(null)
+  useEffect(()=>{
+    let current=true
+    setIndicatorHit(null)
+    if(dialog==='search' && /^[a-z]{2,8}[-.0-9a-z]+$/i.test(q)){
+      fetch('/api/contracts/search?q='+encodeURIComponent(q)).then(r=>r.ok?r.json():[]).then(rows=>{
+        if(current)setIndicatorHit(rows[0]??null)
+      }).catch(()=>{})
+    }
+    return ()=>{current=false}
+  },[dialog,q])
   const matchingPages = pages.filter(p => !p.planned && (
     p.label.toLowerCase().includes(q) || p.id === 'projects' && 'projects'.includes(q)
   ))
@@ -404,6 +417,7 @@ export default function ModuleShell({
           <kbd aria-hidden="true">⌘ K</kbd>
           {dialog === 'search' && (
             <div className="shell-results shell-popover">
+              {indicatorHit&&<button type="button" onClick={()=>{setDialog(null);go('indicators',indicatorHit.code)}}>{indicatorHit.code} · {indicatorHit.name}</button>}
               {matchingPages.length > 0 && <h3>Pages</h3>}
               {matchingPages.map(p => (
                 <button type="button" key={p.id} onClick={() => navigate(p.id)}>
@@ -411,7 +425,7 @@ export default function ModuleShell({
                 </button>
               ))}
               {[...new Set(results.map(h=>h.group))].map(group=><div key={group}><h3>{group}</h3>{results.filter(h=>h.group===group).map(h=><button type="button" key={h.record} onClick={()=>{setDialog(null);go(h.page,h.record)}}><small>{h.code}</small> {h.title}</button>)}</div>)}
-              {!matchingPages.length && !results.length && <p role="status">No matches found.</p>}
+              {!indicatorHit && !matchingPages.length && !results.length && <p role="status">No matches found.</p>}
             </div>
           )}
         </form>
@@ -436,6 +450,7 @@ export default function ModuleShell({
       </div>
       {dialog==='notifications' && <Drawer title="Notifications" onClose={()=>setDialog(null)}>
         {returned.map(({project,m})=><section key={m.id}><strong>Evidence returned · {m.title}</strong><p>{m.returnReason}</p><Button onClick={()=>{setDialog(null);go('projects',project)}}>Open checkpoint</Button></section>)}
+        {contractNotices.map(n=><section key={n.kind+n.code}><b>{n.code} · Quarterly {n.kind}</b><p>Due {n.due}</p><button onClick={()=>{setDialog(null);go("indicators",n.code)}}>Open indicator</button></section>)}
         {notices.map(n=><section key={n.key}><strong>{n.subject}</strong><p>{n.assignment} · Due {n.due}</p></section>)}{noticeCount===0 && <p>You have no outstanding notifications.</p>}
       </Drawer>}
       {dialog === 'help' && (

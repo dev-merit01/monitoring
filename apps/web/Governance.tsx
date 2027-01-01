@@ -64,6 +64,7 @@ export function Reports({ x }: { x: Screen }) {
     title: string,
     format?: "pdf" | "xlsx",
   ) {
+    if(template===templates[2]){x.go("ceo-performance");return true;}
     const id = crypto.randomUUID();
     if (format && !g.allowed_actions?.includes("generatePack")) {
       const saved = g.packs.find(
@@ -115,6 +116,7 @@ export function Reports({ x }: { x: Screen }) {
                         ][i]
                       }
                     </p>
+                    {t === templates[2] ? <button onClick={() => x.go("ceo-performance")}>Open executive scorecards</button> : <>
                     <Select
                       label="Reporting period"
                       options={periods}
@@ -143,6 +145,7 @@ export function Reports({ x }: { x: Screen }) {
                         </button>
                       ))}
                     </div>
+                    </>}
                   </article>
                 ))}
               </div>

@@ -458,8 +458,8 @@ export function packRows(
         departments.set(dept, work);
       }
     return [
-      composite("CEO · corporate attainment", false),
-      composite("Board Chair · oversight", true),
+      composite("Verified project attainment · CEO weights", false),
+      composite("Verified project attainment · Board Chair weights", true),
       ...Array.from(departments, ([d, w]) => [
         d,
         w.total ? ((100 * w.done) / w.total).toFixed(1) + "%" : "Awaiting data",
@@ -566,6 +566,7 @@ export function governanceCommand(
     }
   } else if (c.op === "pack") {
     check(canPerformAction(g, actor, "generatePack"));
+    ensure(c.template !== templates[2], "Capture executive contract assessments in Executive Scorecards.");
     ensure(!g.packs.some((p) => p.id === c.id), "Pack already exists.");
     const kpis = metrics(s, c.period);
     const scope = portfolioScope(s, actor);
@@ -608,7 +609,7 @@ export function governanceCommand(
         ),
       evidence_actors: [...evidenceActors],
       rows: [
-        ...templates.flatMap((t) => [[t], ...packRows(s, actor, t, c.period)]),
+        ...templates.flatMap((t) => [[t === templates[2] ? "Verified project performance" : t], ...packRows(s, actor, t, c.period)]),
         ["Indicator", "Actual", "Unit", "Target", "Attainment", "RAG"],
         ...kpis.map((k) => [
           k.name,

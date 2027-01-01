@@ -1,3 +1,4 @@
+import {ContractScorecard} from "./ContractScorecard";
 import { useEffect, useState } from "react";
 import type { Screen } from "./Workspace";
 import {
@@ -71,6 +72,7 @@ export function Settings({ x }: { x: Screen }) {
       {g.allowed_actions?.includes("directory") || manage ? (
         <>
           <Tabs names={tabs} value={tab} onChange={setTab} />
+          {tab===tabs[2] && <ContractScorecard mode="settings"/>}
           {tab === tabs[0] ? (
             <>
               <div className="gov-tools">
