@@ -1,6 +1,8 @@
 import { useState } from "react";
 import {
   DataTable,
+  Drawer,
+  Field,
   MetricCard,
   Panel,
   PilotButton,
@@ -12,6 +14,9 @@ import { evaluate, scoreText, sections, summarize } from "../utils/scoring";
 export function BoardReports({ openContext }: { openContext: () => void }) {
   const { state, run } = usePilot();
   const [period, setPeriod] = useState<"H1" | "FY">("H1");
+  const [signoff, setSignoff] = useState(false),
+    [note, setNote] = useState(""),
+    [section, setSection] = useState("A1");
   const rows = state.indicators
     .filter((i) => i.contract === "BC")
     .map((i) => evaluate(state, i, period));
@@ -122,6 +127,49 @@ export function BoardReports({ openContext }: { openContext: () => void }) {
           })}
         </div>
       </Panel>
+      <Panel title="Governance section detail">
+        <div className="pilot-controls">
+          <label>
+            Section{" "}
+            <select
+              value={section}
+              onChange={(e) => setSection(e.target.value)}
+            >
+              {Object.keys(sections).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <DataTable
+          name="Governance KPIs"
+          headers={[
+            "Indicator",
+            "Weight",
+            "Target",
+            "Actual",
+            "Effective rating",
+            "Status",
+          ]}
+        >
+          {rows
+            .filter((r) => r.indicator.section === section)
+            .map((r) => (
+              <tr key={r.indicator.id}>
+                <td>
+                  {r.indicator.id} · {r.indicator.name}
+                </td>
+                <td>{r.indicator.weight}%</td>
+                <td>{r.comparison.target ?? "—"}</td>
+                <td>{r.comparison.actual ?? "—"}</td>
+                <td>{r.effective ?? "—"}</td>
+                <td>
+                  <StatusBadge status={r.rag} />
+                </td>
+              </tr>
+            ))}
+        </DataTable>
+      </Panel>
       <div className="pilot-grid two">
         <Panel title="Measurement gaps">
           <DataTable
@@ -160,6 +208,75 @@ export function BoardReports({ openContext }: { openContext: () => void }) {
           </PilotButton>
         </Panel>
       </div>
+      <Panel
+        title="Board Secretariat sign-off"
+        subtitle={
+          "Active publication cycle · Q" + state.cycle.quarter + " 2026"
+        }
+      >
+        <p>
+          {state.secretariatSignoff
+            ? state.secretariatSignoff.actor +
+              " · " +
+              state.secretariatSignoff.at.slice(0, 10) +
+              " · " +
+              state.secretariatSignoff.note
+            : "Sign-off pending. Any change to the calculation inputs clears the sign-off."}
+        </p>
+        <div className="pilot-actions">
+          <PilotButton
+            action="signoff"
+            disabled={state.published}
+            onClick={() => {
+              setNote("");
+              setSignoff(true);
+            }}
+          >
+            Record sign-off
+          </PilotButton>
+          <StatusBadge
+            status={
+              state.published
+                ? "Published"
+                : state.secretariatSignoff
+                  ? "Verified"
+                  : "Incomplete"
+            }
+          />
+        </div>
+      </Panel>
+      {signoff && (
+        <Drawer
+          title="Record Secretariat sign-off"
+          onClose={() => setSignoff(false)}
+        >
+          <form
+            className="pilot-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (
+                await run(
+                  "signoff",
+                  { type: "signoff", note },
+                  "Secretariat sign-off recorded.",
+                )
+              )
+                setSignoff(false);
+            }}
+          >
+            <Field label="Approval note">
+              <textarea
+                required
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Field>
+            <PilotButton action="signoff" primary type="submit">
+              Confirm sign-off
+            </PilotButton>
+          </form>
+        </Drawer>
+      )}
     </PilotPage>
   );
 }

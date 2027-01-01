@@ -12,6 +12,7 @@ import {
 import type { Assessment, QuarterlyReturn } from "../types";
 const filters = [
   "All Pending",
+  "With department head",
   "Under Review",
   "Verified",
   "Returned",
@@ -29,7 +30,9 @@ export function Queue({
     [selected, setSelected] = useState(""),
     [draft, setDraft] = useState<QuarterlyReturn | null>(null),
     [verified, setVerified] = useState(false),
-    [dialog, setDialog] = useState<"return" | "note" | "approve" | null>(null),
+    [dialog, setDialog] = useState<
+      "return" | "note" | "approve" | "head-accept" | "head-return" | null
+    >(null),
     [reason, setReason] = useState("");
   const key = (r: QuarterlyReturn) => r.indicatorId + ":" + r.quarter;
   const name = (r: QuarterlyReturn) =>
@@ -52,8 +55,32 @@ export function Queue({
     i = r && name(r);
   const reviewable =
     !!r && ["Pending", "Under review"].includes(r.status) && !state.published;
-  async function review(action: "approve" | "return" | "flag" | "note") {
+  async function review(
+    action:
+      "approve" | "return" | "flag" | "note" | "head-accept" | "head-return",
+  ) {
     if (!r) return;
+    if (action === "head-accept" || action === "head-return") {
+      if (
+        await run(
+          action,
+          {
+            type: "head-review",
+            row: r,
+            accept: action === "head-accept",
+            reason,
+          },
+          action === "head-accept"
+            ? "Department head signed off · M&E review ready."
+            : "Return sent back to department.",
+        )
+      ) {
+        setDialog(null);
+        setDraft(null);
+        setReason("");
+      }
+      return;
+    }
     if (
       await run(
         action,
@@ -79,7 +106,7 @@ export function Queue({
       subtitle="Working Day 15 · M&E review and verification"
       actions={
         <PilotButton action="operations" onClick={openOperations}>
-          Central requests / operations
+          Central Requests
         </PilotButton>
       }
     >
@@ -217,6 +244,29 @@ export function Queue({
                   }
                 />
               </Field>
+              {r.status === "With department head" && !state.published && (
+                <div className="pilot-actions">
+                  <PilotButton
+                    action="head-accept"
+                    primary
+                    onClick={() => {
+                      setReason("");
+                      setDialog("head-accept");
+                    }}
+                  >
+                    Sign off & submit to M&E
+                  </PilotButton>
+                  <PilotButton
+                    action="head-return"
+                    onClick={() => {
+                      setReason("");
+                      setDialog("head-return");
+                    }}
+                  >
+                    Return with query
+                  </PilotButton>
+                </div>
+              )}
               <div className="pilot-actions">
                 <PilotButton
                   primary
@@ -258,6 +308,19 @@ export function Queue({
                   Log to Error_Log
                 </PilotButton>
               </div>
+              <h4>Audit trail</h4>
+              {state.workflow
+                .filter(
+                  (e) => e.entity === r.indicatorId && e.quarter === r.quarter,
+                )
+                .map((e) => (
+                  <p key={e.id}>
+                    <b>{e.action}</b> · {e.actor} ·{" "}
+                    {e.at.slice(0, 16).replace("T", " ")}
+                    <br />
+                    {e.detail}
+                  </p>
+                ))}
               <small>
                 {
                   state.errors.filter(
@@ -290,11 +353,15 @@ export function Queue({
       {dialog && (
         <Drawer
           title={
-            dialog === "approve"
-              ? "Confirm verification"
-              : dialog === "return"
-                ? "Return with query"
-                : "Log Error_Log issue"
+            dialog === "head-accept"
+              ? "Confirm department head sign-off"
+              : dialog === "head-return"
+                ? "Return to department"
+                : dialog === "approve"
+                  ? "Confirm verification"
+                  : dialog === "return"
+                    ? "Return with query"
+                    : "Log Error_Log issue"
           }
           onClose={() => setDialog(null)}
         >
@@ -305,8 +372,12 @@ export function Queue({
               void review(dialog);
             }}
           >
-            {dialog === "approve" ? (
-              <p>Approve the evidence and lock the quarterly value?</p>
+            {dialog === "approve" || dialog === "head-accept" ? (
+              <p>
+                {dialog === "head-accept"
+                  ? "Forward this return to the M&E verification queue?"
+                  : "Approve the evidence and lock the quarterly value?"}
+              </p>
             ) : (
               <Field label="Reason (required)">
                 <textarea
@@ -320,7 +391,11 @@ export function Queue({
               primary
               action={dialog}
               type="submit"
-              disabled={dialog !== "approve" && !reason.trim()}
+              disabled={
+                dialog !== "approve" &&
+                dialog !== "head-accept" &&
+                !reason.trim()
+              }
             >
               Confirm
             </PilotButton>

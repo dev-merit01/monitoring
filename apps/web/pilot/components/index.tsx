@@ -156,7 +156,7 @@ export function StatusBadge({ status }: { status: Rag | string }) {
           status,
         )
           ? "good"
-          : ["Off-track", "Returned"].includes(status)
+          : ["Off-track", "Returned", "Overdue", "Escalated"].includes(status)
             ? "danger"
             : status.startsWith("Δ") ||
                 status === "Benchmark changed" ||
@@ -164,6 +164,8 @@ export function StatusBadge({ status }: { status: Rag | string }) {
                   "Within ALV",
                   "Pending",
                   "Under review",
+                  "Submitted",
+                  "With department head",
                   "Incomplete",
                 ].includes(status)
               ? "warning"

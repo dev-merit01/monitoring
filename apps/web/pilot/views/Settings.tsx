@@ -28,7 +28,13 @@ function NewIndicator(): Indicator {
     context: [],
   };
 }
-export function Settings() {
+export function Settings({
+  go,
+  openConnected,
+}: {
+  go: (page: string) => void;
+  openConnected: () => void;
+}) {
   const { state, run, notify } = usePilot();
   const [tab, setTab] = useState<"register" | "weights" | "rules">("register"),
     [query, setQuery] = useState(""),
@@ -75,6 +81,34 @@ export function Settings() {
           detail={active.label}
         />
       </div>
+      <Panel
+        title="Reporting configuration"
+        subtitle={
+          "Q" +
+          state.cycle.quarter +
+          " 2026 · Pilot calendar and workbook controls"
+        }
+      >
+        <div className="pilot-actions">
+          <PilotButton
+            action="calendar"
+            onClick={() => go("checkpoint-calendar")}
+          >
+            Reporting calendar
+          </PilotButton>
+          <PilotButton action="logs" onClick={() => go("pilot-logs")}>
+            Workbook & audit logs
+          </PilotButton>
+          <PilotButton action="connected" onClick={openConnected}>
+            Connected settings & access
+          </PilotButton>
+        </div>
+        <p className="pilot-muted">
+          Outlook reminders, finance ledger verification and staff directory
+          connections are simulated here. Live permissions remain in the
+          connected workspace.
+        </p>
+      </Panel>
       <Panel
         title="Ruleset selection"
         subtitle="Workbook testing compares legacy FY Sum completeness with the approved rule."
@@ -147,6 +181,10 @@ export function Settings() {
               "Department",
               "Contract",
               "Section",
+              "Unit",
+              "Annual target",
+              "Quarter target",
+              "Direction",
               "Aggregation",
               "Weight",
               "ALV",
@@ -172,6 +210,10 @@ export function Settings() {
                   <td>{i.department}</td>
                   <td>{i.contract}</td>
                   <td>{i.section}</td>
+                  <td>{i.unit}</td>
+                  <td>{i.annualTarget ?? "—"}</td>
+                  <td>{i.targets[state.cycle.quarter - 1] ?? "—"}</td>
+                  <td>{i.direction}</td>
                   <td>{i.aggregation}</td>
                   <td>{i.weight}%</td>
                   <td>{i.alv ?? "Default"}</td>

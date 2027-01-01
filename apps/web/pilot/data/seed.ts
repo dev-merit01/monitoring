@@ -1,3 +1,4 @@
+import { requests, templates, seededEvents } from "./workflow";
 import type {
   Indicator,
   PilotState,
@@ -342,5 +343,11 @@ export function seedPilot(): PilotState {
     ],
     activeRuleset: "approved",
     published: false,
+    cycle: { quarter: 3, asOf: "2026-10-20", holidays: [] },
+    requests: requests.map((r) => ({ ...r, source: { ...r.source } })),
+    templates: templates.map((t) => ({ ...t })),
+    workflow: seededEvents(returns),
+    packs: [],
+    secretariatSignoff: null,
   };
 }

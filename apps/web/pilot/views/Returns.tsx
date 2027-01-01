@@ -8,14 +8,15 @@ import {
   StatusBadge,
   usePilot,
 } from "../components";
+import { checkpoints } from "../utils/workflow";
 import { blankReturn } from "../data/seed";
 import type { Quarter, QuarterlyReturn } from "../types";
 const editable = (row: QuarterlyReturn) =>
-  ["Draft", "Returned", "With department head"].includes(row.status);
-export function Returns() {
+  ["Draft", "Returned"].includes(row.status);
+export function Returns({ openReview }: { openReview: () => void }) {
   const { state, run, notify, busy } = usePilot();
   const [department, setDepartment] = useState("All departments"),
-    [quarter, setQuarter] = useState<Quarter>(3),
+    [quarter, setQuarter] = useState<Quarter>(state.cycle.quarter),
     [drafts, setDrafts] = useState<Record<string, QuarterlyReturn>>({}),
     [confirm, setConfirm] = useState<QuarterlyReturn["status"] | null>(null);
   const key = (id: string) => id + ":" + quarter;
@@ -81,7 +82,10 @@ export function Returns() {
   return (
     <PilotPage
       title="Strategic Pillars & KPIs"
-      subtitle="Departmental performance return · Working Day 10"
+      subtitle={
+        "Departmental performance return · WD10 due " +
+        checkpoints({ ...state.cycle, quarter }).submission
+      }
     >
       <Panel
         title="Quarterly return"
@@ -259,13 +263,8 @@ export function Returns() {
           >
             Submit to Department Head
           </PilotButton>
-          <PilotButton
-            primary
-            action="save-Pending"
-            disabled={state.published || !!missing}
-            onClick={() => setConfirm("Pending")}
-          >
-            Submit to M&E Queue
+          <PilotButton primary action="open-review" onClick={openReview}>
+            Open Head Review & M&E Queue
           </PilotButton>
         </div>
       </Panel>

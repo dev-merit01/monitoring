@@ -1,5 +1,17 @@
-import { evaluate, quarters } from "../utils/scoring";
+import { evaluate, quarters, summarize } from "../utils/scoring";
+import {
+  checkpoints,
+  validDate,
+  workingDate,
+  requestOverdue,
+} from "../utils/workflow";
+import { blankReturn } from "../data/seed";
 import type {
+  InformationRequest,
+  RequestTemplate,
+  ReportingCycle,
+  WorkflowEvent,
+  Quarter,
   ErrorLog,
   Indicator,
   Period,
@@ -30,6 +42,25 @@ export type Command =
   | { type: "indicator"; indicator: Indicator }
   | { type: "rules"; ruleset: Ruleset }
   | { type: "activate"; id: Ruleset["id"] }
+  | {
+      type: "head-review";
+      row: QuarterlyReturn;
+      accept: boolean;
+      reason: string;
+    }
+  | { type: "cycle"; cycle: ReportingCycle }
+  | { type: "generate" }
+  | { type: "automation" }
+  | { type: "request-create"; request: InformationRequest }
+  | {
+      type: "request-action";
+      id: string;
+      action: "remind" | "escalate" | "respond" | "accept" | "return";
+      note: string;
+      source?: InformationRequest["source"];
+    }
+  | { type: "template"; template: RequestTemplate }
+  | { type: "signoff"; note: string }
   | { type: "calculate" }
   | { type: "publish" }
   | { type: "export"; format: "PDF" | "XLSX" };
@@ -49,10 +80,54 @@ export async function execute(
   actor: string,
 ): Promise<PilotState> {
   await delay();
-  if (state.published && !["export", "calculate"].includes(command.type))
+  const at = new Date().toISOString();
+  const event = (
+    entity: string,
+    action: string,
+    detail: string,
+    quarter?: Quarter,
+  ): WorkflowEvent => ({
+    id: crypto.randomUUID(),
+    entity,
+    action,
+    detail,
+    actor,
+    at,
+    quarter,
+  });
+  if (
+    state.published &&
+    ![
+      "export",
+      "calculate",
+      "request-create",
+      "request-action",
+      "template",
+    ].includes(command.type)
+  )
     throw Error("This pilot period is locked.");
+  if (
+    [
+      "returns",
+      "head-review",
+      "review",
+      "moderate",
+      "indicator",
+      "rules",
+      "activate",
+      "cycle",
+      "generate",
+      "automation",
+    ].includes(command.type) &&
+    state.secretariatSignoff
+  )
+    state = { ...state, secretariatSignoff: null };
   switch (command.type) {
     case "returns": {
+      if (!["Draft", "With department head", "Pending"].includes(command.stage))
+        throw Error("Invalid submission stage.");
+      if (command.stage === "Pending")
+        throw Error("The department head must sign off in My Action Queue.");
       const rows = command.rows.map((r) => ({ ...r, status: command.stage }));
       if (
         rows.some(
@@ -66,10 +141,7 @@ export async function execute(
         rows.some((r) =>
           state.returns.some(
             (old) =>
-              sameReturn(old, r) &&
-              !["Draft", "Returned", "With department head"].includes(
-                old.status,
-              ),
+              sameReturn(old, r) && !["Draft", "Returned"].includes(old.status),
           ),
         )
       )
@@ -87,8 +159,34 @@ export async function execute(
         throw Error(
           "Measured returns require a document title, page or section, and period.",
         );
+      if (
+        command.stage !== "Draft" &&
+        rows.some((r) => {
+          const i = state.indicators.find((i) => i.id === r.indicatorId)!;
+          const projected = {
+            ...state,
+            returns: [...state.returns.filter((v) => !sameReturn(v, r)), r],
+          };
+          return (
+            evaluate(projected, i, r.quarter).rag === "Off-track" &&
+            !r.correctiveAction.trim()
+          );
+        })
+      )
+        throw Error("Off-track results require a corrective action.");
       return {
         ...state,
+        workflow: [
+          ...state.workflow,
+          ...rows.map((r) =>
+            event(
+              r.indicatorId,
+              command.stage === "Draft" ? "Draft saved" : "Submitted to head",
+              r.comment || "Quarterly return",
+              r.quarter,
+            ),
+          ),
+        ],
         returns: [
           ...state.returns.filter(
             (r) => !rows.some((row) => sameReturn(r, row)),
@@ -98,6 +196,7 @@ export async function execute(
         sources: [
           ...state.sources.filter(
             (s) =>
+              s.requestId ||
               !rows.some(
                 (r) =>
                   r.indicatorId === s.indicatorId && r.quarter === s.quarter,
@@ -156,6 +255,21 @@ export async function execute(
       return {
         ...state,
         errors,
+        workflow: [
+          ...state.workflow,
+          event(
+            row.indicatorId,
+            action === "approve"
+              ? "Verified"
+              : action === "return"
+                ? "Returned"
+                : action === "flag"
+                  ? "Flagged for moderation"
+                  : "Error logged",
+            command.reason || row.reviewerNote || row.assessment,
+            row.quarter,
+          ),
+        ],
         returns: state.returns.map((r) => (sameReturn(r, row) ? updated : r)),
       };
     }
@@ -188,6 +302,10 @@ export async function execute(
             consultant: prev?.consultant ?? null,
             agreed: command.agreed,
           },
+        ],
+        workflow: [
+          ...state.workflow,
+          event(command.indicatorId, "Agreed rating", command.rationale),
         ],
         narratives: [
           ...state.narratives,
@@ -247,6 +365,296 @@ export async function execute(
       };
     case "activate":
       return { ...state, activeRuleset: command.id };
+    case "head-review": {
+      const row = state.returns.find((r) => sameReturn(r, command.row));
+      if (!row || row.status !== "With department head")
+        throw Error("Select a return awaiting department head review.");
+      if (!command.accept && !command.reason.trim())
+        throw Error("Return reason is required.");
+      return {
+        ...state,
+        returns: state.returns.map((r) =>
+          sameReturn(r, row)
+            ? { ...r, status: command.accept ? "Pending" : "Returned" }
+            : r,
+        ),
+        workflow: [
+          ...state.workflow,
+          event(
+            row.indicatorId,
+            command.accept ? "Head signed off" : "Head returned",
+            command.reason || "Forwarded to M&E.",
+            row.quarter,
+          ),
+        ],
+        errors: command.accept
+          ? state.errors
+          : [
+              ...state.errors,
+              {
+                indicatorId: row.indicatorId,
+                quarter: row.quarter,
+                reason: command.reason,
+                actor,
+                at,
+              },
+            ],
+      };
+    }
+    case "cycle":
+      if (
+        !validDate(command.cycle.asOf) ||
+        command.cycle.holidays.some((d) => !validDate(d)) ||
+        ![1, 2, 3, 4].includes(command.cycle.quarter)
+      )
+        throw Error("Select valid reporting dates.");
+      return { ...state, cycle: command.cycle };
+    case "generate": {
+      const q = state.cycle.quarter;
+      const rows = state.indicators
+        .filter(
+          (i) =>
+            !state.returns.some(
+              (r) => r.indicatorId === i.id && r.quarter === q,
+            ),
+        )
+        .map((i) => blankReturn(i.id, q));
+      return {
+        ...state,
+        returns: [...state.returns, ...rows],
+        workflow: [
+          ...state.workflow,
+          event(
+            "Q" + q,
+            "Returns generated",
+            rows.length + " new returns; existing returns preserved.",
+            q,
+          ),
+        ],
+      };
+    }
+    case "automation": {
+      const { cycle } = state,
+        dates = checkpoints(cycle);
+      const existing = new Set(state.workflow.map((e) => e.id));
+      const additions: WorkflowEvent[] = [];
+      const record = (
+        id: string,
+        entity: string,
+        action: string,
+        detail: string,
+      ) => {
+        if (!existing.has(id)) {
+          existing.add(id);
+          additions.push({
+            ...event(entity, action, detail, cycle.quarter),
+            id,
+          });
+        }
+      };
+      if (cycle.asOf >= dates.close)
+        for (const i of state.indicators)
+          record(
+            "open:" + cycle.quarter + ":" + i.id,
+            i.id,
+            "Owner notified",
+            "Quarter opened; return assigned.",
+          );
+      const generated =
+        cycle.asOf >= dates.close
+          ? state.indicators
+              .filter(
+                (i) =>
+                  !state.returns.some(
+                    (r) =>
+                      r.indicatorId === i.id && r.quarter === cycle.quarter,
+                  ),
+              )
+              .map((i) => blankReturn(i.id, cycle.quarter))
+          : [];
+      for (const r of state.returns.filter(
+        (r) => r.quarter === cycle.quarter,
+      )) {
+        const indicator = state.indicators.find((i) => i.id === r.indicatorId);
+        if (
+          !indicator ||
+          indicator.targets[cycle.quarter - 1] === null ||
+          r.status === "Verified"
+        )
+          continue;
+        const waitingHead = [
+          "Draft",
+          "Returned",
+          "With department head",
+        ].includes(r.status);
+        const due = waitingHead ? dates.submission : dates.verification,
+          reminder = waitingHead
+            ? dates.submissionReminder
+            : dates.verificationReminder,
+          stage = waitingHead ? "WD10" : "WD15";
+        if (cycle.asOf >= reminder)
+          record(
+            "remind:" + cycle.quarter + ":" + stage + ":" + r.indicatorId,
+            r.indicatorId,
+            "Reminder queued",
+            stage + " · " + indicator.department + " · due " + due,
+          );
+        if (cycle.asOf >= workingDate(due, 1, cycle.holidays))
+          record(
+            "escalate:" + cycle.quarter + ":" + stage + ":" + r.indicatorId,
+            r.indicatorId,
+            "Escalation queued",
+            stage + " overdue · " + indicator.department,
+          );
+        const projected = evaluate(state, indicator, cycle.quarter);
+        if (projected.rag === "Off-track" && !r.correctiveAction.trim())
+          record(
+            "correct:" + cycle.quarter + ":" + r.indicatorId,
+            r.indicatorId,
+            "Corrective action required",
+            "KPI is off-track.",
+          );
+      }
+      const requests = state.requests.map((r) => {
+        if (!requestOverdue(r, cycle.asOf) || r.status === "Escalated")
+          return r;
+        record(
+          "request-escalate:" + r.id,
+          r.id,
+          "Escalation queued",
+          "Request overdue · " + r.department,
+        );
+        return { ...r, status: "Escalated" as const };
+      });
+      return {
+        ...state,
+        returns: [...state.returns, ...generated],
+        requests,
+        workflow: [...state.workflow, ...additions],
+      };
+    }
+    case "request-create": {
+      const r = command.request;
+      if (
+        !r.title.trim() ||
+        !r.department.trim() ||
+        !r.assignee.trim() ||
+        !r.instructions.trim() ||
+        !validDate(r.deadline) ||
+        r.deadline < state.cycle.asOf ||
+        (r.indicatorId &&
+          !state.indicators.some((i) => i.id === r.indicatorId)) ||
+        state.requests.some((v) => v.id === r.id)
+      )
+        throw Error(
+          "Complete the request, recipient, due date, and instructions.",
+        );
+      return {
+        ...state,
+        requests: [...state.requests, r],
+        workflow: [
+          ...state.workflow,
+          event(r.id, "Request created", r.title, r.quarter),
+        ],
+      };
+    }
+    case "request-action": {
+      const r = state.requests.find((v) => v.id === command.id);
+      if (!r) throw Error("Request not found.");
+      const { action, note } = command;
+      let next = { ...r };
+      if (action === "respond") {
+        if (
+          !["Awaiting response", "Returned", "Escalated"].includes(r.status) ||
+          !note.trim() ||
+          !command.source?.documentTitle.trim() ||
+          !command.source.pageSection.trim() ||
+          !command.source.period.trim()
+        )
+          throw Error("A response and complete source reference are required.");
+        next = {
+          ...r,
+          status: "Submitted",
+          response: note,
+          source: command.source,
+          receivedAt: state.cycle.asOf,
+        };
+      } else if (action === "accept" || action === "return") {
+        if (r.status !== "Submitted" || !note.trim())
+          throw Error("Review a submitted response and record your reason.");
+        next.status = action === "accept" ? "Verified" : "Returned";
+      } else {
+        if (!["Awaiting response", "Returned", "Escalated"].includes(r.status))
+          throw Error(
+            "Only outstanding requests can be reminded or escalated.",
+          );
+        if (action === "escalate") next.status = "Escalated";
+      }
+      return {
+        ...state,
+        requests: state.requests.map((v) => (v.id === r.id ? next : v)),
+        sources:
+          action === "accept" && r.indicatorId
+            ? [
+                ...state.sources,
+                {
+                  indicatorId: r.indicatorId,
+                  quarter: r.quarter,
+                  requestId: r.id,
+                  ...r.source,
+                },
+              ]
+            : state.sources,
+        workflow: [
+          ...state.workflow,
+          event(
+            r.id,
+            {
+              respond: "Response submitted",
+              accept: "Response verified",
+              return: "Response returned",
+              remind: "Reminder queued",
+              escalate: "Escalation queued",
+            }[action],
+            note || "Simulated notification to " + r.assignee,
+            r.quarter,
+          ),
+        ],
+      };
+    }
+    case "template": {
+      const t = command.template;
+      if (
+        !t.name.trim() ||
+        !t.instructions.trim() ||
+        !Number.isInteger(t.days) ||
+        t.days < 1 ||
+        t.days > 90
+      )
+        throw Error(
+          "A template requires a name, instructions and 1–90 working days.",
+        );
+      return {
+        ...state,
+        templates: [...state.templates.filter((v) => v.id !== t.id), t],
+      };
+    }
+    case "signoff":
+      if (!command.note.trim())
+        throw Error("A Secretariat sign-off note is required.");
+      return {
+        ...state,
+        secretariatSignoff: { actor, at, note: command.note },
+        workflow: [
+          ...state.workflow,
+          event(
+            "Board pack",
+            "Secretariat sign-off",
+            command.note,
+            state.cycle.quarter,
+          ),
+        ],
+      };
     case "publish":
       if (
         state.returns.some((r) =>
@@ -265,13 +673,61 @@ export async function execute(
         state.indicators
           .filter((i) => i.contract !== "Strategic")
           .some((i) => {
-            const r = evaluate(state, i, i.contract === "BC" ? "H1" : 3);
+            const r = evaluate(
+              state,
+              i,
+              i.contract === "BC"
+                ? state.cycle.quarter < 4
+                  ? "H1"
+                  : "FY"
+                : state.cycle.quarter,
+            );
             return r.variance >= 2 && r.agreed === null;
           }) ||
         state.returns.some((r) => r.flagged)
       )
         throw Error("Resolve outstanding moderation flags before locking.");
-      return { ...state, published: true };
+      if (!state.secretariatSignoff)
+        throw Error("Record Board Secretariat sign-off before publication.");
+      const ceo = summarize(
+        state.indicators
+          .filter((i) => i.contract === "CEO")
+          .map((i) => evaluate(state, i, state.cycle.quarter)),
+      );
+      const board = summarize(
+        state.indicators
+          .filter((i) => i.contract === "BC")
+          .map((i) =>
+            evaluate(state, i, state.cycle.quarter < 4 ? "H1" : "FY"),
+          ),
+      );
+      return {
+        ...state,
+        published: true,
+        packs: [
+          ...state.packs,
+          {
+            id: "PACK-" + (state.packs.length + 1),
+            quarter: state.cycle.quarter,
+            ruleset: state.activeRuleset,
+            actor,
+            at,
+            ceo: ceo.score,
+            board: board.score,
+            coverage: ceo.coverage,
+            status: "Published",
+          },
+        ],
+        workflow: [
+          ...state.workflow,
+          event(
+            "Board pack",
+            "Published",
+            "Frozen reporting snapshot.",
+            state.cycle.quarter,
+          ),
+        ],
+      };
     case "calculate":
     case "export":
       return state;

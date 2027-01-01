@@ -25,6 +25,10 @@ import { ApiError, type Body, type Endpoint, type Transport } from './transport'
 import './module-shell.css'
 import './hub-surfaces.css'
 import {PilotProvider, usePilot} from './pilot/components'
+import {ClipboardList, FileCheck2} from '../../packages/ui/icons'
+import {Requests} from './pilot/views/Requests'
+import {Workflow} from './pilot/views/Workflow'
+import {Logs} from './pilot/views/Logs'
 import {Executive} from './pilot/views/Executive'
 import {Returns} from './pilot/views/Returns'
 import {Queue} from './pilot/views/Queue'
@@ -180,7 +184,7 @@ export function Workspace({ transport }: { transport: Transport }) {
     canUseReturns(actor),
     participates(actor),oversight(actor),
   )
-  const active = page==='checkpoint-calendar' ? page : (page==='issues' && pages.some(x=>x.id==='projects') ? 'issues' : pages.find((x) => x.id === page)?.id) || 'welcome'
+  const active = ['checkpoint-calendar','pilot-requests','pilot-logs'].includes(page) ? page : (page==='issues' && pages.some(x=>x.id==='projects') ? 'issues' : pages.find((x) => x.id === page)?.id) || 'welcome'
   const run: Run = (command, text = 'Changes saved.') =>
     request('command', { command, revision, actor }, text)
   const screen: Screen = {
@@ -208,12 +212,14 @@ function AuthenticatedShell({screen,pages,queueSearch,setQueueSearch,rosterLogin
     if(next)url.searchParams.set('pilot','1')
     else url.searchParams.delete('pilot')
     if(!offline)history.replaceState(null,'',url)
+    if(!next&&active==='pilot-requests')go('action-queue')
+    if(!next&&active==='pilot-logs')go('settings')
     if(next&&returnId&&['action-queue','ceo-performance','indicators','reports','settings'].includes(active))go(active)
   }
   return (
     <ModuleShell
       {...screen}
-      pages={pages}
+      pages={pilot?[...pages,{id:'pilot-requests',label:'Central Requests',icon:ClipboardList},{id:'pilot-logs',label:'Workbook & Audit Logs',icon:FileCheck2}]:pages}
       onSearch={setQueueSearch}
       active={active==='issues'?'projects':active}
       busy={busy}
@@ -227,7 +233,7 @@ function AuthenticatedShell({screen,pages,queueSearch,setQueueSearch,rosterLogin
       pilot={pilot}
       togglePilot={()=>switchPilot(!pilot)}
       pilotNotices={notices}
-      pilotQueueCount={pilotState.returns.filter(r=>['Pending','Under review'].includes(r.status)).length}
+      pilotQueueCount={pilotState.returns.filter(r=>['Pending','Under review','With department head'].includes(r.status)).length}
     >
       {ephemeral && (
         <div className="notice">
@@ -244,7 +250,7 @@ function AuthenticatedShell({screen,pages,queueSearch,setQueueSearch,rosterLogin
           {message}
         </div>
       )}
-      {usePilotView&&active==='ceo-performance'?<Executive/>:usePilotView&&active==='indicators'?<Returns/>:usePilotView&&active==='action-queue'?<Queue search={queueSearch} openOperations={()=>switchPilot(false)}/>:usePilotView&&active==='reports'?<BoardReports openContext={()=>go('projects')}/>:usePilotView&&active==='settings'?<PilotSettings/>:active==='action-queue' && ['dashboard','reviews'].includes(returnId??'')?<LandingDashboard key={actor+returnId} x={screen} full/>:active==='action-queue'?<ActionQueue key={actor} {...screen} search={queueSearch}/>:<Content key={actor + active} {...screen} />}
+      {usePilotView&&active==='ceo-performance'?<Executive/>:usePilotView&&active==='indicators'?<Returns openReview={()=>go('action-queue')}/>:usePilotView&&active==='action-queue'?<Queue search={queueSearch} openOperations={()=>go('pilot-requests')}/>:usePilotView&&active==='reports'?<BoardReports openContext={()=>go('projects')}/>:usePilotView&&active==='settings'?<PilotSettings go={go} openConnected={()=>switchPilot(false)}/>:usePilotView&&active==='pilot-requests'?<Requests/>:usePilotView&&active==='pilot-logs'?<Logs/>:usePilotView&&active==='checkpoint-calendar'?<Workflow go={go}/>:active==='action-queue' && ['dashboard','reviews'].includes(returnId??'')?<LandingDashboard key={actor+returnId} x={screen} full/>:active==='action-queue'?<ActionQueue key={actor} {...screen} search={queueSearch}/>:<Content key={actor + active} {...screen} />}
     </ModuleShell>
   )
 }

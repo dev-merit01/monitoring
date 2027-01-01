@@ -75,6 +75,7 @@ export interface ErrorLog {
   at: string;
 }
 export interface SourceLog extends SourceReference {
+  requestId?: string;
   indicatorId: string;
   quarter: Quarter;
 }
@@ -95,9 +96,64 @@ export interface PilotState {
   rulesets: Ruleset[];
   activeRuleset: Ruleset["id"];
   published: boolean;
+  cycle: ReportingCycle;
+  workflow: WorkflowEvent[];
+  requests: InformationRequest[];
+  templates: RequestTemplate[];
+  packs: PublishedPack[];
+  secretariatSignoff: { actor: string; at: string; note: string } | null;
 }
 export interface Notice {
   id: number;
   text: string;
   tone: "good" | "danger" | "warning";
+}
+
+export interface WorkflowEvent {
+  id: string;
+  entity: string;
+  quarter?: Quarter;
+  actor: string;
+  at: string;
+  action: string;
+  detail: string;
+}
+export interface ReportingCycle {
+  quarter: Quarter;
+  asOf: string;
+  holidays: string[];
+}
+export type RequestStatus =
+  "Awaiting response" | "Submitted" | "Verified" | "Returned" | "Escalated";
+export interface InformationRequest {
+  id: string;
+  title: string;
+  department: string;
+  assignee: string;
+  deadline: string;
+  instructions: string;
+  templateId: string;
+  indicatorId: string;
+  quarter: Quarter;
+  status: RequestStatus;
+  response: string;
+  source: SourceReference;
+  receivedAt: string | null;
+}
+export interface RequestTemplate {
+  id: string;
+  name: string;
+  instructions: string;
+  days: number;
+}
+export interface PublishedPack {
+  id: string;
+  quarter: Quarter;
+  ruleset: Ruleset["id"];
+  actor: string;
+  at: string;
+  ceo: number | null;
+  board: number | null;
+  coverage: number;
+  status: "Published";
 }

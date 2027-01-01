@@ -19,7 +19,7 @@ import {
   summarize,
   type Evaluated,
 } from "../utils/scoring";
-import type { Period, Rating } from "../types";
+import type { Period, Quarter, Rating } from "../types";
 export function Executive() {
   const { state, run, notify } = usePilot();
   const [contract, setContract] = useState<"CEO" | "BC">("CEO"),
@@ -28,8 +28,10 @@ export function Executive() {
     [rationale, setRationale] = useState(""),
     [flagged, setFlagged] = useState(false),
     [confirm, setConfirm] = useState(false);
+  const [ceoPeriod, setCeoPeriod] = useState<Quarter>(state.cycle.quarter),
+    [boardPeriod, setBoardPeriod] = useState<"H1" | "FY">("H1");
   const all = state.indicators.map((i) =>
-    evaluate(state, i, i.contract === "BC" ? "H1" : 3),
+    evaluate(state, i, i.contract === "BC" ? boardPeriod : ceoPeriod),
   );
   const ceo = summarize(all.filter((r) => r.indicator.contract === "CEO")),
     bc = summarize(all.filter((r) => r.indicator.contract === "BC"));
@@ -37,12 +39,14 @@ export function Executive() {
     reported = rag.Achieved + rag["Within ALV"] + rag["Off-track"];
   const rows = all.filter((r) => r.indicator.contract === contract);
   const row = rows.find((r) => r.indicator.id === selected),
-    period: Period = contract === "CEO" ? 3 : "H1";
+    period: Period = contract === "CEO" ? ceoPeriod : boardPeriod;
   const needsReview = (r: Evaluated) =>
     r.variance >= 2 ||
     state.returns.some((q) => q.indicatorId === r.indicator.id && q.flagged);
   const flaggedCount = rows.filter(needsReview).length;
   const benchmarkMatched =
+    ceoPeriod === 3 &&
+    boardPeriod === "H1" &&
     ceo.score?.toFixed(2) === "4.52" &&
     ceo.coverage.toFixed(0) === "31" &&
     bc.score?.toFixed(2) === "3.49" &&
@@ -82,6 +86,37 @@ export function Executive() {
         </>
       }
     >
+      <div className="pilot-controls">
+        <label>
+          CEO quarter{" "}
+          <select
+            value={ceoPeriod}
+            onChange={(e) => {
+              setCeoPeriod(Number(e.target.value) as Quarter);
+              setSelected(null);
+            }}
+          >
+            {[1, 2, 3, 4].map((q) => (
+              <option key={q} value={q}>
+                Q{q} 2026
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Board period{" "}
+          <select
+            value={boardPeriod}
+            onChange={(e) => {
+              setBoardPeriod(e.target.value as "H1" | "FY");
+              setSelected(null);
+            }}
+          >
+            <option>H1</option>
+            <option>FY</option>
+          </select>
+        </label>
+      </div>
       <div className="pilot-rag">
         {ragLabels.map((label) => (
           <MetricCard
@@ -105,7 +140,7 @@ export function Executive() {
       </div>
       <div className="pilot-grid two">
         <MetricCard
-          label="CEO · Q3 2026"
+          label={"CEO · Q" + ceoPeriod + " 2026"}
           value={scoreText(ceo.score)}
           detail={
             ceo.count +
@@ -117,7 +152,7 @@ export function Executive() {
           }
         />
         <MetricCard
-          label="Board Chair · H1 2026"
+          label={"Board Chair · " + boardPeriod + " 2026"}
           value={scoreText(bc.score)}
           detail={
             bc.count +
@@ -143,14 +178,18 @@ export function Executive() {
                 setSelected(null);
               }}
             >
-              <option value="CEO">CEO · Q3</option>
-              <option value="BC">Board Chair · H1</option>
+              <option value="CEO">CEO</option>
+              <option value="BC">Board Chair</option>
             </select>
           </label>
           <span className="pilot-muted">
             <StatusBadge
               status={
-                benchmarkMatched ? "Benchmark matched" : "Benchmark changed"
+                ceoPeriod !== 3 || boardPeriod !== "H1"
+                  ? "Other reporting period"
+                  : benchmarkMatched
+                    ? "Benchmark matched"
+                    : "Benchmark changed"
               }
             />{" "}
             · Seeded workbook acceptance figures
@@ -172,6 +211,120 @@ export function Executive() {
             );
           })}
         </div>
+      </Panel>
+      <div className="pilot-grid two">
+        <Panel
+          title="Calculation detail"
+          subtitle="Effective ratings weighted by rated contract weight"
+        >
+          <div className="pilot-grid two">
+            <MetricCard
+              label="Weighted rating points"
+              value={rows
+                .reduce(
+                  (sum, r) => sum + r.indicator.weight * (r.effective ?? 0),
+                  0,
+                )
+                .toFixed(2)}
+              detail="Σ (weight × effective rating)"
+            />
+            <MetricCard
+              label="Rated weight"
+              value={summarize(rows).ratedWeight + "%"}
+              detail="Normalization denominator"
+            />
+          </div>
+          <h4>Ratings distribution</h4>
+          <div className="pilot-distribution">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div key={n}>
+                <span>Rating {n}</span>
+                <progress
+                  max={rows.length}
+                  value={rows.filter((r) => r.effective === n).length}
+                />
+                <b>{rows.filter((r) => r.effective === n).length}</b>
+              </div>
+            ))}
+          </div>
+        </Panel>
+        <Panel
+          title="Contract performance by period"
+          subtitle="Available pilot observations only"
+        >
+          <div className="pilot-bars">
+            {(contract === "CEO" ? [1, 2, 3, 4] : ["H1", "FY"]).map((p) => {
+              const score = summarize(
+                state.indicators
+                  .filter((i) => i.contract === contract)
+                  .map((i) => evaluate(state, i, p as Period)),
+              ).score;
+              return (
+                <div key={p}>
+                  <span>{typeof p === "number" ? "Q" + p : p} 2026</span>
+                  <progress max={6} value={score ?? 0} />
+                  <strong>{scoreText(score)}</strong>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+      </div>
+      <Panel
+        title="Critical alerts & exceptions"
+        subtitle="Off-track results and corrective action ownership"
+      >
+        <DataTable
+          name="Exceptions"
+          headers={[
+            "Indicator / owner",
+            "Target",
+            "Actual",
+            "System",
+            "Corrective action",
+            "Review",
+          ]}
+        >
+          {all
+            .filter((r) => r.rag === "Off-track")
+            .map((r) => (
+              <tr key={r.indicator.id}>
+                <td>
+                  {r.indicator.id} · {r.indicator.name}
+                  <br />
+                  <small>{r.indicator.department}</small>
+                </td>
+                <td>{r.comparison.target ?? "—"}</td>
+                <td>{r.comparison.actual ?? "—"}</td>
+                <td>
+                  <StatusBadge status={r.rag} /> {r.system ?? "—"}
+                </td>
+                <td>
+                  {state.returns
+                    .filter(
+                      (q) =>
+                        q.indicatorId === r.indicator.id && q.correctiveAction,
+                    )
+                    .map((q) => q.correctiveAction)
+                    .at(-1) || "Corrective action required"}
+                </td>
+                <td>
+                  <PilotButton
+                    action={"exception-" + r.indicator.id}
+                    disabled={
+                      state.published || r.indicator.contract === "Strategic"
+                    }
+                    onClick={() => {
+                      setContract(r.indicator.contract as "CEO" | "BC");
+                      open(r);
+                    }}
+                  >
+                    Review
+                  </PilotButton>
+                </td>
+              </tr>
+            ))}
+        </DataTable>
       </Panel>
       <Panel
         title="Ratings_Log · Moderation"
@@ -316,7 +469,11 @@ export function Executive() {
           title="Confirm Lock & Publish"
           onClose={() => setConfirm(false)}
         >
-          <p>Freeze the mock reporting period and its ratings?</p>
+          <p>
+            Freeze the active mock reporting cycle Q{state.cycle.quarter} and
+            its ratings? Board Secretariat sign-off and resolved
+            verification/moderation are required.
+          </p>
           <PilotButton
             action="publish"
             primary

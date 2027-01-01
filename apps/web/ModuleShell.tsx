@@ -292,9 +292,9 @@ export default function ModuleShell({
         onMouseLeave={() => setTip(null)} onScroll={() => setTip(null)}
         onKeyDown={event => { if (event.key === 'Escape') setTip(null) }}>
         {([
-          ['Operations',[['projects','Activities & Issues'],['action-queue','My Action Queue'],['checkpoint-calendar','Checkpoint Calendar']]],
+          ['Operations',[['projects','Activities & Issues'],['action-queue','My Action Queue'],['pilot-requests','Central Requests'],['checkpoint-calendar',pilot?'Reporting Cycle & Checkpoints':'Checkpoint Calendar']]],
           ['Performance',[['indicators','Strategic Pillars & KPIs'],['ceo-performance','Executive Scorecards']]],
-          ['Governance',[['reports','Board & Audit Reports'],['meetings','Meetings & Decisions'],['settings','Settings']]],
+          ['Governance',[['reports','Board & Audit Reports'],['meetings','Meetings & Decisions'],['pilot-logs','Workbook & Audit Logs'],['settings','Settings']]],
         ] as [string,string[][]][]).map(([group,entries])=>{
           const links=entries.flatMap(([id,label])=>{const p=pages.find(row=>row.id===id);return p?[{...p,label}]:[]})
           return links.length>0 && <div key={group}>{!folded&&<div className="shell-nav-heading">{group.toUpperCase()}</div>}{links.map(navButton)}</div>
