@@ -27,7 +27,7 @@ jobs:
       - name: Install meeting document readers
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils antiword
       - run: pnpm typecheck && pnpm test
-      - run: pnpm build && pnpm portable
+      - run: pnpm build && pnpm build:pages
       - name: Verify isolated Compose startup and tenant persistence
         run: |
           node scripts/setup.mjs --quiet

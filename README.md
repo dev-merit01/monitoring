@@ -20,6 +20,10 @@ In **Manage templates**, the M&E Manager can save request titles, evidence instr
 
 Choose **Generate board report** to capture verified results for the selected month, then **Print / save PDF** to share the report. Each snapshot lists outstanding requests separately and retains the results available when it was generated.
 
+## Cloudflare Pages rehearsal
+
+Use `pnpm build:pages` to build a browser-only demonstration from the current source. The Pages output directory is `dist/cloudflare-pages`. Use fictional records on a trusted device. Each browser keeps its own changes. [Hosting settings and migration notes](docs/CLOUDFLARE.md)
+
 ## Local demonstration
 
 Install Python 3.9 or later (available as `python3`), Node 24.24.0 and pnpm 11.25.0. From the repository root run the following commands. The setup command prints a local presenter password and a key to enrol in your authenticator.

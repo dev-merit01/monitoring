@@ -49,6 +49,7 @@
     "start": "node scripts/start.mjs",
     "build": "next build apps/web --webpack",
     "portable": "node scripts/portable.mjs",
+    "build:pages": "pnpm portable && node scripts/package-pages.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts tests/contracts-engine.test.mjs",
     "browser": "node --env-file-if-exists=.env --import tsx tests/matters-browser.ts",
