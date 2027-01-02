@@ -1,3 +1,4 @@
+import type { Period } from "../types";
 import { useState } from "react";
 import {
   DataTable,
@@ -10,7 +11,8 @@ import { evaluate, scoreText, summarize } from "../utils/scoring";
 export function Logs() {
   const { state } = usePilot(),
     [tab, setTab] = useState("Workflow history"),
-    [query, setQuery] = useState("");
+    [query, setQuery] = useState(""),
+    [period, setPeriod] = useState<"All" | Period>("All");
   const tabs = [
     "Workflow history",
     "Ratings_Log",
@@ -25,6 +27,13 @@ export function Logs() {
   const values = state.indicators
     .filter((i) => i.contract !== "Strategic")
     .map((i) => evaluate(state, i, i.contract === "BC" ? "H1" : 3));
+  const ratingRows = state.indicators
+    .filter((i) => i.contract !== "Strategic")
+    .flatMap((i) =>
+      (i.contract === "CEO" ? [1, 2, 3, 4] : ["H1", "FY"])
+        .filter((p) => period === "All" || p === period)
+        .map((p) => ({ ...evaluate(state, i, p as Period), period: p })),
+    );
   const ceo = summarize(values.filter((r) => r.indicator.contract === "CEO")),
     bc = summarize(values.filter((r) => r.indicator.contract === "BC"));
   const checks = [
@@ -80,38 +89,67 @@ export function Logs() {
           </DataTable>
         )}
         {tab === "Ratings_Log" && (
-          <DataTable
-            name={tab}
-            headers={[
-              "Indicator",
-              "System",
-              "Self",
-              "Consultant",
-              "Agreed",
-              "Effective",
-              "Variance",
-            ]}
-          >
-            {values
-              .filter((v) => match(v.indicator.id, v.indicator.name))
-              .map((v) => (
-                <tr key={v.indicator.id}>
-                  <td>
-                    {v.indicator.id} · {v.indicator.name}
-                  </td>
-                  {[
-                    v.system,
-                    v.self,
-                    v.consultant,
-                    v.agreed,
-                    v.effective,
-                    v.variance,
-                  ].map((r, i) => (
-                    <td key={i}>{r ?? "—"}</td>
-                  ))}
-                </tr>
-              ))}
-          </DataTable>
+          <>
+            <label>
+              Reporting period{" "}
+              <select
+                value={period}
+                onChange={(e) =>
+                  setPeriod(
+                    e.target.value === "All" ||
+                      e.target.value === "H1" ||
+                      e.target.value === "FY"
+                      ? e.target.value
+                      : (Number(e.target.value) as Period),
+                  )
+                }
+              >
+                {["All", 1, 2, 3, 4, "H1", "FY"].map((p) => (
+                  <option key={p} value={p}>
+                    {typeof p === "number" ? "Q" + p : p}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <DataTable
+              name={tab}
+              headers={[
+                "Indicator",
+                "Period",
+                "System",
+                "Self",
+                "Consultant",
+                "Agreed",
+                "Effective",
+                "Variance",
+              ]}
+            >
+              {ratingRows
+                .filter((v) =>
+                  match(v.indicator.id, v.indicator.name, v.period),
+                )
+                .map((v) => (
+                  <tr key={v.indicator.id + ":" + v.period}>
+                    <td>
+                      {v.indicator.id} · {v.indicator.name}
+                    </td>
+                    <td>
+                      {typeof v.period === "number" ? "Q" + v.period : v.period}
+                    </td>
+                    {[
+                      v.system,
+                      v.self,
+                      v.consultant,
+                      v.agreed,
+                      v.effective,
+                      v.variance,
+                    ].map((r, i) => (
+                      <td key={i}>{r ?? "—"}</td>
+                    ))}
+                  </tr>
+                ))}
+            </DataTable>
+          </>
         )}
         {tab === "Narrative_Log" && (
           <DataTable

@@ -139,6 +139,7 @@ export function Workflow({ go }: { go: (page: string) => void }) {
             "Head review",
             "M&E review",
             "Verified",
+            "Qualified",
             "Due status",
           ]}
         >
@@ -153,30 +154,39 @@ export function Workflow({ go }: { go: (page: string) => void }) {
                     i.targets[cycle.quarter - 1] !== null,
                 ),
             );
+            const targeted = state.indicators.filter(
+              (i) =>
+                i.department === d && i.targets[cycle.quarter - 1] !== null,
+            ).length;
+            const missing = targeted - rows.length;
             const count = (...statuses: string[]) =>
               rows.filter((r) => statuses.includes(r.status)).length;
             const late =
-              (count("Draft", "Returned", "With department head") > 0 &&
+              (missing + count("Draft", "Returned", "With department head") >
+                0 &&
                 cycle.asOf > dates.submission) ||
               (count("Pending", "Under review") > 0 &&
                 cycle.asOf > dates.verification);
             return (
               <tr key={d}>
                 <td>{d}</td>
-                <td>{rows.length}</td>
-                <td>{count("Draft", "Returned")}</td>
+                <td>{targeted}</td>
+                <td>{missing + count("Draft", "Returned")}</td>
                 <td>{count("With department head")}</td>
                 <td>{count("Pending", "Under review")}</td>
                 <td>{count("Verified")}</td>
+                <td>{count("Qualified")}</td>
                 <td>
                   <StatusBadge
                     status={
-                      !rows.length
+                      !targeted
                         ? "No target"
                         : late
                           ? "Overdue"
-                          : count("Verified") === rows.length
-                            ? "Verified"
+                          : count("Verified", "Qualified") === targeted
+                            ? count("Qualified")
+                              ? "Qualified"
+                              : "Verified"
                             : "In progress"
                     }
                   />

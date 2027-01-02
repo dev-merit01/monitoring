@@ -89,12 +89,25 @@ export function BoardReports({ openContext }: { openContext: () => void }) {
         <MetricCard
           label="Measured KPIs only"
           value={scoreText(total.measuredOnly)}
-          detail="Numeric, complete observations"
+          detail={
+            (total.total
+              ? (100 * total.measuredWeight) / total.total
+              : 0
+            ).toFixed(1) + "% measured-weight coverage"
+          }
         />
         <MetricCard
           label="Unmeasured weight"
-          value={total.unmeasuredWeight + "%"}
-          detail={"Of " + total.total + "% contracted weight"}
+          value={total.unmeasuredWeight + " pp"}
+          detail={
+            (total.total
+              ? (100 * total.unmeasuredWeight) / total.total
+              : 0
+            ).toFixed(1) +
+            "% of the " +
+            total.total +
+            "% contracted weight"
+          }
         />
         <MetricCard
           label="Missing surveys"

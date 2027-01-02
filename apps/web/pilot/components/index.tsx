@@ -16,6 +16,7 @@ import {
   Field,
 } from "../../../../packages/ui";
 import { seedPilot } from "../data/seed";
+import { readPilot, writePilot, resetPilot } from "../data/storage";
 import { execute, type Command } from "../services";
 import type { Notice, PilotState, Rag } from "../types";
 import "./pilot.css";
@@ -24,6 +25,7 @@ interface Context {
   busy: string | null;
   notices: Notice[];
   run: (key: string, command: Command, message: string) => Promise<boolean>;
+  reset: () => void;
   notify: (text: string, tone?: Notice["tone"]) => void;
 }
 const PilotContext = createContext<Context | null>(null);
@@ -38,6 +40,7 @@ export function PilotProvider({
     [busy, setBusy] = useState<string | null>(null),
     [notices, setNotices] = useState<Notice[]>([]),
     [toast, setToast] = useState<Notice | null>(null);
+  const storageBlocked = useRef(false);
   const inFlight = useRef(false),
     counter = useRef(0);
   const notify = (text: string, tone: Notice["tone"] = "good") => {
@@ -50,13 +53,46 @@ export function PilotProvider({
     const timer = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(timer);
   }, [toast]);
+  useEffect(() => {
+    try {
+      setState(readPilot(localStorage));
+    } catch {
+      storageBlocked.current = true;
+      notify(
+        "Pilot storage is unavailable or invalid. Changes are session-only until an explicit reset.",
+        "warning",
+      );
+    }
+  }, []);
+  function reset() {
+    if (inFlight.current) return;
+    try {
+      resetPilot(localStorage);
+      storageBlocked.current = false;
+    } catch {
+      storageBlocked.current = true;
+    }
+    setState(seedPilot());
+    setNotices([]);
+    setToast(null);
+  }
   async function run(key: string, command: Command, message: string) {
     if (inFlight.current) return false;
     inFlight.current = true;
     setBusy(key);
     try {
-      setState(await execute(state, command, actor));
-      notify(message);
+      const next = await execute(state, command, actor);
+      setState(next);
+      try {
+        if (storageBlocked.current) throw Error("storage disabled");
+        writePilot(localStorage, next);
+        notify(message);
+      } catch {
+        notify(
+          message + " Browser storage unavailable; changes are session-only.",
+          "warning",
+        );
+      }
       return true;
     } catch (error) {
       notify(
@@ -70,7 +106,7 @@ export function PilotProvider({
     }
   }
   return (
-    <PilotContext.Provider value={{ state, busy, notices, run, notify }}>
+    <PilotContext.Provider value={{ state, busy, notices, run, notify, reset }}>
       {children}
       {toast && (
         <div

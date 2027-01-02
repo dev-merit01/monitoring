@@ -12,6 +12,8 @@ import {
 } from "../components";
 import {
   counts,
+  needsModeration,
+  onTrackRate,
   evaluate,
   ragLabels,
   scoreText,
@@ -36,13 +38,11 @@ export function Executive() {
   const ceo = summarize(all.filter((r) => r.indicator.contract === "CEO")),
     bc = summarize(all.filter((r) => r.indicator.contract === "BC"));
   const rag = counts(all),
-    reported = rag.Achieved + rag["Within ALV"] + rag["Off-track"];
+    onTrack = onTrackRate(rag);
   const rows = all.filter((r) => r.indicator.contract === contract);
   const row = rows.find((r) => r.indicator.id === selected),
     period: Period = contract === "CEO" ? ceoPeriod : boardPeriod;
-  const needsReview = (r: Evaluated) =>
-    r.variance >= 2 ||
-    state.returns.some((q) => q.indicatorId === r.indicator.id && q.flagged);
+  const needsReview = (r: Evaluated) => needsModeration(state, r, period);
   const flaggedCount = rows.filter(needsReview).length;
   const benchmarkMatched =
     ceoPeriod === 3 &&
@@ -60,7 +60,7 @@ export function Executive() {
   return (
     <PilotPage
       title="Executive Scorecards"
-      subtitle="Contract attainment, workbook parity and rating moderation"
+      subtitle="Provisional pilot ratings · Contract attainment, workbook parity and moderation"
       actions={
         <>
           <PilotButton
@@ -128,13 +128,7 @@ export function Executive() {
         ))}
         <MetricCard
           label="On-track rate"
-          value={
-            reported
-              ? ((100 * (rag.Achieved + rag["Within ALV"])) / reported).toFixed(
-                  1,
-                ) + "%"
-              : "—"
-          }
+          value={onTrack !== null ? onTrack.toFixed(1) + "%" : "—"}
           detail="Of reported indicators"
         />
       </div>
@@ -220,13 +214,8 @@ export function Executive() {
           <div className="pilot-grid two">
             <MetricCard
               label="Weighted rating points"
-              value={rows
-                .reduce(
-                  (sum, r) => sum + r.indicator.weight * (r.effective ?? 0),
-                  0,
-                )
-                .toFixed(2)}
-              detail="Σ (weight × effective rating)"
+              value={summarize(rows).weightedPoints.toFixed(2)}
+              detail="Σ (weight × effective rating) ÷ 100"
             />
             <MetricCard
               label="Rated weight"
@@ -240,7 +229,7 @@ export function Executive() {
               <div key={n}>
                 <span>Rating {n}</span>
                 <progress
-                  max={rows.length}
+                  max={Math.max(1, rows.length)}
                   value={rows.filter((r) => r.effective === n).length}
                 />
                 <b>{rows.filter((r) => r.effective === n).length}</b>
@@ -388,7 +377,7 @@ export function Executive() {
                 <td>
                   <PilotButton
                     action={"open-" + r.indicator.id}
-                    disabled={state.published}
+                    disabled={state.published || r.comparison.target === null}
                     onClick={() => open(r)}
                   >
                     Moderate

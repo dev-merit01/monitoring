@@ -72,6 +72,7 @@ export function Workspace({ transport }: { transport: Transport }) {
   },[])
   const go = (p: string, id?: string) => {
     const url=new URL(location.href)
+    if(url.protocol==='file:'&&url.hash.startsWith('#?'))url.search=url.hash.slice(1)
     if(p!=='board') url.hash=''
     url.searchParams.delete('tab')
     url.searchParams.delete('view')
@@ -202,16 +203,19 @@ export function Workspace({ transport }: { transport: Transport }) {
 
 function AuthenticatedShell({screen,pages,queueSearch,setQueueSearch,rosterLogin,rosterActors,signInAs,switchTo,logout,reset,ephemeral,message,error}: {screen:Screen;pages:ReturnType<typeof menuEntries>; queueSearch:string;setQueueSearch:(v:string)=>void;rosterLogin:boolean;rosterActors:string[];signInAs:(id:string)=>void;switchTo:(id:string)=>void;logout:()=>void;reset:()=>void;ephemeral:boolean;message:string;error:string}) {
   const [pilot,setPilot]=useState(false)
-  useEffect(()=>{setPilot(new URLSearchParams(location.search).get('pilot')==='1')},[])
-  const {notices,state:pilotState}=usePilot()
+  useEffect(()=>{const sync=()=>setPilot(new URLSearchParams(location.protocol==='file:'&&location.hash.startsWith('#?')?location.hash.slice(2):location.search).get('pilot')==='1');sync();window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[])
+  const {notices,state:pilotState,reset:resetMock}=usePilot()
   const {actor,page:active,returnId,busy,go,offline}=screen
   const usePilotView=pilot&&!returnId
+  useEffect(()=>{if(!pilot&&!new URLSearchParams(location.protocol==='file:'&&location.hash.startsWith('#?')?location.hash.slice(2):location.search).has('pilot')&&['pilot-requests','pilot-logs'].includes(active))go(active==='pilot-requests'?'action-queue':'settings')},[pilot,active])
   function switchPilot(next:boolean){
     setPilot(next)
     const url=new URL(location.href)
+    if(url.protocol==='file:'&&url.hash.startsWith('#?'))url.search=url.hash.slice(1)
     if(next)url.searchParams.set('pilot','1')
     else url.searchParams.delete('pilot')
-    if(!offline)history.replaceState(null,'',url)
+    if(url.protocol==='file:'){url.hash=url.search;url.search=''}
+    history.replaceState(null,'',url)
     if(!next&&active==='pilot-requests')go('action-queue')
     if(!next&&active==='pilot-logs')go('settings')
     if(next&&returnId&&['action-queue','ceo-performance','indicators','reports','settings'].includes(active))go(active)
@@ -229,7 +233,7 @@ function AuthenticatedShell({screen,pages,queueSearch,setQueueSearch,rosterLogin
       signInAs={signInAs}
       switchTo={rosterLogin ? undefined : switchTo}
       logout={logout}
-      reset={reset}
+      reset={()=>{resetMock();reset()}}
       pilot={pilot}
       togglePilot={()=>switchPilot(!pilot)}
       pilotNotices={notices}

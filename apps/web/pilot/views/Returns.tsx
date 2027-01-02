@@ -8,6 +8,7 @@ import {
   StatusBadge,
   usePilot,
 } from "../components";
+import { evaluate } from "../utils/scoring";
 import { checkpoints } from "../utils/workflow";
 import { blankReturn } from "../data/seed";
 import type { Quarter, QuarterlyReturn } from "../types";
@@ -29,7 +30,10 @@ export function Returns({ openReview }: { openReview: () => void }) {
     blankReturn(id, quarter);
   const [actualText, setActualText] = useState<Record<string, string>>({});
   function patch(id: string, values: Partial<QuarterlyReturn>) {
-    setDrafts((d) => ({ ...d, [key(id)]: { ...rowFor(id), ...values } }));
+    setDrafts((d) => ({
+      ...d,
+      [key(id)]: { ...(d[key(id)] ?? rowFor(id)), ...values },
+    }));
   }
   const rows = indicators.map((i) => rowFor(i.id)),
     writable = rows.filter(editable),
@@ -41,6 +45,26 @@ export function Returns({ openReview }: { openReview: () => void }) {
         !r.source.pageSection.trim() ||
         !r.source.period.trim()),
   ).length;
+  const missingActions = writable.filter((r) => {
+    const i = state.indicators.find((v) => v.id === r.indicatorId)!;
+    return (
+      r.actual !== null &&
+      evaluate(
+        {
+          ...state,
+          returns: [
+            ...state.returns.filter(
+              (v) => v.indicatorId !== r.indicatorId || v.quarter !== r.quarter,
+            ),
+            r,
+          ],
+        },
+        i,
+        r.quarter,
+      ).rag === "Off-track" &&
+      (!r.correctiveAction.trim() || !r.variance.trim())
+    );
+  }).length;
   async function save(stage: QuarterlyReturn["status"]) {
     const chosen =
       stage === "Draft"
@@ -49,7 +73,13 @@ export function Returns({ openReview }: { openReview: () => void }) {
             (r) =>
               r.actual !== null ||
               drafts[key(r.indicatorId)] !== undefined ||
-              r.status === "With department head",
+              r.status === "Returned" ||
+              state.workflow.some(
+                (e) =>
+                  e.entity === r.indicatorId &&
+                  e.quarter === r.quarter &&
+                  e.action === "Draft saved",
+              ),
           );
     if (!chosen.length) {
       notify("Enter a return before submitting.", "warning");
@@ -96,6 +126,7 @@ export function Returns({ openReview }: { openReview: () => void }) {
             Department{" "}
             <select
               value={department}
+              disabled={busy !== null}
               onChange={(e) => setDepartment(e.target.value)}
             >
               {[
@@ -110,6 +141,7 @@ export function Returns({ openReview }: { openReview: () => void }) {
             Quarter{" "}
             <select
               value={quarter}
+              disabled={busy !== null}
               onChange={(e) => setQuarter(Number(e.target.value) as Quarter)}
             >
               {[1, 2, 3, 4].map((q) => (
@@ -159,22 +191,28 @@ export function Returns({ openReview }: { openReview: () => void }) {
                     type="text"
                     value={actualText[key(i.id)] ?? r.actual ?? ""}
                     disabled={disabled || i.targets[quarter - 1] === null}
+                    onBlur={() => {
+                      if (
+                        ["-", ".", "-."].includes(actualText[key(i.id)] ?? "")
+                      )
+                        setActualText((old) => ({ ...old, [key(i.id)]: "" }));
+                    }}
                     onChange={(e) => {
                       const value = e.target.value;
                       if (
                         value === "" ||
                         (/^-?\d*(\.\d*)?$/.test(value) &&
-                          value !== "-" &&
-                          value !== "." &&
-                          value !== "-." &&
-                          Number.isFinite(Number(value)))
+                          (["-", ".", "-."].includes(value) ||
+                            Number.isFinite(Number(value))))
                       ) {
                         setActualText((old) => ({
                           ...old,
                           [key(i.id)]: value,
                         }));
                         patch(i.id, {
-                          actual: value === "" ? null : Number(value),
+                          actual: ["", "-", ".", "-."].includes(value)
+                            ? null
+                            : Number(value),
                         });
                       } else
                         notify(
@@ -242,10 +280,13 @@ export function Returns({ openReview }: { openReview: () => void }) {
           })}
         </DataTable>
         <div className="pilot-summary">
-          <StatusBadge status={missing ? "Incomplete" : "Validated"} />
+          <StatusBadge
+            status={missing || missingActions ? "Incomplete" : "Validated"}
+          />
           <span>
             {changed.length} unsaved changes · {missing} measured returns
-            missing source details
+            missing source details · {missingActions} off-track returns missing
+            explanation or action
           </span>
         </div>
         <div className="pilot-actions">
@@ -258,7 +299,7 @@ export function Returns({ openReview }: { openReview: () => void }) {
           </PilotButton>
           <PilotButton
             action="save-With department head"
-            disabled={state.published || !!missing}
+            disabled={state.published || !!missing || !!missingActions}
             onClick={() => setConfirm("With department head")}
           >
             Submit to Department Head

@@ -9,6 +9,7 @@ export type ReviewStatus =
   | "Pending"
   | "Under review"
   | "Verified"
+  | "Qualified"
   | "Returned";
 export type Rag =
   | "Achieved"

@@ -1,4 +1,9 @@
-import { evaluate, quarters, summarize } from "../utils/scoring";
+import {
+  evaluate,
+  needsModeration,
+  quarters,
+  summarize,
+} from "../utils/scoring";
 import {
   checkpoints,
   validDate,
@@ -29,7 +34,7 @@ export type Command =
   | {
       type: "review";
       row: QuarterlyReturn;
-      action: "approve" | "return" | "flag" | "note";
+      action: "approve" | "return" | "flag" | "note" | "qualify";
       reason?: string;
     }
   | {
@@ -93,7 +98,7 @@ export async function execute(
     detail,
     actor,
     at,
-    quarter,
+    ...(quarter === undefined ? {} : { quarter }),
   });
   if (
     state.published &&
@@ -128,11 +133,27 @@ export async function execute(
         throw Error("Invalid submission stage.");
       if (command.stage === "Pending")
         throw Error("The department head must sign off in My Action Queue.");
-      const rows = command.rows.map((r) => ({ ...r, status: command.stage }));
+      const rows = command.rows.map((r) => ({
+        ...r,
+        status: command.stage,
+        assessment: "Unverified" as const,
+        reviewerNote: "",
+      }));
+      if (
+        !rows.length ||
+        new Set(rows.map((r) => r.indicatorId + ":" + r.quarter)).size !==
+          rows.length
+      )
+        throw Error("Select distinct return rows.");
       if (
         rows.some(
           (r) =>
-            !state.indicators.some((i) => i.id === r.indicatorId) ||
+            ![1, 2, 3, 4].includes(r.quarter) ||
+            !state.indicators.some(
+              (i) =>
+                i.id === r.indicatorId &&
+                (r.actual === null || i.targets[r.quarter - 1] !== null),
+            ) ||
             (r.actual !== null && !Number.isFinite(r.actual)),
         )
       )
@@ -169,11 +190,13 @@ export async function execute(
           };
           return (
             evaluate(projected, i, r.quarter).rag === "Off-track" &&
-            !r.correctiveAction.trim()
+            (!r.correctiveAction.trim() || !r.variance.trim())
           );
         })
       )
-        throw Error("Off-track results require a corrective action.");
+        throw Error(
+          "Off-track results require a variance explanation and corrective action.",
+        );
       return {
         ...state,
         workflow: [
@@ -213,24 +236,46 @@ export async function execute(
       };
     }
     case "review": {
-      const { row, action } = command;
-      if (
-        !["Pending", "Under review"].includes(
-          state.returns.find((r) => sameReturn(r, row))?.status ?? "",
-        )
-      )
+      const { action } = command;
+      const current = state.returns.find((r) => sameReturn(r, command.row));
+      if (!current || !["Pending", "Under review"].includes(current.status))
         throw Error("Select a pending return.");
+      // A reviewer may assess a claim, never overwrite the submitted actual or source.
+      const row = {
+        ...current,
+        assessment: command.row.assessment,
+        reviewerNote: command.row.reviewerNote,
+      };
+      if (
+        ![
+          "Unverified",
+          "Fully supported",
+          "Partly supported",
+          "Contradicted",
+        ].includes(row.assessment)
+      )
+        throw Error("Select a valid evidence assessment.");
       if (
         action === "approve" &&
-        (row.actual === null || row.assessment !== "Fully supported")
+        (row.actual === null ||
+          !Number.isFinite(row.actual) ||
+          row.assessment !== "Fully supported" ||
+          !row.source.documentTitle.trim() ||
+          !row.source.pageSection.trim() ||
+          !row.source.period.trim())
       )
         throw Error(
           "Approval requires a numeric actual and fully supported evidence.",
         );
+      if (
+        action === "qualify" &&
+        (row.actual !== null || !command.reason?.trim())
+      )
+        throw Error("An unmeasured return requires a qualification reason.");
       if ((action === "return" || action === "note") && !command.reason?.trim())
         throw Error("A reason is required.");
       const errors: ErrorLog[] =
-        action === "return" || action === "note"
+        action === "return" || action === "note" || action === "qualify"
           ? [
               ...state.errors,
               {
@@ -247,10 +292,13 @@ export async function execute(
         status:
           action === "approve"
             ? "Verified"
-            : action === "return"
-              ? "Returned"
-              : "Under review",
-        flagged: action === "flag" || row.flagged,
+            : action === "qualify"
+              ? "Qualified"
+              : action === "return"
+                ? "Returned"
+                : "Under review",
+        flagged:
+          action === "qualify" ? false : action === "flag" || row.flagged,
       };
       return {
         ...state,
@@ -261,11 +309,13 @@ export async function execute(
             row.indicatorId,
             action === "approve"
               ? "Verified"
-              : action === "return"
-                ? "Returned"
-                : action === "flag"
-                  ? "Flagged for moderation"
-                  : "Error logged",
+              : action === "qualify"
+                ? "Qualified as unmeasured"
+                : action === "return"
+                  ? "Returned"
+                  : action === "flag"
+                    ? "Flagged for moderation"
+                    : "Error logged",
             command.reason || row.reviewerNote || row.assessment,
             row.quarter,
           ),
@@ -274,6 +324,20 @@ export async function execute(
       };
     }
     case "moderate": {
+      const indicator = state.indicators.find(
+        (i) => i.id === command.indicatorId,
+      );
+      if (
+        !indicator ||
+        indicator.contract === "Strategic" ||
+        !(indicator.contract === "CEO"
+          ? [1, 2, 3, 4].includes(Number(command.period))
+          : ["H1", "FY"].includes(String(command.period))) ||
+        evaluate(state, indicator, command.period).comparison.target === null
+      )
+        throw Error(
+          "Moderation requires a targeted contract indicator and valid period.",
+        );
       if (
         !command.rationale.trim() ||
         !Number.isInteger(command.agreed) ||
@@ -305,7 +369,12 @@ export async function execute(
         ],
         workflow: [
           ...state.workflow,
-          event(command.indicatorId, "Agreed rating", command.rationale),
+          event(
+            command.indicatorId,
+            "Agreed rating (" + command.period + ")",
+            command.rationale,
+            typeof command.period === "number" ? command.period : undefined,
+          ),
         ],
         narratives: [
           ...state.narratives,
@@ -323,6 +392,10 @@ export async function execute(
     case "indicator": {
       const i = command.indicator;
       if (
+        !["CEO", "BC", "Strategic"].includes(i.contract) ||
+        !["Higher", "Lower"].includes(i.direction) ||
+        !["Sum", "Latest"].includes(i.aggregation) ||
+        i.targets.length !== 4 ||
         !i.id.trim() ||
         !i.name.trim() ||
         !i.department.trim() ||
@@ -364,6 +437,8 @@ export async function execute(
         ),
       };
     case "activate":
+      if (!state.rulesets.some((r) => r.id === command.id))
+        throw Error("Unknown ruleset.");
       return { ...state, activeRuleset: command.id };
     case "head-review": {
       const row = state.returns.find((r) => sameReturn(r, command.row));
@@ -453,7 +528,9 @@ export async function execute(
         }
       };
       if (cycle.asOf >= dates.close)
-        for (const i of state.indicators)
+        for (const i of state.indicators.filter(
+          (i) => i.targets[cycle.quarter - 1] !== null,
+        ))
           record(
             "open:" + cycle.quarter + ":" + i.id,
             i.id,
@@ -472,14 +549,14 @@ export async function execute(
               )
               .map((i) => blankReturn(i.id, cycle.quarter))
           : [];
-      for (const r of state.returns.filter(
+      for (const r of [...state.returns, ...generated].filter(
         (r) => r.quarter === cycle.quarter,
       )) {
         const indicator = state.indicators.find((i) => i.id === r.indicatorId);
         if (
           !indicator ||
           indicator.targets[cycle.quarter - 1] === null ||
-          r.status === "Verified"
+          ["Verified", "Qualified"].includes(r.status)
         )
           continue;
         const waitingHead = [
@@ -657,6 +734,20 @@ export async function execute(
       };
     case "publish":
       if (
+        ["CEO", "BC"].some(
+          (contract) =>
+            Math.abs(
+              state.indicators
+                .filter((i) => i.contract === contract)
+                .reduce((sum, i) => sum + i.weight, 0) -
+                (contract === "CEO" ? 100 : 103),
+            ) > 1e-8,
+        )
+      )
+        throw Error(
+          "Reconcile CEO (100%) and Board Chair (103%) contracted weights before publication.",
+        );
+      if (
         state.returns.some((r) =>
           [
             "Pending",
@@ -682,9 +773,16 @@ export async function execute(
                   : "FY"
                 : state.cycle.quarter,
             );
-            return r.variance >= 2 && r.agreed === null;
-          }) ||
-        state.returns.some((r) => r.flagged)
+            return needsModeration(
+              state,
+              r,
+              i.contract === "BC"
+                ? state.cycle.quarter < 4
+                  ? "H1"
+                  : "FY"
+                : state.cycle.quarter,
+            );
+          })
       )
         throw Error("Resolve outstanding moderation flags before locking.");
       if (!state.secretariatSignoff)

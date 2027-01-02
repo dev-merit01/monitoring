@@ -49,12 +49,9 @@ export function compare(
       : null;
   };
   const target =
-      indicator.aggregation === "Latest"
-        ? targets.at(-1)!
-        : period === "FY" && indicator.annualTarget !== null
-          ? indicator.annualTarget
-          : aggregate(targets),
-    actual = aggregate(actuals);
+      indicator.aggregation === "Latest" ? targets.at(-1)! : aggregate(targets),
+    actual =
+      indicator.aggregation === "Latest" ? actuals.at(-1)! : aggregate(actuals);
   const allowance =
     (indicator.alv ??
       Math.abs(indicator.annualTarget ?? 0) * rules.defaultAlv) *
@@ -65,15 +62,31 @@ export function compare(
       : rules.id === "legacy" && period === "FY"
         ? actuals.at(-1) === null
         : targets.some((t, i) => t !== null && actuals[i] === null);
-  return { target, actual, allowance, incomplete };
+  return {
+    target,
+    actual,
+    allowance,
+    incomplete,
+    hasObservation: actuals.some((a) => a !== null),
+  };
 }
 export function propose(
-  c: ReturnType<typeof compare>,
+  c: Pick<
+    ReturnType<typeof compare>,
+    "target" | "actual" | "allowance" | "incomplete"
+  >,
   direction: Indicator["direction"],
   rules: Ruleset,
 ): Rating | null {
   const { target: t, actual: a, allowance, incomplete } = c;
-  if (t === null || a === null || incomplete) return null;
+  if (
+    t === null ||
+    a === null ||
+    !Number.isFinite(t) ||
+    !Number.isFinite(a) ||
+    incomplete
+  )
+    return null;
   const lower = direction === "Lower",
     miss = lower ? a - t : t - a;
   if (t <= 0) return miss <= 0 ? 4 : lower && miss <= allowance ? 3 : 2;
@@ -99,13 +112,16 @@ export function evaluate(
   const self = log?.self ?? null,
     consultant = log?.consultant ?? null,
     agreed = log?.agreed ?? null;
-  const effective = agreed ?? consultant ?? self ?? system;
+  const effective =
+    comparison.target === null
+      ? null
+      : (agreed ?? consultant ?? self ?? system);
   const variance =
     system === null
       ? 0
       : Math.max(
           0,
-          ...[self, consultant, agreed]
+          ...[self, consultant]
             .filter((r): r is Rating => r !== null)
             .map((r) => Math.abs(r - system)),
         );
@@ -119,7 +135,7 @@ export function evaluate(
     comparison.target === null
       ? "No target"
       : comparison.actual === null
-        ? started
+        ? started || comparison.hasObservation
           ? "Incomplete"
           : "Not reported"
         : comparison.incomplete
@@ -143,12 +159,12 @@ export function evaluate(
 }
 export type Evaluated = ReturnType<typeof evaluate>;
 export function summarize(rows: Evaluated[]) {
+  // Only contractual indicators can contribute to a score or coverage.
+  rows = rows.filter((r) => r.indicator.contract !== "Strategic");
   const weight = (rs: Evaluated[]) =>
     rs.reduce((sum, r) => sum + r.indicator.weight, 0);
   const rated = rows.filter((r) => r.effective !== null);
-  const measured = rated.filter(
-    (r) => r.comparison.actual !== null && !r.comparison.incomplete,
-  );
+  const measured = rated.filter((r) => r.system !== null);
   const score = (rs: Evaluated[]) =>
     weight(rs)
       ? rs.reduce((s, r) => s + r.indicator.weight * r.effective!, 0) /
@@ -164,7 +180,28 @@ export function summarize(rows: Evaluated[]) {
     coverage: total ? (100 * ratedWeight) / total : 0,
     unmeasuredWeight: total - weight(measured),
     count: rows.length,
+    measuredWeight: weight(measured),
+    weightedPoints: rated.reduce(
+      (sum, r) => sum + (r.indicator.weight * r.effective!) / 100,
+      0,
+    ),
   };
+}
+export function needsModeration(
+  state: PilotState,
+  row: Evaluated,
+  period: Period,
+) {
+  return (
+    row.comparison.target !== null &&
+    ((row.variance >= 2 && row.agreed === null) ||
+      state.returns.some(
+        (r) =>
+          r.indicatorId === row.indicator.id &&
+          quarters(period).includes(r.quarter) &&
+          r.flagged,
+      ))
+  );
 }
 export function counts(rows: Evaluated[]) {
   return Object.fromEntries(
@@ -176,3 +213,10 @@ export function counts(rows: Evaluated[]) {
 }
 export const scoreText = (value: number | null) =>
   value === null ? "Unrated" : value.toFixed(2) + " / 6";
+
+export function onTrackRate(rag: Record<Rag, number>) {
+  const reported = rag.Achieved + rag["Within ALV"] + rag["Off-track"];
+  return reported
+    ? (100 * (rag.Achieved + rag["Within ALV"])) / reported
+    : null;
+}

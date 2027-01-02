@@ -15,6 +15,7 @@ const filters = [
   "With department head",
   "Under Review",
   "Verified",
+  "Qualified",
   "Returned",
 ] as const;
 export function Queue({
@@ -31,7 +32,13 @@ export function Queue({
     [draft, setDraft] = useState<QuarterlyReturn | null>(null),
     [verified, setVerified] = useState(false),
     [dialog, setDialog] = useState<
-      "return" | "note" | "approve" | "head-accept" | "head-return" | null
+      | "return"
+      | "note"
+      | "approve"
+      | "head-accept"
+      | "head-return"
+      | "qualify"
+      | null
     >(null),
     [reason, setReason] = useState("");
   const key = (r: QuarterlyReturn) => r.indicatorId + ":" + r.quarter;
@@ -57,7 +64,13 @@ export function Queue({
     !!r && ["Pending", "Under review"].includes(r.status) && !state.published;
   async function review(
     action:
-      "approve" | "return" | "flag" | "note" | "head-accept" | "head-return",
+      | "approve"
+      | "return"
+      | "flag"
+      | "note"
+      | "head-accept"
+      | "head-return"
+      | "qualify",
   ) {
     if (!r) return;
     if (action === "head-accept" || action === "head-return") {
@@ -89,9 +102,11 @@ export function Queue({
           ? "Returned to department · Error_Log updated."
           : action === "note"
             ? "Error_Log recorded."
-            : action === "flag"
-              ? "Flagged for moderation."
-              : "Return verified and locked.",
+            : action === "qualify"
+              ? "Unmeasured return qualified."
+              : action === "flag"
+                ? "Flagged for moderation."
+                : "Return verified and locked.",
       )
     ) {
       setDialog(null);
@@ -274,12 +289,25 @@ export function Queue({
                   disabled={
                     !reviewable ||
                     !verified ||
+                    r.actual === null ||
                     r.assessment !== "Fully supported"
                   }
                   onClick={() => setDialog("approve")}
                 >
                   Approve & Lock
                 </PilotButton>
+                {r.actual === null && (
+                  <PilotButton
+                    action="qualify"
+                    disabled={!reviewable}
+                    onClick={() => {
+                      setReason("");
+                      setDialog("qualify");
+                    }}
+                  >
+                    Close as unmeasured
+                  </PilotButton>
+                )}
                 <PilotButton
                   action="return"
                   disabled={!reviewable}
@@ -353,15 +381,17 @@ export function Queue({
       {dialog && (
         <Drawer
           title={
-            dialog === "head-accept"
-              ? "Confirm department head sign-off"
-              : dialog === "head-return"
-                ? "Return to department"
-                : dialog === "approve"
-                  ? "Confirm verification"
-                  : dialog === "return"
-                    ? "Return with query"
-                    : "Log Error_Log issue"
+            dialog === "qualify"
+              ? "Qualify unmeasured return"
+              : dialog === "head-accept"
+                ? "Confirm department head sign-off"
+                : dialog === "head-return"
+                  ? "Return to department"
+                  : dialog === "approve"
+                    ? "Confirm verification"
+                    : dialog === "return"
+                      ? "Return with query"
+                      : "Log Error_Log issue"
           }
           onClose={() => setDialog(null)}
         >
